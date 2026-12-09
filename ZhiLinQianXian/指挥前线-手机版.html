@@ -186,7 +186,7 @@ if (location.origin === 'http://localhost:8136' && !demo) {
 
 };
 __mods["js/game.js"]=function(__exp,__req,__bind){
-let C, box, text, line, circle, icon, tank, poly, brackets, weaponArt, baseRegionMap, regionRoads, villageFields, mapFlag;__bind('js/art.js',m=>{C=m.C;box=m.box;text=m.text;line=m.line;circle=m.circle;icon=m.icon;tank=m.tank;poly=m.poly;brackets=m.brackets;weaponArt=m.weaponArt;baseRegionMap=m.baseRegionMap;regionRoads=m.regionRoads;villageFields=m.villageFields;mapFlag=m.mapFlag;});let MAP_CORE, MAP_BOUNDS, MAP_VIEW, MAP_LOCAL_VILLAGES, MAP_REGIONS, MAP_REGION_ROADS, REGION_KINDS, MAP_TERRAIN_STYLES, MAP_FLAG_COLORS, mapBase, mapRegion, mapVillage, MAP_ROADS, MAP_TRAILS, MAP_FIELDS, mapField, mapLocation, mapMarkerScale, createCamera, mapToScreen, screenToMap, anchorCamera, zoomCamera, panCamera, fitCamera, focusCamera, constrainCamera;__bind('js/world-map.js',m=>{MAP_CORE=m.MAP_CORE;MAP_BOUNDS=m.MAP_BOUNDS;MAP_VIEW=m.MAP_VIEW;MAP_LOCAL_VILLAGES=m.MAP_LOCAL_VILLAGES;MAP_REGIONS=m.MAP_REGIONS;MAP_REGION_ROADS=m.MAP_REGION_ROADS;REGION_KINDS=m.REGION_KINDS;MAP_TERRAIN_STYLES=m.MAP_TERRAIN_STYLES;MAP_FLAG_COLORS=m.MAP_FLAG_COLORS;mapBase=m.mapBase;mapRegion=m.mapRegion;mapVillage=m.mapVillage;MAP_ROADS=m.MAP_ROADS;MAP_TRAILS=m.MAP_TRAILS;MAP_FIELDS=m.MAP_FIELDS;mapField=m.mapField;mapLocation=m.mapLocation;mapMarkerScale=m.mapMarkerScale;createCamera=m.createCamera;mapToScreen=m.mapToScreen;screenToMap=m.screenToMap;anchorCamera=m.anchorCamera;zoomCamera=m.zoomCamera;panCamera=m.panCamera;fitCamera=m.fitCamera;focusCamera=m.focusCamera;constrainCamera=m.constrainCamera;});let regionRecord, regionUnits, regionLocalUnits, regionEnemyTroops, regionOwner, regionDispatch, occupyRegion, recallRegion, resolveRegionBattle;__bind('js/regions.js',m=>{regionRecord=m.regionRecord;regionUnits=m.regionUnits;regionLocalUnits=m.regionLocalUnits;regionEnemyTroops=m.regionEnemyTroops;regionOwner=m.regionOwner;regionDispatch=m.regionDispatch;occupyRegion=m.occupyRegion;recallRegion=m.recallRegion;resolveRegionBattle=m.resolveRegionBattle;});let startMarch, startGarrisonTransfer, advanceMarches, marchPosition, marchTarget, marchRegionId, routeLength, MARCH_SPEED;__bind('js/marching.js',m=>{startMarch=m.startMarch;startGarrisonTransfer=m.startGarrisonTransfer;advanceMarches=m.advanceMarches;marchPosition=m.marchPosition;marchTarget=m.marchTarget;marchRegionId=m.marchRegionId;routeLength=m.routeLength;MARCH_SPEED=m.MARCH_SPEED;});let farmTravelPosition, farmRouteLength, FARM_TRAVEL_SPEED;__bind('js/farm-travel.js',m=>{farmTravelPosition=m.farmTravelPosition;farmRouteLength=m.farmRouteLength;FARM_TRAVEL_SPEED=m.FARM_TRAVEL_SPEED;});let SAVE_KEY, MODES, GOODS, MISSIONS, FORMATION_TYPES, normalizeSave, formation, baseForces, unitName, lineageRows, formationRoots, formationPool, formationParent, previewFormationMerge, mergeFormations, unmergeFormation, formationResources, autoFormationWeapons, formationMinimum, validateFormation, setFormation, removeFormation, garrisonSplitTypes, splitGarrisonUnit, purchase, purchaseWeapon, claim, settle, applyBattleLosses, applyWarehouseFoodAdjustment, applyRequestedRiceSupply;__bind('js/state.js',m=>{SAVE_KEY=m.SAVE_KEY;MODES=m.MODES;GOODS=m.GOODS;MISSIONS=m.MISSIONS;FORMATION_TYPES=m.FORMATION_TYPES;normalizeSave=m.normalizeSave;formation=m.formation;baseForces=m.baseForces;unitName=m.formationName;lineageRows=m.lineageRows;formationRoots=m.formationRoots;formationPool=m.formationPool;formationParent=m.formationParent;previewFormationMerge=m.previewFormationMerge;mergeFormations=m.mergeFormations;unmergeFormation=m.unmergeFormation;formationResources=m.formationResources;autoFormationWeapons=m.autoFormationWeapons;formationMinimum=m.formationMinimum;validateFormation=m.validateFormation;setFormation=m.setFormation;removeFormation=m.removeFormation;garrisonSplitTypes=m.garrisonSplitTypes;splitGarrisonUnit=m.splitGarrisonUnit;purchase=m.purchase;purchaseWeapon=m.purchaseWeapon;claim=m.claim;settle=m.settle;applyBattleLosses=m.applyBattleLosses;applyWarehouseFoodAdjustment=m.applyWarehouseFoodAdjustment;applyRequestedRiceSupply=m.applyRequestedRiceSupply;});let WEAPONS, weaponById;__bind('js/weapons.js',m=>{WEAPONS=m.WEAPONS;weaponById=m.weaponById;});let Battle;__bind('js/battle.js',m=>{Battle=m.Battle;});let CampaignBattle, campaignDeployment, combatGroups;__bind('js/campaign.js',m=>{CampaignBattle=m.CampaignBattle;campaignDeployment=m.campaignDeployment;combatGroups=m.combatGroups;});let reinforcementCapacity, reinforcementWeapons, validateReinforcement, reinforceFormation, formationEditActivity, rejoinFormation, syncIdleBranches, formationOccupancy, BASE_RESERVE_ACTOR_ID;__bind('js/state.js',m=>{reinforcementCapacity=m.reinforcementCapacity;reinforcementWeapons=m.reinforcementWeapons;validateReinforcement=m.validateReinforcement;reinforceFormation=m.reinforceFormation;formationEditActivity=m.formationEditActivity;rejoinFormation=m.rejoinFormation;syncIdleBranches=m.syncIdleBranches;formationOccupancy=m.formationOccupancy;BASE_RESERVE_ACTOR_ID=m.BASE_RESERVE_ACTOR_ID;});let chooseStartingBase, baseRelocationError, relocateBase, missionProgress;__bind('js/state.js',m=>{chooseStartingBase=m.chooseStartingBase;baseRelocationError=m.baseRelocationError;relocateBase=m.relocateBase;missionProgress=m.missionProgress;});let FOODS, FISH, DISHES, RECRUITMENT, RATIONS, foodStock, rationStock, mealCost, recruitmentInterval, validateDonation, mobilizationStatus, donationTaste, validateCooking, cookDish, hungerStatus, recruitmentFoodCost, mobilizationRecord, migrateVillageMobilization, serveMealNow, enableAllVillageMobilization, setAllVillagesMobilizing, donateAllVillages;__bind('js/logistics.js',m=>{FOODS=m.FOODS;FISH=m.FISH;DISHES=m.DISHES;RECRUITMENT=m.RECRUITMENT;RATIONS=m.RATIONS;foodStock=m.foodStock;rationStock=m.rationStock;mealCost=m.mealCost;recruitmentInterval=m.recruitmentInterval;validateDonation=m.validateDonation;mobilizationStatus=m.mobilizationStatus;donationTaste=m.donationTaste;validateCooking=m.validateCooking;cookDish=m.cookDish;hungerStatus=m.hungerStatus;recruitmentFoodCost=m.recruitmentFoodCost;mobilizationRecord=m.mobilizationRecord;migrateVillageMobilization=m.migrateVillageMobilization;serveMealNow=m.serveMealNow;enableAllVillageMobilization=m.enableAllVillageMobilization;setAllVillagesMobilizing=m.setAllVillagesMobilizing;donateAllVillages=m.donateAllVillages;});let stationTroops, recallGarrison, placeVillageFacility, removeVillageFacility, armoryTransferError, transferArmory, villageUnits, villageLocalUnits, villageOfFormation, villageName, isVillage, villageControlled, villageEnemyTroops, villageRegionId, controlledVillages, garrisonedVillages, ARMORY_BUILD_COST, ARMORY_DISMANTLE_REFUND, missingArmoryMaterials;__bind('js/villages.js',m=>{stationTroops=m.stationTroops;recallGarrison=m.recallGarrison;placeVillageFacility=m.placeVillageFacility;removeVillageFacility=m.removeVillageFacility;armoryTransferError=m.armoryTransferError;transferArmory=m.transferArmory;villageUnits=m.villageUnits;villageLocalUnits=m.villageLocalUnits;villageOfFormation=m.villageOfFormation;villageName=m.villageName;isVillage=m.isVillage;villageControlled=m.villageControlled;villageEnemyTroops=m.villageEnemyTroops;villageRegionId=m.villageRegionId;controlledVillages=m.controlledVillages;garrisonedVillages=m.garrisonedVillages;ARMORY_BUILD_COST=m.ARMORY_BUILD_COST;ARMORY_DISMANTLE_REFUND=m.ARMORY_DISMANTLE_REFUND;missingArmoryMaterials=m.missingArmoryMaterials;});let availableWorkforce, dutyTypes, DUTY_TYPES, PROJECT_UNIT_LIMIT, taskWorkersFrom;__bind('js/workforce.js',m=>{availableWorkforce=m.availableWorkforce;dutyTypes=m.dutyTypes;DUTY_TYPES=m.DUTY_TYPES;PROJECT_UNIT_LIMIT=m.PROJECT_UNIT_LIMIT;taskWorkersFrom=m.taskWorkersFrom;});let populationRule, villagePopulation;__bind('js/population.js',m=>{populationRule=m.populationRule;villagePopulation=m.villagePopulation;});let syncShop, purchaseQuote, shopAvailable, shopSells;__bind('js/shop.js',m=>{syncShop=m.syncShop;purchaseQuote=m.purchaseQuote;shopAvailable=m.shopAvailable;shopSells=m.shopSells;});let FARM, fieldCooldown, CROPS, helpHarvestYield, farmWorkers, farmTasks, farmTaskAt, farmLocalUnits, farmReserveAvailable, startFarming, cancelFarming, formationActivity, activityLabel, assignFormations, releaseFormations;__bind('js/base.js',m=>{FARM=m.FARM;fieldCooldown=m.fieldCooldown;CROPS=m.CROPS;helpHarvestYield=m.helpHarvestYield;farmWorkers=m.farmWorkers;farmTasks=m.farmTasks;farmTaskAt=m.farmTaskAt;farmLocalUnits=m.farmLocalUnits;farmReserveAvailable=m.farmReserveAvailable;startFarming=m.startFarming;cancelFarming=m.cancelFarming;formationActivity=m.formationActivity;activityLabel=m.activityLabel;assignFormations=m.assignFormations;releaseFormations=m.releaseFormations;});let advanceEconomy;__bind('js/economy.js',m=>{advanceEconomy=m.advanceEconomy;});let PRODUCTS, FACILITY_INTERVAL, facilityRunning, productionInventory, productionCapacity, productionMaterialLimit, startProduction, recallFacility;__bind('js/facilities.js',m=>{PRODUCTS=m.PRODUCTS;FACILITY_INTERVAL=m.FACILITY_INTERVAL;facilityRunning=m.facilityRunning;productionInventory=m.productionInventory;productionCapacity=m.productionCapacity;productionMaterialLimit=m.productionMaterialLimit;startProduction=m.startProduction;recallFacility=m.recallFacility;});let MATERIALS, MATERIAL_LIMIT, GATHER_INTERVAL, gatheringOptions, gatheringName, gatheringStock, gatheringEntries, availableGatheringUnits, startGathering, stopGathering;__bind('js/gathering.js',m=>{MATERIALS=m.MATERIALS;MATERIAL_LIMIT=m.MATERIAL_LIMIT;GATHER_INTERVAL=m.GATHER_INTERVAL;gatheringOptions=m.gatheringOptions;gatheringName=m.gatheringName;gatheringStock=m.gatheringStock;gatheringEntries=m.gatheringEntries;availableGatheringUnits=m.availableGatheringUnits;startGathering=m.startGathering;stopGathering=m.stopGathering;});let RAID_ALERT_LIMIT, advanceRaids, advanceEnemyOccupation, raidSite, raidOrigin, raidApproaching, raidMarch, raidInterception, raidReportStatus, raidRepelled, raidDeployment, raidDefenders, assignRaidDefenders, makeRaidBattle, autoDefendRaid, settleRaid, finishRaid;__bind('js/raids.js',m=>{RAID_ALERT_LIMIT=m.RAID_ALERT_LIMIT;advanceRaids=m.advanceRaids;advanceEnemyOccupation=m.advanceEnemyOccupation;raidSite=m.raidSite;raidOrigin=m.raidOrigin;raidApproaching=m.raidApproaching;raidMarch=m.raidMarch;raidInterception=m.raidInterception;raidReportStatus=m.raidReportStatus;raidRepelled=m.raidRepelled;raidDeployment=m.raidDeployment;raidDefenders=m.raidDefenders;assignRaidDefenders=m.assignRaidDefenders;makeRaidBattle=m.makeRaidBattle;autoDefendRaid=m.autoDefendRaid;settleRaid=m.settleRaid;finishRaid=m.finishRaid;});let initMusic, setMusicEnabled, setMusicPaused, updateMusic, unlockMusic, pumpMusic;__bind('js/music.js',m=>{initMusic=m.initMusic;setMusicEnabled=m.setMusicEnabled;setMusicPaused=m.setMusicPaused;updateMusic=m.updateMusic;unlockMusic=m.unlockMusic;pumpMusic=m.pumpMusic;});const inside=(p,b)=>p.x>=b.x&&p.x<=b.x+b.w&&p.y>=b.y&&p.y<=b.y+b.h
+let C, box, text, line, circle, icon, tank, poly, brackets, weaponArt, baseRegionMap, regionRoads, villageFields, mapFlag;__bind('js/art.js',m=>{C=m.C;box=m.box;text=m.text;line=m.line;circle=m.circle;icon=m.icon;tank=m.tank;poly=m.poly;brackets=m.brackets;weaponArt=m.weaponArt;baseRegionMap=m.baseRegionMap;regionRoads=m.regionRoads;villageFields=m.villageFields;mapFlag=m.mapFlag;});let MAP_CORE, MAP_BOUNDS, MAP_VIEW, MAP_LOCAL_VILLAGES, MAP_REGIONS, MAP_REGION_ROADS, REGION_KINDS, MAP_TERRAIN_STYLES, MAP_FLAG_COLORS, mapBase, mapRegion, mapVillage, MAP_ROADS, MAP_TRAILS, MAP_FIELDS, mapField, mapLocation, mapMarkerScale, createCamera, mapToScreen, screenToMap, anchorCamera, zoomCamera, panCamera, fitCamera, focusCamera, constrainCamera;__bind('js/world-map.js',m=>{MAP_CORE=m.MAP_CORE;MAP_BOUNDS=m.MAP_BOUNDS;MAP_VIEW=m.MAP_VIEW;MAP_LOCAL_VILLAGES=m.MAP_LOCAL_VILLAGES;MAP_REGIONS=m.MAP_REGIONS;MAP_REGION_ROADS=m.MAP_REGION_ROADS;REGION_KINDS=m.REGION_KINDS;MAP_TERRAIN_STYLES=m.MAP_TERRAIN_STYLES;MAP_FLAG_COLORS=m.MAP_FLAG_COLORS;mapBase=m.mapBase;mapRegion=m.mapRegion;mapVillage=m.mapVillage;MAP_ROADS=m.MAP_ROADS;MAP_TRAILS=m.MAP_TRAILS;MAP_FIELDS=m.MAP_FIELDS;mapField=m.mapField;mapLocation=m.mapLocation;mapMarkerScale=m.mapMarkerScale;createCamera=m.createCamera;mapToScreen=m.mapToScreen;screenToMap=m.screenToMap;anchorCamera=m.anchorCamera;zoomCamera=m.zoomCamera;panCamera=m.panCamera;fitCamera=m.fitCamera;focusCamera=m.focusCamera;constrainCamera=m.constrainCamera;});let regionRecord, regionUnits, regionLocalUnits, regionEnemyTroops, regionOwner, regionDispatch, occupyRegion, recallRegion, resolveRegionBattle;__bind('js/regions.js',m=>{regionRecord=m.regionRecord;regionUnits=m.regionUnits;regionLocalUnits=m.regionLocalUnits;regionEnemyTroops=m.regionEnemyTroops;regionOwner=m.regionOwner;regionDispatch=m.regionDispatch;occupyRegion=m.occupyRegion;recallRegion=m.recallRegion;resolveRegionBattle=m.resolveRegionBattle;});let startMarch, startGarrisonTransfer, advanceMarches, marchPosition, marchTarget, marchRegionId, routeLength, MARCH_SPEED;__bind('js/marching.js',m=>{startMarch=m.startMarch;startGarrisonTransfer=m.startGarrisonTransfer;advanceMarches=m.advanceMarches;marchPosition=m.marchPosition;marchTarget=m.marchTarget;marchRegionId=m.marchRegionId;routeLength=m.routeLength;MARCH_SPEED=m.MARCH_SPEED;});let farmTravelPosition, farmRouteLength, FARM_TRAVEL_SPEED;__bind('js/farm-travel.js',m=>{farmTravelPosition=m.farmTravelPosition;farmRouteLength=m.farmRouteLength;FARM_TRAVEL_SPEED=m.FARM_TRAVEL_SPEED;});let SAVE_KEY, MODES, GOODS, MISSIONS, FORMATION_TYPES, normalizeSave, formation, baseForces, unitName, lineageRows, formationRoots, formationPool, formationParent, previewFormationMerge, mergeFormations, unmergeFormation, formationResources, autoFormationWeapons, formationMinimum, validateFormation, setFormation, removeFormation, garrisonSplitTypes, splitGarrisonUnit, purchase, purchaseWeapon, claim, settle, applyBattleLosses, applyWarehouseFoodAdjustment, applyRequestedRiceSupply;__bind('js/state.js',m=>{SAVE_KEY=m.SAVE_KEY;MODES=m.MODES;GOODS=m.GOODS;MISSIONS=m.MISSIONS;FORMATION_TYPES=m.FORMATION_TYPES;normalizeSave=m.normalizeSave;formation=m.formation;baseForces=m.baseForces;unitName=m.formationName;lineageRows=m.lineageRows;formationRoots=m.formationRoots;formationPool=m.formationPool;formationParent=m.formationParent;previewFormationMerge=m.previewFormationMerge;mergeFormations=m.mergeFormations;unmergeFormation=m.unmergeFormation;formationResources=m.formationResources;autoFormationWeapons=m.autoFormationWeapons;formationMinimum=m.formationMinimum;validateFormation=m.validateFormation;setFormation=m.setFormation;removeFormation=m.removeFormation;garrisonSplitTypes=m.garrisonSplitTypes;splitGarrisonUnit=m.splitGarrisonUnit;purchase=m.purchase;purchaseWeapon=m.purchaseWeapon;claim=m.claim;settle=m.settle;applyBattleLosses=m.applyBattleLosses;applyWarehouseFoodAdjustment=m.applyWarehouseFoodAdjustment;applyRequestedRiceSupply=m.applyRequestedRiceSupply;});let WEAPONS, weaponById;__bind('js/weapons.js',m=>{WEAPONS=m.WEAPONS;weaponById=m.weaponById;});let Battle;__bind('js/battle.js',m=>{Battle=m.Battle;});let CampaignBattle, campaignDeployment, combatGroups;__bind('js/campaign.js',m=>{CampaignBattle=m.CampaignBattle;campaignDeployment=m.campaignDeployment;combatGroups=m.combatGroups;});let reinforcementCapacity, reinforcementWeapons, validateReinforcement, reinforceFormation, formationEditActivity, rejoinFormation, syncIdleBranches, formationOccupancy, BASE_RESERVE_ACTOR_ID;__bind('js/state.js',m=>{reinforcementCapacity=m.reinforcementCapacity;reinforcementWeapons=m.reinforcementWeapons;validateReinforcement=m.validateReinforcement;reinforceFormation=m.reinforceFormation;formationEditActivity=m.formationEditActivity;rejoinFormation=m.rejoinFormation;syncIdleBranches=m.syncIdleBranches;formationOccupancy=m.formationOccupancy;BASE_RESERVE_ACTOR_ID=m.BASE_RESERVE_ACTOR_ID;});let createNewGameSave, chooseStartingBase, baseRelocationError, relocateBase, missionProgress;__bind('js/state.js',m=>{createNewGameSave=m.createNewGameSave;chooseStartingBase=m.chooseStartingBase;baseRelocationError=m.baseRelocationError;relocateBase=m.relocateBase;missionProgress=m.missionProgress;});let FOODS, FISH, DISHES, RECRUITMENT, RATIONS, foodStock, rationStock, mealCost, recruitmentInterval, validateDonation, mobilizationStatus, donationTaste, validateCooking, cookDish, hungerStatus, recruitmentFoodCost, mobilizationRecord, mobilizationSites, migrateVillageMobilization, serveMealNow, enableAllVillageMobilization, setAllVillagesMobilizing, donateAllVillages;__bind('js/logistics.js',m=>{FOODS=m.FOODS;FISH=m.FISH;DISHES=m.DISHES;RECRUITMENT=m.RECRUITMENT;RATIONS=m.RATIONS;foodStock=m.foodStock;rationStock=m.rationStock;mealCost=m.mealCost;recruitmentInterval=m.recruitmentInterval;validateDonation=m.validateDonation;mobilizationStatus=m.mobilizationStatus;donationTaste=m.donationTaste;validateCooking=m.validateCooking;cookDish=m.cookDish;hungerStatus=m.hungerStatus;recruitmentFoodCost=m.recruitmentFoodCost;mobilizationRecord=m.mobilizationRecord;mobilizationSites=m.mobilizationSites;migrateVillageMobilization=m.migrateVillageMobilization;serveMealNow=m.serveMealNow;enableAllVillageMobilization=m.enableAllVillageMobilization;setAllVillagesMobilizing=m.setAllVillagesMobilizing;donateAllVillages=m.donateAllVillages;});let stationTroops, recallGarrison, placeVillageFacility, removeVillageFacility, armoryTransferError, transferArmory, armorySiteIds, isArmorySite, armoryLocalUnits, villageUnits, villageLocalUnits, villageOfFormation, villageName, isVillage, villageControlled, villageEnemyTroops, villageRegionId, controlledVillages, ARMORY_LIMIT, ARMORY_BUILD_COST, ARMORY_DISMANTLE_REFUND, missingArmoryMaterials;__bind('js/villages.js',m=>{stationTroops=m.stationTroops;recallGarrison=m.recallGarrison;placeVillageFacility=m.placeVillageFacility;removeVillageFacility=m.removeVillageFacility;armoryTransferError=m.armoryTransferError;transferArmory=m.transferArmory;armorySiteIds=m.armorySiteIds;isArmorySite=m.isArmorySite;armoryLocalUnits=m.armoryLocalUnits;villageUnits=m.villageUnits;villageLocalUnits=m.villageLocalUnits;villageOfFormation=m.villageOfFormation;villageName=m.villageName;isVillage=m.isVillage;villageControlled=m.villageControlled;villageEnemyTroops=m.villageEnemyTroops;villageRegionId=m.villageRegionId;controlledVillages=m.controlledVillages;ARMORY_LIMIT=m.ARMORY_LIMIT;ARMORY_BUILD_COST=m.ARMORY_BUILD_COST;ARMORY_DISMANTLE_REFUND=m.ARMORY_DISMANTLE_REFUND;missingArmoryMaterials=m.missingArmoryMaterials;});let availableWorkforce, dutyTypes, DUTY_TYPES, PROJECT_UNIT_LIMIT, taskWorkersFrom;__bind('js/workforce.js',m=>{availableWorkforce=m.availableWorkforce;dutyTypes=m.dutyTypes;DUTY_TYPES=m.DUTY_TYPES;PROJECT_UNIT_LIMIT=m.PROJECT_UNIT_LIMIT;taskWorkersFrom=m.taskWorkersFrom;});let populationRule, villagePopulation;__bind('js/population.js',m=>{populationRule=m.populationRule;villagePopulation=m.villagePopulation;});let syncShop, purchaseQuote, shopAvailable, shopSells;__bind('js/shop.js',m=>{syncShop=m.syncShop;purchaseQuote=m.purchaseQuote;shopAvailable=m.shopAvailable;shopSells=m.shopSells;});let FARM, fieldCooldown, CROPS, helpHarvestYield, farmWorkers, farmTasks, farmTaskAt, farmLocalUnits, farmReserveAvailable, startFarming, cancelFarming, formationActivity, activityLabel, assignFormations, releaseFormations;__bind('js/base.js',m=>{FARM=m.FARM;fieldCooldown=m.fieldCooldown;CROPS=m.CROPS;helpHarvestYield=m.helpHarvestYield;farmWorkers=m.farmWorkers;farmTasks=m.farmTasks;farmTaskAt=m.farmTaskAt;farmLocalUnits=m.farmLocalUnits;farmReserveAvailable=m.farmReserveAvailable;startFarming=m.startFarming;cancelFarming=m.cancelFarming;formationActivity=m.formationActivity;activityLabel=m.activityLabel;assignFormations=m.assignFormations;releaseFormations=m.releaseFormations;});let advanceEconomy;__bind('js/economy.js',m=>{advanceEconomy=m.advanceEconomy;});let PRODUCTS, FACILITY_INTERVAL, armoryTaskKey, facilityRunning, productionInventory, productionCapacity, productionMaterialLimit, startProduction, recallFacility;__bind('js/facilities.js',m=>{PRODUCTS=m.PRODUCTS;FACILITY_INTERVAL=m.FACILITY_INTERVAL;armoryTaskKey=m.armoryTaskKey;facilityRunning=m.facilityRunning;productionInventory=m.productionInventory;productionCapacity=m.productionCapacity;productionMaterialLimit=m.productionMaterialLimit;startProduction=m.startProduction;recallFacility=m.recallFacility;});let MATERIALS, MATERIAL_LIMIT, GATHER_INTERVAL, gatheringOptions, gatheringName, gatheringStock, gatheringEntries, availableGatheringUnits, startGathering, stopGathering;__bind('js/gathering.js',m=>{MATERIALS=m.MATERIALS;MATERIAL_LIMIT=m.MATERIAL_LIMIT;GATHER_INTERVAL=m.GATHER_INTERVAL;gatheringOptions=m.gatheringOptions;gatheringName=m.gatheringName;gatheringStock=m.gatheringStock;gatheringEntries=m.gatheringEntries;availableGatheringUnits=m.availableGatheringUnits;startGathering=m.startGathering;stopGathering=m.stopGathering;});let RAID_ALERT_LIMIT, advanceRaids, advanceEnemyOccupation, raidSite, raidOrigin, raidApproaching, raidMarch, raidInterception, raidReportStatus, raidRepelled, raidDeployment, raidDefenders, assignRaidDefenders, makeRaidBattle, autoDefendRaid, settleRaid, finishRaid;__bind('js/raids.js',m=>{RAID_ALERT_LIMIT=m.RAID_ALERT_LIMIT;advanceRaids=m.advanceRaids;advanceEnemyOccupation=m.advanceEnemyOccupation;raidSite=m.raidSite;raidOrigin=m.raidOrigin;raidApproaching=m.raidApproaching;raidMarch=m.raidMarch;raidInterception=m.raidInterception;raidReportStatus=m.raidReportStatus;raidRepelled=m.raidRepelled;raidDeployment=m.raidDeployment;raidDefenders=m.raidDefenders;assignRaidDefenders=m.assignRaidDefenders;makeRaidBattle=m.makeRaidBattle;autoDefendRaid=m.autoDefendRaid;settleRaid=m.settleRaid;finishRaid=m.finishRaid;});let initMusic, setMusicEnabled, setMusicPaused, updateMusic, unlockMusic, pumpMusic;__bind('js/music.js',m=>{initMusic=m.initMusic;setMusicEnabled=m.setMusicEnabled;setMusicPaused=m.setMusicPaused;updateMusic=m.updateMusic;unlockMusic=m.unlockMusic;pumpMusic=m.pumpMusic;});const inside=(p,b)=>p.x>=b.x&&p.x<=b.x+b.w&&p.y>=b.y&&p.y<=b.y+b.h
 const number=value=>value.toLocaleString()
 function drawLoadoutBadge(c,unit,x,y){
   const equipped=Object.values(unit.weapons).reduce((sum,count)=>sum+count,0)
@@ -523,8 +523,7 @@ class Game {
   updateLogistics(seconds,random=Math.random){
     const previous=hungerStatus(this.save)
     const manualRaidId=this.scene==='battle'&&!this.battle?.done?this.battle?.raidId:null
-    const productionPaused=!!manualRaidId&&this.battle.raidSiteId===this.save.facilityVillages.armory
-    const result=advanceEconomy(this.save,seconds,random,productionPaused)
+    const result=advanceEconomy(this.save,seconds,random,manualRaidId?this.battle.raidSiteId:null)
     const engagedRegionId=this.scene==='battle'&&!this.battle?.done?this.battle?.regionId:null
     const raids=advanceRaids(this.save,seconds,random,manualRaidId,engagedRegionId)
     const raidReports=raids.due.map(id=>autoDefendRaid(this.save,id)).filter(Boolean)
@@ -587,7 +586,7 @@ class Game {
     if(name==='village-station'){this.stationSelected=[];this.stationScroll=0;this.stationCollapsed=new Set();this.stationTier='all'}
     if(name==='warehouse'||name==='shop'){this.inventoryTab='weapons';this.goodsPage=0;if(name==='shop'&&syncShop(this.save))this.persist()}
     if(name==='farm'){this.farmSelected=[];this.farmPage=0;this.farmFieldId=null;this.farmReturnToMap=false}
-    if(name==='base-armory'){this.setFacilityStaffing();this.factoryProduct=PRODUCTS.find(p=>this.save.armoryTasks[p.id])?.id||'rifle'}
+    if(name==='base-armory'){this.setFacilityStaffing();this.factoryProduct=PRODUCTS.find(p=>this.save.armoryTasks[armoryTaskKey(this.save,p.id,this.localVillage)])?.id||'rifle'}
     if(name==='formation')this.formationListType=null
     if(name==='recruitment'){this.recruitQuantity=20;this.recruitFoodId=FOODS.find(food=>this.save[food.id]>0)?.id||FOODS[0].id}
     if(name==='kitchen')this.kitchenBatch=10
@@ -732,6 +731,25 @@ class Game {
     this.persist();this.modal='result';this.pressed=false;this.dirty=true
   }
   home(){releaseFormations(this.save,'battle');this.openWorldMap()}
+  restartGame(){
+    const next=createNewGameSave()
+    next.settings={...this.save.settings}
+    try{wx.setStorageSync(SAVE_KEY,next)}catch{this.notify('无法保存新游戏，请检查存档空间');return}
+    this.save=next
+    this.battle=null
+    this.result=null
+    this.toast=null
+    this.buttons=[]
+    this.last=0
+    this.acc=0
+    this.logisticsSaveElapsed=0
+    this.logisticsDrawElapsed=0
+    this.branchSyncElapsed=0
+    this.choosingBase=true
+    this.mapSelected=null
+    this.mapCamera=fitCamera({view:this.mapView})
+    this.openWorldMap()
+  }
   rename(){wx.showModal({title:'修改名称',editable:true,content:this.save.name,placeholderText:'输入名称，最多 12 个字',maxLength:12,success:r=>{
     if(!r.confirm)return
     const name=r.content?.trim()
@@ -814,7 +832,7 @@ class Game {
     this.regionId=id;this.mapSelected=id;this.openCampaignDeployment(1);this.deploymentRegionId=id
   }
   openRegionAction(id){
-    if(!regionEnemyTroops(this.save,id)&&regionLocalUnits(this.save,id).length)this.openRegion(id)
+    if(!regionEnemyTroops(this.save,id)&&(regionLocalUnits(this.save,id).length||armorySiteIds(this.save).includes(id)))this.openRegion(id)
     else this.openRegionDeployment(id)
   }
   dispatchRegion(id,ids){
@@ -1117,6 +1135,7 @@ class Game {
     icon(c,site.type,345,284,40,MAP_TERRAIN_STYLES[site.type].color)
     text(c,`${site.villageId?populationRule(site.villageId).name:REGION_KINDS[site.type]} · ${owner==='enemy'?'敌军控制':owner==='player'?'我方驻防':'暂无驻军'}`,385,277,23,owner==='enemy'?C.gold:C.olive,700)
     text(c,enemy?`守军 ${enemy} 人 · ${regionRecord(s,site.id).enemies.length} 支部队`:`我方驻军 ${units.length} 支 / ${units.reduce((n,u)=>n+u.troops,0)} 人${standby?' · 待命 '+standby+' 支':''}`,385,312,18,C.muted)
+    if(site.type==='city')text(c,`城内人口 ${number(villagePopulation(s,site.id))} 人`,1125,312,17,C.muted,600,'right')
     text(c,enemy?'选择部队进攻，击败全部守军后占领该地区。':occupation?`敌军 ${number(occupation.force)} 人从${raidOrigin(occupation).name}出发，正前往本据点。`:river?'驻军可捕鱼，鲜鱼自动入库，可送灶房加工。':options.length>1?'可派不同驻军同时采集木头和干草，成果自动入库。':options.length?'驻军可采集矿石，成果自动入库。':'可派空闲编制进驻，占领后部队留在此处防守。',312,358,17,C.ink)
     if(!enemy&&options.length&&(localUnits.length||tasks.length))this.button('region-gather',895,337,230,39,river?(tasks.length?'查看捕鱼':'安排捕鱼'):tasks.length?`查看采集 · ${tasks.length} 项`:'安排采集',()=>{
       this.gatherMaterial=tasks[0]?.material||options[0].id;this.setFacilityStaffing();this.open('gathering')
@@ -1139,7 +1158,10 @@ class Game {
       if(enemy)regionRecord(s,site.id).enemies.slice(0,3).forEach((u,i)=>text(c,`${u.name} · ${u.troops.toLocaleString()} 人 · ${weaponById(u.weapon).name}`,312,411+i*39,17,C.muted))
       else text(c,'尚未派驻我方部队',312,423,17,C.muted)
     }
-    if(pages>1){this.button('region-prev',312,555,110,34,'上一页',()=>{this.regionPage=Math.max(0,this.regionPage-1)},'light');text(c,`${this.regionPage+1}/${pages}`,465,573,15,C.muted);this.button('region-next',520,555,110,34,'下一页',()=>{this.regionPage=Math.min(pages-1,this.regionPage+1)},'light')}
+    const cityArmory=site.type==='city'&&!enemy&&(owner==='player'||armorySiteIds(s).includes(site.id))
+    const pagerY=cityArmory?543:555
+    if(pages>1){this.button('region-prev',312,pagerY,110,29,'上一页',()=>{this.regionPage=Math.max(0,this.regionPage-1)},'light');text(c,`${this.regionPage+1}/${pages}`,465,pagerY+15,15,C.muted);this.button('region-next',520,pagerY,110,29,'下一页',()=>{this.regionPage=Math.min(pages-1,this.regionPage+1)},'light')}
+    if(cityArmory)this.drawArmoryActions(site.id,'region',576,34)
     this.button('region-back',312,615,230,42,'返回大地图',()=>this.openWorldMap(),'light')
     this.button('region-dispatch',565,615,560,42,enemy?'选择部队 · 进攻占领':units.length?'增派驻防部队':'选择部队 · 进驻占领',()=>this.openRegionDeployment(site.id),'accent')
   }
@@ -1186,7 +1208,7 @@ class Game {
     const c=this.ctx,v=this.mapView,s=this.save,picking=this.choosingBase||this.relocatingBase||this.relocatingArmory,home=this.choosingBase?null:mapBase(s)
     this.mapCamera||=picking?fitCamera({}):createCamera(home)
     const selection=mapLocation(this.mapSelected,s)
-    const selected=picking?mapVillage(this.mapSelected):[home.villageId,home.roadId].includes(selection.id)?home:selection
+    const selected=this.relocatingArmory?(isArmorySite(this.mapSelected)?selection:null):picking?mapVillage(this.mapSelected):[home.villageId,home.roadId].includes(selection.id)?home:selection
     if(!picking)this.mapSelected=selected.id
     const camera=this.mapCamera,sites=[...MAP_LOCAL_VILLAGES,...MAP_REGIONS]
     const raids=s.raidAlerts.map(alert=>({alert,march:raidMarch(alert)}))
@@ -1231,19 +1253,23 @@ class Game {
       c.restore()
       if(!picking)this.buttons.push({id:'map-field-'+field.id,x,y,w:right-x,h:end-y,fn:()=>this.openMapField(field.id)})
     }
-    const base=home?baseDisplayForces(s):null
+    const base=home?baseDisplayForces(s):null,armorySites=armorySiteIds(s)
     for(const location of sites){
       const isBase=location.id===home?.roadId,site=isBase?home:location
       const position=mapToScreen(camera,site),p={x:0,y:0},markerScale=mapMarkerScale(camera)
-      const garrison=isBase?base.units:site.strategic?regionUnits(s,site.id):villageUnits(s,site.id),stationLines=isBase?mapBaseLines(base):mapGarrisonLines(garrison,unit=>availableWorkforce(s,unit.id))
+      const garrison=isBase?base.units:site.strategic?regionUnits(s,site.id):villageUnits(s,site.id)
       const owner=isBase?'player':regionOwner(s,site.id),style=MAP_TERRAIN_STYLES[site.type],isCity=site.type==='city',isVillageSite=site.type==='village'
       const siteVillageId=site.villageId??site.id
-      const hasFacility=(isBase||isVillageSite)&&owner!=='enemy'&&s.facilityVillages.armory===siteVillageId
+      const hasFacility=owner!=='enemy'&&armorySites.includes(siteVillageId)
+      const cityDefenders=isCity&&hasFacility?new Map(raidDefenders(s,site).map(unit=>[unit.id,unit.troops])):null
+      const localTroops=unit=>cityDefenders?.get(unit.id)??availableWorkforce(s,unit.id)
+      const stationLines=isBase?mapBaseLines(base):mapGarrisonLines(garrison,localTroops)
       const flagBottom=isBase?-43:isCity?-30:-24,flagHeight=hasFacility?74:44
-      const canChoose=this.relocatingArmory?(isBase||isVillageSite)&&!armoryTransferError(s,siteVillageId):picking&&isVillageSite&&(this.relocatingBase?!baseRelocationError(s,siteVillageId):owner!=='enemy')
-      const left=66,rightEdge=66,top=isBase?58:isCity?55:hasFacility?54:owner!=='neutral'?52:33,bottom=75+stationLines.length*14,color=isBase?C.red:style.color
+      const canChoose=this.relocatingArmory?(isBase||isVillageSite||isCity)&&!armoryTransferError(s,siteVillageId,this.armoryTransferFrom):picking&&isVillageSite&&(this.relocatingBase?!baseRelocationError(s,siteVillageId):owner!=='enemy')
+      const detailHeight=stationLines.length*14,labelHalfWidth=isCity?86:66
+      const top=isBase?58:isCity?55:hasFacility?54:owner!=='neutral'?52:33,bottom=75+detailHeight,color=isBase?C.red:style.color
       const visualTop=Math.max(top,owner!=='neutral'?-flagBottom+flagHeight+4:0)
-      if(position.x<-rightEdge*markerScale||position.x>1440+left*markerScale||position.y<v.y-bottom*markerScale||position.y>v.y+v.h+visualTop*markerScale)continue
+      if(position.x<-labelHalfWidth*markerScale||position.x>1440+labelHalfWidth*markerScale||position.y<v.y-bottom*markerScale||position.y>v.y+v.h+visualTop*markerScale)continue
       c.save();c.translate(position.x,position.y);c.scale(markerScale,markerScale)
       if(isBase){
         box(c,p.x-39,p.y-39,78,78,'#482c27',6,C.red);brackets(c,p.x-43,p.y-43,86,86,C.red)
@@ -1255,19 +1281,29 @@ class Game {
         if(canChoose&&selected?.id===siteVillageId)brackets(c,p.x-29,p.y-29,58,58,C.olive)
       }
       if(owner!=='neutral')mapFlag(c,p.x,p.y+flagBottom,MAP_FLAG_COLORS[owner],flagHeight)
-      box(c,p.x-66,p.y+30,132,44+stationLines.length*14,isBase?'#482c27':style.fill,2,color)
+      box(c,p.x-labelHalfWidth,p.y+30,labelHalfWidth*2,44+detailHeight,isBase?'#482c27':style.fill,2,color)
       text(c,site.name,p.x,p.y+46,isBase?20:18,color,700,'center')
       stationLines.forEach((value,i)=>text(c,value,p.x,p.y+64+i*14,11,C.olive,600,'center'))
-      const guard=owner==='enemy'&&isCity?regionRecord(s,site.id).enemies.map(u=>FORMATION_TYPES.find(kind=>kind.id===u.type)?.name).filter((name,i,all)=>all.indexOf(name)===i).join('/')+'级 ':''
       const villagePop=isVillageSite?`${populationRule(siteVillageId).name} ${villagePopulation(s,siteVillageId)}人`:''
-      const status=isBase?`根据地中心 · 兵力 ${base.troops.toLocaleString()}人`:canChoose?`${populationRule(siteVillageId).name} · 可选`:isVillageSite?(owner==='player'?`${populationRule(siteVillageId).name} · ${villagePopulation(s,siteVillageId)}人`:owner==='enemy'?`${villagePop} · 敌${regionEnemyTroops(s,site.id)}人`:`${villagePop} · 无驻军`):`${REGION_KINDS[site.type]} · ${owner==='enemy'?guard+'敌军 '+regionEnemyTroops(s,site.id)+'人':owner==='player'?'我方驻防':'无驻军'}`
-      text(c,status,p.x,p.y+64+stationLines.length*14,11,canChoose?C.olive:color,500,'center')
+      let status
+      if(isCity){
+        let stationed='无驻军'
+        if(owner==='enemy')stationed=`敌军 ${number(regionEnemyTroops(s,site.id))}人`
+        else if(owner==='player'){
+          const troops=cityDefenders?[...cityDefenders.values()].reduce((total,count)=>total+count,0):garrison.reduce((total,unit)=>total+localTroops(unit),0)
+          stationed=`驻军 ${number(troops)}人`
+        }
+        status=`城池 ${number(villagePopulation(s,site.id))}人 · ${stationed}`
+      }else{
+        status=isBase?`根据地中心 · 兵力 ${base.troops.toLocaleString()}人`:canChoose?`${populationRule(siteVillageId).name} · 可选`:isVillageSite?(owner==='player'?`${populationRule(siteVillageId).name} · ${villagePopulation(s,siteVillageId)}人`:owner==='enemy'?`${villagePop} · 敌${regionEnemyTroops(s,site.id)}人`:`${villagePop} · 无驻军`):`${REGION_KINDS[site.type]} · ${owner==='enemy'?'敌军 '+regionEnemyTroops(s,site.id)+'人':owner==='player'?'我方驻防':'无驻军'}`
+      }
+      text(c,status,p.x,p.y+64+detailHeight,11,canChoose?C.olive:color,500,'center')
       if(hasFacility){
-        const y=isBase?p.y-63:p.y-50
+        const y=isBase?p.y-63:isCity?p.y-55:p.y-50
         box(c,p.x-27,y,54,19,C.panel,2,C.gold);text(c,'兵工厂',p.x,y+10,10,C.gold,600,'center')
       }
       c.restore()
-      const x=Math.max(v.x,position.x-left*markerScale),y=Math.max(v.y,position.y-top*markerScale),right=Math.min(v.x+v.w,position.x+rightEdge*markerScale),end=Math.min(v.y+v.h,position.y+bottom*markerScale)
+      const x=Math.max(v.x,position.x-labelHalfWidth*markerScale),y=Math.max(v.y,position.y-top*markerScale),right=Math.min(v.x+v.w,position.x+labelHalfWidth*markerScale),end=Math.min(v.y+v.h,position.y+bottom*markerScale)
       const fx=Math.max(v.x,position.x-17*markerScale),fy=Math.max(v.y,position.y+(flagBottom-flagHeight)*markerScale),fr=Math.min(v.x+v.w,position.x+17*markerScale),fb=Math.min(v.y+v.h,position.y+flagBottom*markerScale)
       const flagHit=owner!=='neutral'&&fr>fx&&fb>fy?{x:fx,y:fy,w:fr-fx,h:fb-fy}:null
       const hit=right>x&&end>y?{x,y,w:right-x,h:end-y}:flagHit
@@ -1341,28 +1377,32 @@ class Game {
     }
     this.drawMapZoom(selected)
   }
-  openArmoryTransfer(target=null){
-    this.armoryTransferFrom=this.villageId
-    this.openWorldMap();this.relocatingArmory=true;this.mapSelected=target
+  returnToArmorySite(id=this.localVillage){
+    this.openWorldMap()
+    if(isVillage(id))this.openVillage(id)
+    else if(mapRegion(id)?.type==='city')this.openRegion(id)
+  }
+  openArmoryTransfer(target=null,origin=armorySiteIds(this.save)[0]){
+    this.openWorldMap();this.relocatingArmory=true;this.armoryTransferFrom=origin;this.mapSelected=target
   }
   drawArmoryTransfer(selected){
-    const c=this.ctx,s=this.save,origin=s.facilityVillages.armory
+    const c=this.ctx,s=this.save,origin=this.armoryTransferFrom
     box(c,0,0,1440,106,C.panel);line(c,0,105,1440,105,C.line)
     text(c,'转移兵工厂',44,40,32,C.ink,800)
-    text(c,`当前位于${villageName(origin)} · 在地图上选择我方村庄`,44,77,16,C.muted)
+    text(c,`当前位于${mapLocation(origin,s).name} · 选择我方村庄或城池`,44,77,16,C.muted)
     this.button('armory-transfer-cancel',1190,26,200,46,'取消转移',()=>{
-      this.openWorldMap();this.openVillage(this.armoryTransferFrom)
+      this.returnToArmorySite(origin)
     },'light')
     box(c,0,692,1440,118,C.panel);line(c,0,692,1440,692,C.line)
-    text(c,selected?selected.name:'请选择目的村庄',44,724,24,C.ink,700)
+    text(c,selected?selected.name:'请选择目的据点',44,724,24,C.ink,700)
     text(c,'迁移后，正在兵工厂工作的部队将随兵工厂一起迁往新址继续生产。',44,762,16,C.muted)
     if(selected){
-      const error=armoryTransferError(s,selected.id)
+      const error=armoryTransferError(s,selected.id,origin)
       if(error)text(c,error,1090,729,16,C.gold)
       else this.button('armory-transfer-confirm',1090,706,300,45,'确认转移兵工厂',()=>{
-        const result=transferArmory(s,selected.id)
+        const result=transferArmory(s,selected.id,origin)
         if(!result.ok){this.notify(result.message);return}
-        this.openWorldMap();focusCamera(this.mapCamera,selected);this.openVillage(selected.id)
+        this.returnToArmorySite(selected.id);focusCamera(this.mapCamera,selected)
         this.persist();this.notify('兵工厂已迁至'+selected.name)
       },'accent')
     }
@@ -1394,24 +1434,24 @@ class Game {
   }
   openFoodShop(){this.open('shop');this.inventoryTab='logistics'}
   drawRecruitment(){
-    const c=this.ctx,s=this.save,f=formation(s),count=this.recruitQuantity,villages=garrisonedVillages(s),totalPop=villages.reduce((n,v)=>n+villagePopulation(s,v.id),0)
+    const c=this.ctx,s=this.save,f=formation(s),count=this.recruitQuantity,sites=mobilizationSites(s),totalPop=sites.reduce((n,site)=>n+villagePopulation(s,site.id),0)
     const choices=[...FOODS,{id:'coins',name:'金币',unit:'枚'}],food=choices.find(food=>food.id===this.recruitFoodId)||FOODS[0],quote=validateDonation(s,food.id,count),taste=donationTaste(s)
-    const stats=[['总兵力',s.troops,C.ink],['未编人员',f.unassignedTroops,C.olive],['驻军村人口',totalPop,C.gold],['累计报名',s.recruitedTroops,C.gold]]
+    const stats=[['总兵力',s.troops,C.ink],['未编人员',f.unassignedTroops,C.olive],['可发动群众',totalPop,C.gold],['累计报名',s.recruitedTroops,C.gold]]
     stats.forEach(([label,value,color],i)=>{const x=312+i*208;box(c,x,257,189,68,C.raised,2,C.line);text(c,label,x+15,275,14,C.muted);text(c,value.toLocaleString(),x+15,306,27,color,700)})
     box(c,312,339,260,240,C.raised,2,C.line)
-    text(c,'驻军村庄 · 动员',325,357,16,C.olive,700)
-    text(c,'村庄　　村民　　动员　　累计',325,378,11,C.muted)
-    const recruitPages=Math.max(1,Math.ceil(villages.length/6));this.recruitPage=Math.min(this.recruitPage||0,recruitPages-1)
+    text(c,'驻军村庄与城池',325,357,16,C.olive,700)
+    text(c,'据点　　群众　　动员　　累计',325,378,11,C.muted)
+    const recruitPages=Math.max(1,Math.ceil(sites.length/6));this.recruitPage=Math.min(this.recruitPage||0,recruitPages-1)
     if(recruitPages>1){text(c,`${this.recruitPage+1}/${recruitPages}`,526,357,11,C.muted,500,'center');this.button('recruit-prev',488,346,22,22,'‹',()=>{this.recruitPage=Math.max(0,this.recruitPage-1)},'light');this.button('recruit-next',542,346,22,22,'›',()=>{this.recruitPage=Math.min(recruitPages-1,this.recruitPage+1)},'light')}
-    if(!villages.length){text(c,'暂无驻军村庄',442,445,14,C.muted,600,'center');text(c,'请先在地图村庄派驻部队',442,469,12,C.muted,400,'center')}
-    villages.slice(this.recruitPage*6,this.recruitPage*6+6).forEach((v,i)=>{
+    if(!sites.length){text(c,'暂无驻军村庄或城池',442,445,14,C.muted,600,'center');text(c,'请先在地图上派驻部队',442,469,12,C.muted,400,'center')}
+    sites.slice(this.recruitPage*6,this.recruitPage*6+6).forEach((v,i)=>{
       const m=mobilizationRecord(s,v.id),status=mobilizationStatus(s,v.id),y=399+i*27
       const label=status==='动员已暂停'?'暂停':status==='村民不足'?'待增长':status==='兵力已达上限'?'满额':recruitmentInterval(s,v.id)===10?'10秒':'20秒'
       const recruited=m.recruitedTroops>=10000?(m.recruitedTroops/10000).toFixed(1)+'万':String(m.recruitedTroops)
       text(c,v.name,325,y,14,C.ink,600);text(c,villagePopulation(s,v.id),399,y,12,C.muted)
       text(c,label,449,y,11,s.allVillagesMobilizing?C.olive:C.muted);text(c,recruited,555,y,11,C.gold,500,'right')
     })
-    this.button('recruit-toggle',332,548,220,27,s.allVillagesMobilizing?'暂停驻军动员':'发动驻军村庄',()=>{if(!s.allVillagesMobilizing&&!villages.length){this.notify('请先派部队驻防至少一个村庄，才能发动群众');return}setAllVillagesMobilizing(s,!s.allVillagesMobilizing);this.persist()},'accent')
+    this.button('recruit-toggle',332,548,220,27,s.allVillagesMobilizing?'暂停发动群众':'发动群众',()=>{if(!s.allVillagesMobilizing&&!sites.length){this.notify('请先派部队驻防至少一处村庄或城池');return}setAllVillagesMobilizing(s,!s.allVillagesMobilizing);this.persist()},'accent')
     text(c,'统一储备：食物 '+s.mobilizationFood+' · 金币 '+s.mobilizationCoins,600,348,15,C.ink,700)
     text(c,taste.name?`${taste.name} · 连续 ${taste.streak}/2 次`:'换着送食品',1120,348,12,taste.blocked?C.red:C.muted,500,'right')
     choices.forEach((item,i)=>{
@@ -1426,7 +1466,7 @@ class Game {
     this.button('recruit-quantity',664,479,397,36,count+' '+food.unit+' · 点击输入',()=>this.inputRecruitQuantity(),'dark')
     this.button('recruit-plus',1073,479,52,36,'＋',()=>{this.recruitQuantity=Math.min(RECRUITMENT.max,count+1)},'light')
     ;[10,20,50].forEach((quantity,i)=>this.button('recruit-preset-'+quantity,600+i*179,531,167,36,quantity+' '+food.unit,()=>{this.recruitQuantity=quantity},count===quantity?'accent':'light'))
-    text(c,'统一赠送只扣一次 · 各村按规模招募并扣本村村民 · 有支持10秒，无支持20秒一批',312,596,14,C.muted)
+    text(c,'统一赠送只扣一次 · 招募后扣除当地群众人数 · 有支持10秒，无支持20秒一批',312,596,14,C.muted)
     this.button('recruit-shop',312,622,230,35,'商城采购食品',()=>this.openFoodShop(),'light')
     this.button('recruit-confirm',600,622,320,35,quote.ok?'统一送出'+food.name+' '+count+food.unit:s[food.id]<count?(food.id==='coins'?'金币不足':'食品不足 · 先采购'):'乡亲吃腻了 · 换一样',()=>this.recruit(),quote.ok?'accent':'light')
     this.button('recruit-formation',936,622,189,35,this.localVillage?'返回村庄':'返回地图',()=>this.returnToVillage(),'light')
@@ -1644,19 +1684,33 @@ class Game {
     this.button('base-map',726,615,192,42,'定位根据地',()=>{this.openWorldMap();this.mapSelected='base';focusCamera(this.mapCamera,home)},'light')
     if(s.baseVillageId!=null)this.button('base-relocate',933,615,192,42,'迁移根据地',()=>this.openBaseRelocation(),'accent')
   }
-  manageVillageArmory(){
-    const result=placeVillageFacility(this.save,'armory',this.villageId)
+  manageArmory(id){
+    const result=placeVillageFacility(this.save,'armory',id)
     if(!result.ok){this.notify(result.message);return}
-    this.persist();this.localVillage=this.villageId;this.open('base-armory')
+    this.persist();this.localVillage=id;this.open('base-armory')
   }
-  confirmArmoryRemoval(){
-    const id=this.villageId
-    wx.showModal({title:'拆除本村兵工厂',content:`会结束所有生产项目。拆除可回收 ${materialAmountsLabel(ARMORY_DISMANTLE_REFUND)}。`,confirmText:'拆除',success:response=>{
+  confirmArmoryRemoval(id){
+    wx.showModal({title:'拆除'+mapLocation(id,this.save).name+'兵工厂',content:`会结束该厂的生产项目。拆除可回收 ${materialAmountsLabel(ARMORY_DISMANTLE_REFUND)}。`,confirmText:'拆除',success:response=>{
       if(!response.confirm)return
       const result=removeVillageFacility(this.save,'armory',id)
       if(!result.ok){this.notify(result.message);return}
       this.persist();this.notify(`兵工厂已拆除 · 回收入库 ${materialAmountsLabel(result.refunded)}`)
     }})
+  }
+  drawArmoryActions(id,prefix,y,height){
+    const s=this.save,c=this.ctx,sites=armorySiteIds(s),village=isVillage(id)
+    if(sites.includes(id)){
+      this.button(prefix+'-armory',312,y,255,height,'进入兵工厂',()=>this.manageArmory(id),'dark')
+      this.button(prefix+'-transfer-armory',591,y,255,height,'转移兵工厂',()=>this.openArmoryTransfer(null,id),'accent')
+      this.button(prefix+'-remove-armory',870,y,255,height,'拆除兵工厂',()=>this.confirmArmoryRemoval(id),'light')
+    }else if(sites.length<ARMORY_LIMIT){
+      const missing=missingArmoryMaterials(s),canTransfer=sites.length===1&&!armoryTransferError(s,id,sites[0])
+      this.button(prefix+'-armory',312,y,canTransfer?245:393,height,village?'在本村建立兵工厂':'在本城建立兵工厂',()=>this.manageArmory(id),missing.length?'light':'accent')
+      if(canTransfer)this.button(prefix+'-transfer-armory',565,y,139,height,'迁入兵工厂',()=>this.openArmoryTransfer(id,sites[0]),'dark')
+      text(c,`建造需要 ${materialAmountsLabel(ARMORY_BUILD_COST)}`,724,y+8,15,C.ink,600)
+      const current=Object.fromEntries(Object.keys(ARMORY_BUILD_COST).map(material=>[material,s.materials[material]]))
+      text(c,`仓库现有 ${materialAmountsLabel(current)}`,724,y+30,14,missing.length?C.gold:C.olive)
+    }else text(c,`已有 ${sites.length} / ${ARMORY_LIMIT} 座兵工厂 · 可从现有兵工厂转移`,312,y+height/2,15,C.muted)
   }
   drawVillage(){
     const c=this.ctx,s=this.save,id=this.villageId,units=villageUnits(s,id),troops=units.reduce((sum,u)=>sum+u.troops,0)
@@ -1694,19 +1748,7 @@ class Game {
     })
     if(!units.length)text(c,'暂无驻军，点击“调入驻军”选择空闲的独立部队。',312,435,18,C.muted)
     if(pages>1){this.button('village-prev',312,540,100,30,'上一页',()=>{this.villagePage=Math.max(0,this.villagePage-1)},'light');this.button('village-next',428,540,100,30,'下一页',()=>{this.villagePage=Math.min(pages-1,this.villagePage+1)},'light');text(c,(this.villagePage+1)+' / '+pages,553,555,14,C.muted)}
-    const armory=s.facilityVillages.armory
-    if(armory===id){
-      this.button('village-armory',312,582,255,36,'进入本村兵工厂',()=>this.manageVillageArmory(),'dark')
-      this.button('village-transfer-armory',591,582,255,36,'转移兵工厂',()=>this.openArmoryTransfer(),'accent')
-      this.button('village-remove-armory',870,582,255,36,'拆除兵工厂',()=>this.confirmArmoryRemoval(),'light')
-    }else if(armory===null){
-      const missing=missingArmoryMaterials(s)
-      this.button('village-armory',312,582,393,36,'在本村建立兵工厂',()=>this.manageVillageArmory(),missing.length?'light':'accent')
-      text(c,`建造需要 ${materialAmountsLabel(ARMORY_BUILD_COST)}`,724,590,15,C.ink,600)
-      const current=Object.fromEntries(Object.keys(ARMORY_BUILD_COST).map(material=>[material,s.materials[material]]))
-      text(c,`仓库现有 ${materialAmountsLabel(current)}`,724,612,14,missing.length?C.gold:C.olive)
-    }
-    else if(!armoryTransferError(s,id))this.button('village-transfer-armory',312,582,393,36,'将兵工厂迁入本村',()=>this.openArmoryTransfer(id),'dark')
+    this.drawArmoryActions(id,'village',582,36)
     this.button('village-back',312,632,230,30,id===s.baseVillageId?'返回根据地':'返回大地图',()=>id===s.baseVillageId?this.open('base'):this.openWorldMap(),'light')
     if(s.baseVillageId!=null&&s.baseVillageId!==id)this.button('village-relocate-base',886,632,239,30,'设为根据地中心',()=>this.openBaseRelocation(id),'accent')
   }
@@ -1787,7 +1829,7 @@ class Game {
     this.addingFacilityStaff=adding;this.facilitySelected=[];this.facilityPage=0;this.dirty=true
   }
   drawFacilityPicker(stationed=null,limit=Infinity){
-    const c=this.ctx,s=this.save,roots=stationed||(this.localVillage?villageLocalUnits(s,this.localVillage):formationRoots(s))
+    const c=this.ctx,s=this.save,roots=stationed||(this.localVillage?armoryLocalUnits(s,this.localVillage):formationRoots(s))
     const roster=lineagePages(lineageRows(roots),3),pages=roster.length
     this.facilityPage=Math.min(this.facilityPage||0,pages-1)
     const chosen=this.facilitySelected||[]
@@ -1806,7 +1848,7 @@ class Game {
         else this.notify(`本次最多可选 ${limit} 支部队`)
       }})
     })
-    if(!roots.length)text(c,this.localVillage?'本村暂无驻军，请先返回村庄调入部队。':'暂无独立编制，请先到我的部队组建。',312,462,19,C.muted)
+    if(!roots.length)text(c,this.localVillage?'本据点暂无驻军，请先调入部队。':'暂无独立编制，请先到我的部队组建。',312,462,19,C.muted)
     if(pages>1){
       this.button('facility-prev',312,554,100,29,'上一页',()=>{this.facilityPage=Math.max(0,this.facilityPage-1)},'light')
       this.button('facility-next',428,554,100,29,'下一页',()=>{this.facilityPage=Math.min(pages-1,this.facilityPage+1)},'light')
@@ -1816,17 +1858,17 @@ class Game {
     return workers
   }
   openWorkDispatch(kind,id){
-    if(!isVillage(id))return
+    if(kind==='armory'?!isArmorySite(id):!isVillage(id))return
     this.workKind=kind;this.workVillage=id;this.workPage=0;this.workPlan=[];this.workReturn=kind==='farm'?'farm':'base-armory';this.modal='work-dispatch';this.dirty=true
   }
   returnWorkDispatch(){this.modal=this.workReturn;this.dirty=true}
   drawWorkDispatch(){
-    const c=this.ctx,s=this.save,units=villageLocalUnits(s,this.workVillage)
-    const armoryTask=this.workKind==='armory'?s.armoryTasks[this.factoryProduct||'rifle']:null
+    const c=this.ctx,s=this.save,units=armoryLocalUnits(s,this.workVillage)
+    const armoryTask=this.workKind==='armory'?s.armoryTasks[armoryTaskKey(s,this.factoryProduct||'rifle',this.workVillage)]:null
     const roster=lineagePages(lineageRows(units)),pages=roster.length
     this.workPage=Math.min(this.workPage||0,pages-1)
-    text(c,'从'+villageName(this.workVillage)+(this.workKind==='farm'?'本地部队':'驻军')+'中选择',312,277,22,C.ink,700)
-    text(c,'派出编制和人数另行设置，原部队留村，人员不会复制。',312,309,16,C.muted)
+    text(c,'从'+mapLocation(this.workVillage,s).name+(this.workKind==='farm'?'本地部队':'驻军')+'中选择',312,277,22,C.ink,700)
+    text(c,'派出编制和人数另行设置，其余人员留守。',312,309,16,C.muted)
     roster[this.workPage].forEach(({unit,depth},i)=>{
       const x=rosterRowX(depth),y=335+i*50,free=availableWorkforce(s,unit.id),planned=this.workPlan.find(a=>a.unitId===unit.id)
       const alreadyAssigned=armoryTask?.unitIds.includes(unit.id)
@@ -1840,7 +1882,7 @@ class Game {
         this.workUnitId=unit.id;this.workType=planned?.type||'group';this.workCount=planned?.troops||Math.min(free,suggested);this.modal='work-config'
       },free&&!alreadyAssigned?'accent':'light')
     })
-    if(!units.length)text(c,'本村暂无驻军，请先返回村庄调入部队。',312,420,20,C.muted)
+    if(!units.length)text(c,'本据点暂无驻军，请先调入部队。',312,420,20,C.muted)
     if(pages>1){this.button('work-prev',312,550,100,30,'上一页',()=>{this.workPage=Math.max(0,this.workPage-1)},'light');this.button('work-next',428,550,100,30,'下一页',()=>{this.workPage=Math.min(pages-1,this.workPage+1)},'light')}
     const workers=this.workPlan.reduce((n,a)=>n+a.troops,0)
     text(c,'已选 '+this.workPlan.length+' 支分队 / '+workers+' 人 · '+(this.workKind==='farm'?'完工得粮 '+number(helpHarvestYield(workers))+' 份':'可继续选择其他原部队'),312,591,16,C.olive)
@@ -1864,7 +1906,7 @@ class Game {
     if(!unit){text(c,'原部队已不存在，请返回重选',312,300,22,C.red);this.button('work-back',312,615,230,42,'返回重选',()=>{this.modal='work-dispatch'},'light');return}
     const free=availableWorkforce(this.save,unit.id),types=dutyTypes(unit),range=this.workRange()
     text(c,unitName(unit)+' · 原编制 '+unit.troops+' 人 · 可派 '+free+' 人',312,276,23,C.ink,700)
-    text(c,'驻村是一个班时，选临时分队可只挑几个人去帮忙，其余留村；班、排等沿用对应人数区间。',312,310,15,C.muted)
+    text(c,'临时分队可按实际人数派遣，班、排等沿用对应人数区间。',312,310,15,C.muted)
     if(this.workPlan.some(a=>a.unitId===unit.id))this.button('work-remove',940,294,185,30,'移出派遣名单',()=>{this.workPlan=this.workPlan.filter(a=>a.unitId!==unit.id);this.modal='work-dispatch'},'light')
     types.forEach((type,i)=>this.button('work-type-'+type.id,312+i%4*208,329+Math.floor(i/4)*37,191,30,type.name,()=>{
       if(free<type.min){this.notify('人数不足，'+type.name+'至少需要 '+type.min+' 人');return}
@@ -1927,7 +1969,8 @@ class Game {
     },'light')
   }
   drawArmory(){
-    const c=this.ctx,s=this.save,id=this.factoryProduct||'rifle',product=PRODUCTS.find(p=>p.id===id),task=s.armoryTasks[id]
+    const c=this.ctx,s=this.save,id=this.factoryProduct||'rifle',product=PRODUCTS.find(p=>p.id===id)
+    const key=armoryTaskKey(s,id,this.localVillage),task=s.armoryTasks[key]
     const deployed=task?.unitIds.length??0,adding=task&&this.addingFacilityStaff
     const gap=13,width=(813-(PRODUCTS.length-1)*gap)/PRODUCTS.length
     PRODUCTS.forEach((p,i)=>{
@@ -1936,7 +1979,7 @@ class Game {
         if(p.id===id)return
         this.factoryProduct=p.id;this.setFacilityStaffing()
       },p.id===id?'accent':'light')
-      if(s.armoryTasks[p.id])circle(c,x+width-10,264,4,C.olive)
+      if(s.armoryTasks[armoryTaskKey(s,p.id,this.localVillage)])circle(c,x+width-10,264,4,C.olive)
     })
     const unit=product.unit,recipeQuantity=product.recipeQuantity||1,minutes=FACILITY_INTERVAL/60
     const rate=`每 ${product.workers} 人产 1 ${unit}`
@@ -1945,7 +1988,7 @@ class Game {
     text(c,`${product.name}库存 ${number(productionInventory(s,product))} · 每 ${recipeQuantity} ${unit}消耗 ${materialAmountsLabel(product.recipe)} · 仓库矿石 ${number(s.materials.ore)} / 木头 ${number(s.materials.wood)}`,312,355,16,C.muted)
     if(task&&!adding){
       text(c,`按当前库存预计本轮可产 ${productionCapacity(s,product,task.cycleWorkers??task.workers)} ${unit}，各项目共用材料`,312,387,16,C.gold)
-      this.drawFacilityTask(id,task,product)
+      this.drawFacilityTask(key,task,product)
       this.button('facility-add',895,615,230,42,'加派部队',()=>this.setFacilityStaffing(true),'accent')
     }else{
       if(adding)text(c,'本轮已开始时，新部队从下轮计入产量。',312,386,15,C.muted)
@@ -1957,7 +2000,7 @@ class Game {
         this.setFacilityStaffing();this.persist();this.notify(adding?`已加派 ${workers} 人生产${product.name}`:`部队已驻厂，有材料时每 ${minutes} 分钟结算生产`)
       },'accent')
     }
-    this.button('base-return',312,615,230,42,adding?'取消加派':this.localVillage?'返回村庄':'返回大地图',()=>adding?this.setFacilityStaffing():this.returnToVillage(),'light')
+    this.button('base-return',312,615,230,42,adding?'取消加派':isVillage(this.localVillage)?'返回村庄':this.localVillage?'返回城池':'返回大地图',()=>adding?this.setFacilityStaffing():this.returnToArmorySite(),'light')
   }
   dispatchFarm(field,workers,unitIds=null){
     const result=startFarming(this.save,'help',workers,field.crop,unitIds,field.id)
@@ -2392,9 +2435,9 @@ class Game {
     const detail=s.formations.find(u=>u.id===this.formationDetailId)
     const region=mapRegion(this.regionId)
     const names={raid:'驻地警报',region:region?.name+' · 地区情报',gathering:region?.name+(region?.type==='river'?' · 捕鱼':' · 材料采集'),'garrison-transfer':'确认转移驻地','march-attack':'选择出击时机','garrison-split':'从驻军分出部队','work-dispatch':'选择原驻村部队','work-config':'设置派遣编制',village:villageName(this.villageId)+' · 村庄管理','village-station':villageName(this.villageId)+' · 调入驻军',campaign:'主线战役','campaign-deploy':'选择派遣部队','battle-split':'战场分遣',recruitment:'发动群众',kitchen:'灶房',base:'根据地',farm:'耕地',
-      'base-armory':'兵工厂',formation:'我的部队','formation-list':'分类部队','formation-merge':'组建上级 · 三合一','formation-detail':detail?unitName(detail)+' · 部队详情':'部队详情','formation-edit':this.formationDraft?.id==null?'添加编制':'修改编制',warehouse:'物资仓库',shop:'商城',army:'总指挥',tasks:'作战任务',settings:'指挥设置',pause:'战斗暂停',result:this.battle?.won?'行动成功':'战斗结束',retreat:'结束本次行动？'}
+      'base-armory':'兵工厂',formation:'我的部队','formation-list':'分类部队','formation-merge':'组建上级 · 三合一','formation-detail':detail?unitName(detail)+' · 部队详情':'部队详情','formation-edit':this.formationDraft?.id==null?'添加编制':'修改编制',warehouse:'物资仓库',shop:'商城',army:'总指挥',tasks:'作战任务',settings:'指挥设置',restart:'重新开始游戏？',pause:'战斗暂停',result:this.battle?.won?'行动成功':'战斗结束',retreat:'结束本次行动？'}
     box(c,270,130,900,550,C.panel,2,C.line);box(c,270,130,6,550,C.olive,0);brackets(c,270,130,900,550,C.olive)
-    const heading=type==='result'&&this.battle?.raidId?'驻地防守结果':type==='recruitment'?'发动群众 · 全部村庄':this.localVillage&&type==='base-armory'?villageName(this.localVillage)+' · '+names[type]:names[type]
+    const heading=type==='result'&&this.battle?.raidId?'驻地防守结果':this.localVillage&&type==='base-armory'?mapLocation(this.localVillage,s).name+' · '+names[type]:names[type]
     const dispatchSite=type==='campaign-deploy'&&mapRegion(this.deploymentRegionId)
     const dispatchHint=dispatchSite?`${REGION_KINDS[dispatchSite.type]} · ${regionRecord(s,dispatchSite.id).enemies.length?regionRecord(s,dispatchSite.id).enemies.slice(0,3).map(u=>`${u.name} ${u.troops.toLocaleString()}人`).join(' / '):'无敌军，可直接派驻占领'}`:null
     text(c,heading,312,179,30,C.ink,800);text(c,dispatchHint||(type==='shop'?this.shopRestockLabel():type==='farm'?'军民同心 · 完工后按出工人数分粮':type==='recruitment'?'军民同心 · 暂停乡亲物资补给':'FRONTLINE / COMMAND CENTER'),312,216,11,type==='shop'?C.gold:C.muted,500);line(c,312,242,1125,242,C.line)
@@ -2410,7 +2453,9 @@ class Game {
       else if(type==='village')this.openWorldMap()
       else if(type==='village-station'){if(this.villageStationFromMap)this.openWorldMap();else this.openVillage(this.villageId)}
       else if(type==='garrison-split')this.modal=this.garrisonSplitSource||'village'
-      else if(['base-armory','recruitment'].includes(type))this.returnToVillage()
+      else if(type==='base-armory')this.returnToArmorySite()
+      else if(type==='recruitment')this.returnToVillage()
+      else if(type==='restart')this.open('settings')
       else this.modal=null
     },'light')
     if(type==='raid'){this.drawRaidDetail()
@@ -2465,13 +2510,20 @@ class Game {
         text(c,legacy?'旧版坚守目标已完成，原奖励仍可领取':`${m.desc}  ${Math.min(progress,m.goal)} / ${m.goal}`,380,y+52,16,C.muted);text(c,`奖励 ${m.reward} 金币`,760,y+35,16,C.gold,600)
         this.button('claim-'+m.id,940,y+10,185,58,done?'已领取':ready?'领取奖励':'进行中',()=>{if(claim(s,m.id)){this.persist();this.notify(`获得 ${m.reward} 金币`)}else this.notify(done?'奖励已领取':'继续完成作战目标')},ready&&!done?'accent':'light');line(c,312,y+90,1125,y+90,C.line)})
     }else if(type==='settings'){
-      ;[['effects','战斗特效','关闭爆炸粒子，减少画面开销'],['vibration','触感反馈','操作时的触感反馈'],['music','背景音乐','主界面播放军事进行曲，可随时关闭']].forEach(([key,label,sub],i)=>{const y=285+i*82;text(c,label,312,y,22,C.ink,700);text(c,sub,312,y+34,15,C.muted);this.button('toggle-'+key,935,y-14,190,56,s.settings[key]?'已开启':'已关闭',()=>{s.settings[key]=!s.settings[key];if(key==='music')setMusicEnabled(s.settings.music);this.persist()},s.settings[key]?'accent':'light')})
-      text(c,'暂停游戏',312,531,22,C.ink,700);text(c,'停止推进一切时间，并锁定所有操作直到点击继续游戏',312,565,15,C.muted)
-      this.button('settings-pause',935,517,190,56,'暂停游戏',()=>this.togglePause(),'gold')
+      ;[['effects','战斗特效','关闭爆炸粒子，减少画面开销'],['vibration','触感反馈','操作时的触感反馈'],['music','背景音乐','主界面播放军事进行曲，可随时关闭']].forEach(([key,label,sub],i)=>{const y=278+i*66;text(c,label,312,y,22,C.ink,700);text(c,sub,312,y+27,15,C.muted);this.button('toggle-'+key,935,y-14,190,48,s.settings[key]?'已开启':'已关闭',()=>{s.settings[key]=!s.settings[key];if(key==='music')setMusicEnabled(s.settings.music);this.persist()},s.settings[key]?'accent':'light')})
+      text(c,'暂停游戏',312,476,22,C.ink,700);text(c,'停止推进一切时间，并锁定所有操作直到点击继续游戏',312,503,15,C.muted)
+      this.button('settings-pause',935,462,190,48,'暂停游戏',()=>this.togglePause(),'gold')
+      text(c,'重新开始游戏',312,542,22,C.ink,700);text(c,'清空当前进度，重新选择根据地',312,569,15,C.muted)
+      this.button('settings-restart',935,528,190,48,'重新开始游戏',()=>this.open('restart'),'gold')
       text(c,'进度自动保存在当前设备。战斗进行中退出不会保存战场。',312,612,15,C.muted);text(c,'指挥前线  /  原型版本 0.1.0',312,644,13,C.muted)
       if(typeof wx!=='undefined'&&wx.canFullscreen?.())this.button('settings-fullscreen',935,591,190,56,wx.isFullscreen()?'退出全屏':'进入全屏',()=>{
         wx.toggleFullscreen().catch(()=>this.notify('当前浏览器无法进入全屏，请在系统浏览器中打开'))
       },'accent')
+    }else if(type==='restart'){
+      text(c,'确认后将覆盖当前存档，部队、物资和据点进度都会清空。',720,345,22,C.ink,700,'center')
+      text(c,'新开局会重新生成敌军分布，并让你选择根据地。',720,390,17,C.muted,400,'center')
+      this.button('cancel-restart',350,510,350,65,'取消',()=>this.open('settings'),'light')
+      this.button('confirm-restart',740,510,350,65,'确认重新开始',()=>this.restartGame(),'gold')
     }else if(type==='pause'){
       text(c,'部队正在等待你的下一道命令。',720,338,25,C.ink,600,'center');text(c,'离开战场会按当前战果结算。',720,393,17,C.muted,400,'center')
       this.button('resume',486,465,468,65,'继续战斗',()=>{this.modal=null},'accent');this.button('leave',486,548,468,60,'结束行动并结算',()=>this.open('retreat'),'light')
@@ -3486,7 +3538,7 @@ const OUTER_ROADS =[
 __exp.OUTER_REGIONS=OUTER_REGIONS;__exp.OUTER_CITIES=OUTER_CITIES;__exp.OUTER_FIELDS=OUTER_FIELDS;__exp.OUTER_ROADS=OUTER_ROADS;
 };
 __mods["js/regions.js"]=function(__exp,__req,__bind){
-let OCCUPIABLE_SITES, mapRegion;__bind('js/world-map.js',m=>{OCCUPIABLE_SITES=m.OCCUPIABLE_SITES;mapRegion=m.mapRegion;});let FORMATION_TYPES, detachGarrison, formationRoots, recallToStandby, syncIdleBranches;__bind('js/state.js',m=>{FORMATION_TYPES=m.FORMATION_TYPES;detachGarrison=m.detachGarrison;formationRoots=m.formationRoots;recallToStandby=m.recallToStandby;syncIdleBranches=m.syncIdleBranches;});let formationActivity;__bind('js/base.js',m=>{formationActivity=m.formationActivity;});let campaignDeployment;__bind('js/campaign.js',m=>{campaignDeployment=m.campaignDeployment;});let weaponById;__bind('js/weapons.js',m=>{weaponById=m.weaponById;});let RECRUITMENT;__bind('js/logistics.js',m=>{RECRUITMENT=m.RECRUITMENT;});let villageUnits, villageLocalUnits, recallGarrison, evacuateVillage;__bind('js/villages.js',m=>{villageUnits=m.villageUnits;villageLocalUnits=m.villageLocalUnits;recallGarrison=m.recallGarrison;evacuateVillage=m.evacuateVillage;});function initialEnemies(site,troops=site.enemyTroops){
+let OCCUPIABLE_SITES, mapRegion;__bind('js/world-map.js',m=>{OCCUPIABLE_SITES=m.OCCUPIABLE_SITES;mapRegion=m.mapRegion;});let FORMATION_TYPES, detachGarrison, formationRoots, recallToStandby, syncIdleBranches;__bind('js/state.js',m=>{FORMATION_TYPES=m.FORMATION_TYPES;detachGarrison=m.detachGarrison;formationRoots=m.formationRoots;recallToStandby=m.recallToStandby;syncIdleBranches=m.syncIdleBranches;});let formationActivity;__bind('js/base.js',m=>{formationActivity=m.formationActivity;});let campaignDeployment;__bind('js/campaign.js',m=>{campaignDeployment=m.campaignDeployment;});let weaponById;__bind('js/weapons.js',m=>{weaponById=m.weaponById;});let RECRUITMENT;__bind('js/logistics.js',m=>{RECRUITMENT=m.RECRUITMENT;});let villageUnits, villageLocalUnits, recallGarrison, evacuateVillage, armorySiteIds, destroyArmory;__bind('js/villages.js',m=>{villageUnits=m.villageUnits;villageLocalUnits=m.villageLocalUnits;recallGarrison=m.recallGarrison;evacuateVillage=m.evacuateVillage;armorySiteIds=m.armorySiteIds;destroyArmory=m.destroyArmory;});function initialEnemies(site,troops=site.enemyTroops){
   if(!troops)return []
   if(site.type==='city'){
     const kind=FORMATION_TYPES.find(kind=>kind.id===site.enemyType)
@@ -3551,7 +3603,8 @@ function normalizeRegions(s,raw){
     if(Array.isArray(old.enemies))record.enemies=normalizeEnemyUnits(old.enemies,site.type==='city')
     if(record.enemies.length){
       const villageId=site.villageId
-      if(villageId&&(s.garrisons[villageId]?.length||s.facilityVillages.armory===villageId))evacuateVillage(s,villageId)
+      if(villageId&&(s.garrisons[villageId]?.length||armorySiteIds(s).includes(villageId)))evacuateVillage(s,villageId)
+      if(site.type==='city')destroyArmory(s,site.id)
       continue
     }
     if(!Array.isArray(old.garrisonIds))continue
@@ -3615,7 +3668,7 @@ function resolveRegionBattle(s,battle){
 __exp.freshRegions=freshRegions;__exp.regionRecord=regionRecord;__exp.regionUnits=regionUnits;__exp.regionEnemyTroops=regionEnemyTroops;__exp.regionOwner=regionOwner;__exp.generateStartingRegions=generateStartingRegions;__exp.regionLocalUnits=regionLocalUnits;__exp.normalizeEnemyUnits=normalizeEnemyUnits;__exp.normalizeRegions=normalizeRegions;__exp.regionDispatch=regionDispatch;__exp.occupyRegion=occupyRegion;__exp.recallRegion=recallRegion;__exp.survivingEnemyUnits=survivingEnemyUnits;__exp.resolveRegionBattle=resolveRegionBattle;
 };
 __mods["js/state.js"]=function(__exp,__req,__bind){
-let WEAPONS, restoreBulletCount;__bind('js/weapons.js',m=>{WEAPONS=m.WEAPONS;restoreBulletCount=m.restoreBulletCount;});let FOODS, FISH, DISHES, freshLogistics, RECRUITMENT, RATIONS, HUNGER, recruitmentFoodCost, recruitmentSupport, VILLAGE_SUPPLY_IDS, normalizeVillageMobilization;__bind('js/logistics.js',m=>{FOODS=m.FOODS;FISH=m.FISH;DISHES=m.DISHES;freshLogistics=m.freshLogistics;RECRUITMENT=m.RECRUITMENT;RATIONS=m.RATIONS;HUNGER=m.HUNGER;recruitmentFoodCost=m.recruitmentFoodCost;recruitmentSupport=m.recruitmentSupport;VILLAGE_SUPPLY_IDS=m.VILLAGE_SUPPLY_IDS;normalizeVillageMobilization=m.normalizeVillageMobilization;});let freshShop, normalizeShop, buyStock;__bind('js/shop.js',m=>{freshShop=m.freshShop;normalizeShop=m.normalizeShop;buyStock=m.buyStock;});let freshBase, normalizeBase, farmWorkers, farmReserveWorkers, farmTasks, formationActivity, activityLabel, activeFormationIds;__bind('js/base.js',m=>{freshBase=m.freshBase;normalizeBase=m.normalizeBase;farmWorkers=m.farmWorkers;farmReserveWorkers=m.farmReserveWorkers;farmTasks=m.farmTasks;formationActivity=m.formationActivity;activityLabel=m.activityLabel;activeFormationIds=m.activeFormationIds;});let applyProductionLosses, freshFacilities, normalizeFacilities;__bind('js/facilities.js',m=>{applyProductionLosses=m.applyProductionLosses;freshFacilities=m.freshFacilities;normalizeFacilities=m.normalizeFacilities;});let freshVillages, normalizeVillages, reconcileVillageGarrisons, villageOfFormation, villageEnemyTroops;__bind('js/villages.js',m=>{freshVillages=m.freshVillages;normalizeVillages=m.normalizeVillages;reconcileVillageGarrisons=m.reconcileVillageGarrisons;villageOfFormation=m.villageOfFormation;villageEnemyTroops=m.villageEnemyTroops;});let ALL_VILLAGES, FORMER_BASE_VILLAGE_ID, mapLocation, mapRegion, mapVillage;__bind('js/world-map.js',m=>{ALL_VILLAGES=m.ALL_VILLAGES;FORMER_BASE_VILLAGE_ID=m.FORMER_BASE_VILLAGE_ID;mapLocation=m.mapLocation;mapRegion=m.mapRegion;mapVillage=m.mapVillage;});let freshRegions, generateStartingRegions, normalizeRegions;__bind('js/regions.js',m=>{freshRegions=m.freshRegions;generateStartingRegions=m.generateStartingRegions;normalizeRegions=m.normalizeRegions;});let freshMarches, normalizeMarches, marchOrigin;__bind('js/marching.js',m=>{freshMarches=m.freshMarches;normalizeMarches=m.normalizeMarches;marchOrigin=m.marchOrigin;});let freshGathering, normalizeGathering;__bind('js/gathering.js',m=>{freshGathering=m.freshGathering;normalizeGathering=m.normalizeGathering;});let freshRaids, normalizeRaids;__bind('js/raids.js',m=>{freshRaids=m.freshRaids;normalizeRaids=m.normalizeRaids;});const SAVE_KEY = 'zhihuiqianxian.save.v1'
+let WEAPONS, restoreBulletCount;__bind('js/weapons.js',m=>{WEAPONS=m.WEAPONS;restoreBulletCount=m.restoreBulletCount;});let FOODS, FISH, DISHES, freshLogistics, RECRUITMENT, RATIONS, HUNGER, recruitmentFoodCost, recruitmentSupport, VILLAGE_SUPPLY_IDS, normalizeVillageMobilization;__bind('js/logistics.js',m=>{FOODS=m.FOODS;FISH=m.FISH;DISHES=m.DISHES;freshLogistics=m.freshLogistics;RECRUITMENT=m.RECRUITMENT;RATIONS=m.RATIONS;HUNGER=m.HUNGER;recruitmentFoodCost=m.recruitmentFoodCost;recruitmentSupport=m.recruitmentSupport;VILLAGE_SUPPLY_IDS=m.VILLAGE_SUPPLY_IDS;normalizeVillageMobilization=m.normalizeVillageMobilization;});let freshShop, normalizeShop, buyStock;__bind('js/shop.js',m=>{freshShop=m.freshShop;normalizeShop=m.normalizeShop;buyStock=m.buyStock;});let freshBase, normalizeBase, farmWorkers, farmReserveWorkers, farmTasks, formationActivity, activityLabel, activeFormationIds;__bind('js/base.js',m=>{freshBase=m.freshBase;normalizeBase=m.normalizeBase;farmWorkers=m.farmWorkers;farmReserveWorkers=m.farmReserveWorkers;farmTasks=m.farmTasks;formationActivity=m.formationActivity;activityLabel=m.activityLabel;activeFormationIds=m.activeFormationIds;});let applyProductionLosses, freshFacilities, normalizeFacilities;__bind('js/facilities.js',m=>{applyProductionLosses=m.applyProductionLosses;freshFacilities=m.freshFacilities;normalizeFacilities=m.normalizeFacilities;});let freshVillages, normalizeVillages, reconcileVillageGarrisons, villageOfFormation, villageEnemyTroops;__bind('js/villages.js',m=>{freshVillages=m.freshVillages;normalizeVillages=m.normalizeVillages;reconcileVillageGarrisons=m.reconcileVillageGarrisons;villageOfFormation=m.villageOfFormation;villageEnemyTroops=m.villageEnemyTroops;});let ALL_VILLAGES, FORMER_BASE_VILLAGE_ID, mapLocation, mapRegion, mapVillage;__bind('js/world-map.js',m=>{ALL_VILLAGES=m.ALL_VILLAGES;FORMER_BASE_VILLAGE_ID=m.FORMER_BASE_VILLAGE_ID;mapLocation=m.mapLocation;mapRegion=m.mapRegion;mapVillage=m.mapVillage;});let freshRegions, generateStartingRegions, normalizeRegions;__bind('js/regions.js',m=>{freshRegions=m.freshRegions;generateStartingRegions=m.generateStartingRegions;normalizeRegions=m.normalizeRegions;});let freshMarches, normalizeMarches, marchOrigin;__bind('js/marching.js',m=>{freshMarches=m.freshMarches;normalizeMarches=m.normalizeMarches;marchOrigin=m.marchOrigin;});let freshGathering, normalizeGathering;__bind('js/gathering.js',m=>{freshGathering=m.freshGathering;normalizeGathering=m.normalizeGathering;});let freshRaids, normalizeRaids;__bind('js/raids.js',m=>{freshRaids=m.freshRaids;normalizeRaids=m.normalizeRaids;});let POPULATION_SITES;__bind('js/population.js',m=>{POPULATION_SITES=m.POPULATION_SITES;});const SAVE_KEY = 'zhihuiqianxian.save.v1'
 const BASE_RESERVE_ACTOR_ID ='base-reserve'
 const FORMATION_NUMBER_VERSION=1
 const FORMATION_TYPES = [
@@ -4043,9 +4096,9 @@ function freshSave(){return {...freshRaids(),...freshGathering(),...freshLogisti
 function createNewGameSave(random=Math.random){
   const s=freshSave()
   Object.assign(s,generateStartingRegions(random))
-  for(const village of ALL_VILLAGES){
-    const cap=s.villagePopulation[village.id],min=Math.ceil(cap*.7)
-    s.villagePopulation[village.id]=min+Math.floor(random()*(cap-min+1))
+  for(const {id} of POPULATION_SITES){
+    const cap=s.villagePopulation[id],min=Math.ceil(cap*.7)
+    s.villagePopulation[id]=min+Math.floor(random()*(cap-min+1))
   }
   return s
 }
@@ -4140,9 +4193,9 @@ function normalizeSave(raw){
   normalizeVillages(s,raw)
   normalizeBase(s,raw)
   reconcileVillageGarrisons(s)
+  normalizeRegions(s,raw)
   normalizeFacilities(s,raw)
   normalizeVillageMobilization(s,raw)
-  normalizeRegions(s,raw)
   normalizeMarches(s,raw)
   normalizeGathering(s,raw)
   normalizeRaids(s,raw)
@@ -4425,7 +4478,7 @@ __exp.LEGACY_BULLET_IDS=LEGACY_BULLET_IDS;__exp.WEAPONS=WEAPONS;__exp.weaponById
 __mods["js/logistics.js"]=function(__exp,__req,__bind){
 // 生食按补给「份」计量：商城采购 → 赠送乡亲，或送入灶房做成饭。
 // 熟食是另一套库存：部队只吃灶房做好的饭，不能直接吃生食。
-let ALL_VILLAGES;__bind('js/world-map.js',m=>{ALL_VILLAGES=m.ALL_VILLAGES;});let villagePopulation, advancePopulation, takeVillageRecruits;__bind('js/population.js',m=>{villagePopulation=m.villagePopulation;advancePopulation=m.advancePopulation;takeVillageRecruits=m.takeVillageRecruits;});let villageControlled, garrisonedVillages, villageUnits;__bind('js/villages.js',m=>{villageControlled=m.villageControlled;garrisonedVillages=m.garrisonedVillages;villageUnits=m.villageUnits;});const FOODS = [
+let ALL_VILLAGES, MAP_CITIES, mapRegion;__bind('js/world-map.js',m=>{ALL_VILLAGES=m.ALL_VILLAGES;MAP_CITIES=m.MAP_CITIES;mapRegion=m.mapRegion;});let POPULATION_SITES, populationRule, villagePopulation, advancePopulation, takeVillageRecruits;__bind('js/population.js',m=>{POPULATION_SITES=m.POPULATION_SITES;populationRule=m.populationRule;villagePopulation=m.villagePopulation;advancePopulation=m.advancePopulation;takeVillageRecruits=m.takeVillageRecruits;});let villageControlled, garrisonedVillages, villageUnits;__bind('js/villages.js',m=>{villageControlled=m.villageControlled;garrisonedVillages=m.garrisonedVillages;villageUnits=m.villageUnits;});let regionRecord, regionOwner;__bind('js/regions.js',m=>{regionRecord=m.regionRecord;regionOwner=m.regionOwner;});const FOODS = [
   {id:'millet',name:'谷子',price:12,icon:'grain'},
   {id:'rice',name:'大米',price:16,icon:'grain'},
   {id:'corn',name:'苞谷',price:12,icon:'corn'},
@@ -4491,13 +4544,18 @@ function feedHungryTroops(s){
 }
 const recruitmentFoodCost =s=>(s.mobilizationDiscounts||0)>0?3:RECRUITMENT.foodPerBatch
 const freshMobilization =()=>({mobilizationFood:0,mobilizationCoins:0,mobilizationActive:false,recruitElapsed:0,lastDonationFood:null,donationStreak:0,recruitedTroops:0,recruitmentCount:0})
+function canMobilizeAt(s,id){
+  if(mapRegion(id)?.type==='city')return !!regionRecord(s,id)?.garrisonIds?.length&&regionOwner(s,id)==='player'
+  return villageControlled(s,id)&&villageUnits(s,id).length>0
+}
+const mobilizationSites =s=>[...garrisonedVillages(s),...MAP_CITIES.filter(city=>canMobilizeAt(s,city.id))]
 function mobilizationRecord(s,villageId=null,create=false){
   if(villageId===null)return s
-  if(!ALL_VILLAGES.some(v=>v.id===villageId))return null
+  if(!populationRule(villageId))return null
   if(create){s.villageMobilization||={};return s.villageMobilization[villageId]||=freshMobilization()}
   return s.villageMobilization?.[villageId]||freshMobilization()
 }
-const recruitmentContexts =s=>s.mobilizationScope==='all'?garrisonedVillages(s).map(v=>v.id):[null,...ALL_VILLAGES.filter(v=>s.villageMobilization?.[v.id]).map(v=>v.id)]
+const recruitmentContexts =s=>s.mobilizationScope==='all'?mobilizationSites(s).map(site=>site.id):[null,...POPULATION_SITES.filter(site=>s.villageMobilization?.[site.id]).map(site=>site.id)]
 const recruitmentSupport =(s,villageId=null)=>{const m=mobilizationRecord(s,villageId);return (m?.mobilizationFood||0)+(m?.mobilizationCoins||0)+(s.mobilizationScope==='all'&&villageId!==null?s.mobilizationFood+s.mobilizationCoins:0)}
 // 有粮 10 秒一批，断粮 20 秒一批；断粮批次仍报名，只是不再消耗食品。
 const recruitmentInterval =(s,villageId=null)=>recruitmentSupport(s,villageId)>=recruitmentFoodCost(s)?RECRUITMENT.interval:RECRUITMENT.starvedInterval
@@ -4553,7 +4611,8 @@ function serveMealNow(s,random=Math.random){
   return {ok:true,consumed,cooked,shortage:s.lastMealShortage}
 }
 function validateDonation(s,id,count,villageId=null){
-  const m=mobilizationRecord(s,villageId);if(!m)return {ok:false,message:'请选择有效的动员村庄'}
+  const m=mobilizationRecord(s,villageId);if(!m)return {ok:false,message:'请选择有效的动员据点'}
+  if(mapRegion(villageId)?.type==='city'&&!canMobilizeAt(s,villageId))return {ok:false,message:'请先派部队驻防该城池'}
   if(id==='coins'){
     if(!Number.isInteger(count)||count<RECRUITMENT.min||count>RECRUITMENT.max)return {ok:false,message:'每次赠送须为1—10000枚金币的整数'}
     if(s.coins<count)return {ok:false,message:'金币不足'}
@@ -4583,7 +4642,7 @@ function donateFood(s,id,count,villageId=null){
   return result
 }
 function mobilizationStatus(s,villageId=null){
-  if(s.mobilizationScope==='all'&&villageId!==null&&(!villageControlled(s,villageId)||!villageUnits(s,villageId).length))return '未驻军'
+  if(villageId!==null&&(s.mobilizationScope==='all'||mapRegion(villageId)?.type==='city')&&!canMobilizeAt(s,villageId))return '未驻军'
   if(!(s.mobilizationScope==='all'&&villageId!==null?s.allVillagesMobilizing:mobilizationRecord(s,villageId)?.mobilizationActive))return '动员已暂停'
   if(totalPersonnel(s)+(villageId===null?RECRUITMENT.batch:1)>RECRUITMENT.troopLimit)return '兵力已达上限'
   if(villageId!==null&&villagePopulation(s,villageId)<=0)return '村民不足'
@@ -4593,23 +4652,23 @@ function mobilizationStatus(s,villageId=null){
 function setMobilizationActive(s,active,villageId=null){if(s.mobilizationScope==='all')return setAllVillagesMobilizing(s,active);const m=mobilizationRecord(s,villageId,true);if(!m)return false;m.mobilizationActive=!!active;return true}
 function enableAllVillageMobilization(s){
   if(s.mobilizationScope==='all')return false
-  const rates=ALL_VILLAGES.map(v=>[v.id,recruitmentInterval(s,v.id)])
+  const rates=POPULATION_SITES.map(({id})=>[id,recruitmentInterval(s,id)])
   const active=s.mobilizationActive||Object.values(s.villageMobilization||{}).some(m=>m.mobilizationActive)
   s.mobilizationScope='all';s.allVillagesMobilizing=!!active;s.mobilizationActive=false
-  for(const v of ALL_VILLAGES)mobilizationRecord(s,v.id,true).mobilizationActive=!!active
+  for(const {id} of POPULATION_SITES)mobilizationRecord(s,id,true).mobilizationActive=!!active
   for(const [id,rate] of rates){const next=recruitmentInterval(s,id);if(rate!==next)mobilizationRecord(s,id).recruitElapsed*=next/rate}
   return true
 }
 function setAllVillagesMobilizing(s,active){
   enableAllVillageMobilization(s);s.allVillagesMobilizing=!!active;s.mobilizationActive=false
-  for(const v of ALL_VILLAGES)mobilizationRecord(s,v.id,true).mobilizationActive=!!active
+  for(const {id} of POPULATION_SITES)mobilizationRecord(s,id,true).mobilizationActive=!!active
   return true
 }
 function donateAllVillages(s,id,count){
-  if(!garrisonedVillages(s).length)return {ok:false,message:'请先派部队驻防至少一个村庄，才能发动群众'}
+  if(!mobilizationSites(s).length)return {ok:false,message:'请先派部队驻防至少一处村庄或城池'}
   const quote=validateDonation(s,id,count);if(!quote.ok)return quote
   enableAllVillageMobilization(s)
-  const before=ALL_VILLAGES.map(v=>[v.id,recruitmentInterval(s,v.id)])
+  const before=POPULATION_SITES.map(({id})=>[id,recruitmentInterval(s,id)])
   const result=donateFood(s,id,count)
   setAllVillagesMobilizing(s,true);s.recruitElapsed=0
   for(const [key,rate] of before){const next=recruitmentInterval(s,key);if(next!==rate)mobilizationRecord(s,key).recruitElapsed*=next/rate}
@@ -4618,7 +4677,7 @@ function donateAllVillages(s,id,count){
 function normalizeVillageMobilization(s,raw){
   s.mobilizationScope=raw?.mobilizationScope==='all'?'all':'village';s.allVillagesMobilizing=raw?.allVillagesMobilizing===true
   s.villageMobilization={}
-  for(const village of ALL_VILLAGES){
+  for(const village of POPULATION_SITES){
     const value=raw?.villageMobilization?.[village.id];if(!value||typeof value!=='object'||Array.isArray(value))continue
     const m=freshMobilization()
     for(const key of ['mobilizationFood','mobilizationCoins','recruitedTroops','recruitmentCount'])if(Number.isFinite(value[key]))m[key]=Math.max(0,Math.min(10000000,Math.floor(value[key])))
@@ -4627,7 +4686,7 @@ function normalizeVillageMobilization(s,raw){
     s.villageMobilization[village.id]=m
     if(Number.isFinite(value.recruitElapsed)&&value.recruitElapsed>=0&&value.recruitElapsed<=recruitmentInterval(s,village.id))m.recruitElapsed=value.recruitElapsed
   }
-  if(s.mobilizationScope==='all'){for(const v of ALL_VILLAGES)mobilizationRecord(s,v.id,true).mobilizationActive=s.allVillagesMobilizing;s.mobilizationActive=false}
+  if(s.mobilizationScope==='all'){for(const {id} of POPULATION_SITES)mobilizationRecord(s,id,true).mobilizationActive=s.allVillagesMobilizing;s.mobilizationActive=false}
   const legacy=s.mobilizationFood||s.mobilizationCoins||s.mobilizationActive||s.recruitElapsed||s.lastDonationFood
   s.villageMobilizationVersion=s.mobilizationScope==='all'||raw?.villageMobilizationVersion===1||!legacy?1:0
 }
@@ -4703,17 +4762,20 @@ function advanceLogistics(s,seconds,random=Math.random){
   return result
 }
 
-__exp.FOODS=FOODS;__exp.FISH=FISH;__exp.DISHES=DISHES;__exp.RECRUITMENT=RECRUITMENT;__exp.RATIONS=RATIONS;__exp.VILLAGE_SUPPLY_IDS=VILLAGE_SUPPLY_IDS;__exp.villageSupplyText=villageSupplyText;__exp.HUNGER=HUNGER;__exp.freshLogistics=freshLogistics;__exp.foodStock=foodStock;__exp.rationStock=rationStock;__exp.totalPersonnel=totalPersonnel;__exp.mealCost=mealCost;__exp.recruitmentFoodCost=recruitmentFoodCost;__exp.freshMobilization=freshMobilization;__exp.recruitmentContexts=recruitmentContexts;__exp.recruitmentSupport=recruitmentSupport;__exp.recruitmentInterval=recruitmentInterval;__exp.grantVillageSupplies=grantVillageSupplies;__exp.hungerStatus=hungerStatus;__exp.feedHungryTroops=feedHungryTroops;__exp.mobilizationRecord=mobilizationRecord;__exp.donationTaste=donationTaste;__exp.validateCooking=validateCooking;__exp.cookDish=cookDish;__exp.autoCookMeal=autoCookMeal;__exp.serveMealNow=serveMealNow;__exp.validateDonation=validateDonation;__exp.donateFood=donateFood;__exp.mobilizationStatus=mobilizationStatus;__exp.setMobilizationActive=setMobilizationActive;__exp.enableAllVillageMobilization=enableAllVillageMobilization;__exp.setAllVillagesMobilizing=setAllVillagesMobilizing;__exp.donateAllVillages=donateAllVillages;__exp.normalizeVillageMobilization=normalizeVillageMobilization;__exp.migrateVillageMobilization=migrateVillageMobilization;__exp.advanceLogistics=advanceLogistics;
+__exp.FOODS=FOODS;__exp.FISH=FISH;__exp.DISHES=DISHES;__exp.RECRUITMENT=RECRUITMENT;__exp.RATIONS=RATIONS;__exp.VILLAGE_SUPPLY_IDS=VILLAGE_SUPPLY_IDS;__exp.villageSupplyText=villageSupplyText;__exp.HUNGER=HUNGER;__exp.freshLogistics=freshLogistics;__exp.foodStock=foodStock;__exp.rationStock=rationStock;__exp.totalPersonnel=totalPersonnel;__exp.mealCost=mealCost;__exp.recruitmentFoodCost=recruitmentFoodCost;__exp.freshMobilization=freshMobilization;__exp.mobilizationSites=mobilizationSites;__exp.recruitmentContexts=recruitmentContexts;__exp.recruitmentSupport=recruitmentSupport;__exp.recruitmentInterval=recruitmentInterval;__exp.grantVillageSupplies=grantVillageSupplies;__exp.hungerStatus=hungerStatus;__exp.feedHungryTroops=feedHungryTroops;__exp.mobilizationRecord=mobilizationRecord;__exp.donationTaste=donationTaste;__exp.validateCooking=validateCooking;__exp.cookDish=cookDish;__exp.autoCookMeal=autoCookMeal;__exp.serveMealNow=serveMealNow;__exp.validateDonation=validateDonation;__exp.donateFood=donateFood;__exp.mobilizationStatus=mobilizationStatus;__exp.setMobilizationActive=setMobilizationActive;__exp.enableAllVillageMobilization=enableAllVillageMobilization;__exp.setAllVillagesMobilizing=setAllVillagesMobilizing;__exp.donateAllVillages=donateAllVillages;__exp.normalizeVillageMobilization=normalizeVillageMobilization;__exp.migrateVillageMobilization=migrateVillageMobilization;__exp.advanceLogistics=advanceLogistics;
 };
 __mods["js/population.js"]=function(__exp,__req,__bind){
-let ALL_VILLAGES;__bind('js/world-map.js',m=>{ALL_VILLAGES=m.ALL_VILLAGES;});const VILLAGE_SIZES ={small:{name:'小村庄',cap:500,growth:5,min:1,max:3},medium:{name:'中村庄',cap:1000,growth:10,min:3,max:5},large:{name:'大村庄',cap:2000,growth:20,min:5,max:10}}
-const freshPopulation =()=>({populationClock:0,villagePopulation:Object.fromEntries(ALL_VILLAGES.map(v=>[v.id,VILLAGE_SIZES[v.size].cap]))})
-const populationRule =id=>VILLAGE_SIZES[ALL_VILLAGES.find(v=>v.id===id)?.size]||null
+let ALL_VILLAGES, MAP_CITIES;__bind('js/world-map.js',m=>{ALL_VILLAGES=m.ALL_VILLAGES;MAP_CITIES=m.MAP_CITIES;});const VILLAGE_SIZES ={small:{name:'小村庄',cap:200,growth:5,min:1,max:3},medium:{name:'中村庄',cap:500,growth:10,min:3,max:5},large:{name:'大村庄',cap:700,growth:20,min:5,max:10}}
+const POPULATION_SITES =[...ALL_VILLAGES,...MAP_CITIES]
+const cityRule={name:'城池',cap:2000,growth:20,min:5,max:10}
+const rules=new Map(POPULATION_SITES.map(site=>[site.id,site.type==='city'?cityRule:VILLAGE_SIZES[site.size]]))
+const populationRule =id=>rules.get(id)??null
+const freshPopulation =()=>({populationClock:0,villagePopulation:Object.fromEntries(POPULATION_SITES.map(site=>[site.id,populationRule(site.id).cap]))})
 const villagePopulation =(s,id)=>s.villagePopulation?.[id]??populationRule(id)?.cap??0
 function normalizePopulation(s,raw){
   Object.assign(s,freshPopulation())
   if(Number.isFinite(raw?.populationClock)&&raw.populationClock>=0&&raw.populationClock<60)s.populationClock=raw.populationClock
-  for(const v of ALL_VILLAGES)if(Number.isFinite(raw?.villagePopulation?.[v.id]))s.villagePopulation[v.id]=Math.max(0,Math.min(populationRule(v.id).cap,Math.floor(raw.villagePopulation[v.id])))
+  for(const {id} of POPULATION_SITES)if(Number.isFinite(raw?.villagePopulation?.[id]))s.villagePopulation[id]=Math.max(0,Math.min(populationRule(id).cap,Math.floor(raw.villagePopulation[id])))
 }
 function advancePopulation(s,seconds,random=Math.random){
   if(!Number.isFinite(seconds)||seconds<0)return 0
@@ -4722,10 +4784,10 @@ function advancePopulation(s,seconds,random=Math.random){
   const cycles=Math.floor((s.populationClock+1e-8)/60)
   if(cycles>0){
     s.populationClock=Math.max(0,s.populationClock-cycles*60)
-    for(let cycle=0;cycle<cycles;cycle++)for(const v of ALL_VILLAGES){
-      const rule=populationRule(v.id),before=villagePopulation(s,v.id);if(before>=rule.cap)continue
+    for(let cycle=0;cycle<cycles;cycle++)for(const {id} of POPULATION_SITES){
+      const rule=populationRule(id),before=villagePopulation(s,id);if(before>=rule.cap)continue
       const value=random(),roll=Number.isFinite(value)?Math.max(0,Math.min(.999999999,value)):0
-      s.villagePopulation[v.id]=Math.min(rule.cap,before+Math.floor(roll*(rule.growth+1)));grown+=s.villagePopulation[v.id]-before
+      s.villagePopulation[id]=Math.min(rule.cap,before+Math.floor(roll*(rule.growth+1)));grown+=s.villagePopulation[id]-before
     }
   }
   return grown
@@ -4738,10 +4800,12 @@ function takeVillageRecruits(s,id,room,random=Math.random){
   s.villagePopulation[id]=available-count;return count
 }
 
-__exp.VILLAGE_SIZES=VILLAGE_SIZES;__exp.freshPopulation=freshPopulation;__exp.populationRule=populationRule;__exp.villagePopulation=villagePopulation;__exp.normalizePopulation=normalizePopulation;__exp.advancePopulation=advancePopulation;__exp.takeVillageRecruits=takeVillageRecruits;
+__exp.VILLAGE_SIZES=VILLAGE_SIZES;__exp.POPULATION_SITES=POPULATION_SITES;__exp.populationRule=populationRule;__exp.freshPopulation=freshPopulation;__exp.villagePopulation=villagePopulation;__exp.normalizePopulation=normalizePopulation;__exp.advancePopulation=advancePopulation;__exp.takeVillageRecruits=takeVillageRecruits;
 };
 __mods["js/villages.js"]=function(__exp,__req,__bind){
-let ALL_VILLAGES, mapField, mapLocation;__bind('js/world-map.js',m=>{ALL_VILLAGES=m.ALL_VILLAGES;mapField=m.mapField;mapLocation=m.mapLocation;});let clearFarmTask, farmTasks, formationActivity;__bind('js/base.js',m=>{clearFarmTask=m.clearFarmTask;farmTasks=m.farmTasks;formationActivity=m.formationActivity;});let freshPopulation, normalizePopulation;__bind('js/population.js',m=>{freshPopulation=m.freshPopulation;normalizePopulation=m.normalizePopulation;});let detachGarrison, garrisonSite, recallToStandby, syncIdleBranches;__bind('js/state.js',m=>{detachGarrison=m.detachGarrison;garrisonSite=m.garrisonSite;recallToStandby=m.recallToStandby;syncIdleBranches=m.syncIdleBranches;});let recallFacility;__bind('js/facilities.js',m=>{recallFacility=m.recallFacility;});let taskWorkersFrom;__bind('js/workforce.js',m=>{taskWorkersFrom=m.taskWorkersFrom;});let MATERIAL_LIMIT, gatheringName;__bind('js/gathering.js',m=>{MATERIAL_LIMIT=m.MATERIAL_LIMIT;gatheringName=m.gatheringName;});const ARMORY_BUILD_COST ={ore:100,wood:100}
+let ALL_VILLAGES, mapField, mapLocation, mapRegion;__bind('js/world-map.js',m=>{ALL_VILLAGES=m.ALL_VILLAGES;mapField=m.mapField;mapLocation=m.mapLocation;mapRegion=m.mapRegion;});let clearFarmTask, farmTasks, formationActivity;__bind('js/base.js',m=>{clearFarmTask=m.clearFarmTask;farmTasks=m.farmTasks;formationActivity=m.formationActivity;});let freshPopulation, normalizePopulation;__bind('js/population.js',m=>{freshPopulation=m.freshPopulation;normalizePopulation=m.normalizePopulation;});let detachGarrison, garrisonSite, recallToStandby, syncIdleBranches;__bind('js/state.js',m=>{detachGarrison=m.detachGarrison;garrisonSite=m.garrisonSite;recallToStandby=m.recallToStandby;syncIdleBranches=m.syncIdleBranches;});let recallFacility;__bind('js/facilities.js',m=>{recallFacility=m.recallFacility;});let taskWorkersFrom;__bind('js/workforce.js',m=>{taskWorkersFrom=m.taskWorkersFrom;});let MATERIAL_LIMIT, gatheringName;__bind('js/gathering.js',m=>{MATERIAL_LIMIT=m.MATERIAL_LIMIT;gatheringName=m.gatheringName;});let regionOwner, regionLocalUnits, regionRecord, regionEnemyTroops;__bind('js/regions.js',m=>{regionOwner=m.regionOwner;regionLocalUnits=m.regionLocalUnits;regionRecord=m.regionRecord;regionEnemyTroops=m.regionEnemyTroops;});const ARMORY_SLOTS=['armory','secondArmory']
+const ARMORY_LIMIT =ARMORY_SLOTS.length
+const ARMORY_BUILD_COST ={ore:100,wood:100}
 const ARMORY_DISMANTLE_REFUND ={ore:30,wood:30}
 const freshVillages =()=>({...freshPopulation(),garrisons:{},facilityVillages:{armory:null}})
 const isVillage =id=>ALL_VILLAGES.some(v=>v.id===id)
@@ -4777,8 +4841,10 @@ const garrisonedVillages =s=>ALL_VILLAGES.filter(v=>villageControlled(s,v.id)&&v
 function normalizeVillages(s,raw){
   Object.assign(s,freshVillages())
   normalizePopulation(s,raw)
-  const armory=raw?.facilityVillages?.armory
-  if(isVillage(armory))s.facilityVillages.armory=armory
+  for(const slot of ARMORY_SLOTS){
+    const id=raw?.facilityVillages?.[slot]
+    if(isArmorySite(id)&&!armorySiteIds(s).includes(id))s.facilityVillages[slot]=id
+  }
   const taken=new Set(),available=new Set(roots(s).map(u=>u.id))
   for(const village of ALL_VILLAGES){
     const ids=raw?.garrisons?.[village.id]
@@ -4817,35 +4883,47 @@ function missingArmoryMaterials(s){
   return Object.entries(ARMORY_BUILD_COST).filter(([material,amount])=>s.materials[material]<amount)
     .map(([material,amount])=>[material,amount-s.materials[material]])
 }
+const isArmorySite =id=>isVillage(id)||mapRegion(id)?.type==='city'
+const armorySiteIds =s=>ARMORY_SLOTS.map(slot=>s.facilityVillages[slot]).filter(id=>id!=null)
+const armorySlot=(s,id)=>ARMORY_SLOTS.find(slot=>s.facilityVillages[slot]===id)
+const armoryLocalUnits =(s,id)=>isVillage(id)?villageLocalUnits(s,id):regionLocalUnits(s,id)
+const armoryUnitSite =(s,id)=>unitVillage(s,id)??garrisonSite(s,id)??s.formations.find(unit=>unit.id===id)?.splitOrigin??null
+const armoryEnemies=(s,id)=>isVillage(id)?villageEnemyTroops(s,id):regionEnemyTroops(s,id)
+const armorySiteControlled=(s,id)=>isVillage(id)?villageControlled(s,id):mapRegion(id)?.type==='city'&&regionOwner(s,id)==='player'
+function addArmoryGarrison(s,id,ids){
+  const stationed=isVillage(id)?(s.garrisons[id]||=[]):regionRecord(s,id).garrisonIds
+  for(const uid of ids)if(!stationed.includes(uid))stationed.push(uid)
+}
 function placeVillageFacility(s,kind,id){
-  if(kind!=='armory'||!isVillage(id))return {ok:false,message:'请选择有效的村庄设置兵工厂'}
-  if(villageEnemyTroops(s,id)>0)return {ok:false,message:'请先夺回村庄，再设置兵工厂'}
-  const previous=s.facilityVillages.armory
-  if(previous===id)return {ok:true}
-  if(previous!==null)return {ok:false,message:'请使用转移兵工厂选址'}
-  const tasks=Object.values(s.armoryTasks)
+  if(kind!=='armory'||!isArmorySite(id))return {ok:false,message:'请选择村庄或城池设置兵工厂'}
+  if(armoryEnemies(s,id)>0)return {ok:false,message:'请先夺回据点，再设置兵工厂'}
+  if(armorySiteIds(s).includes(id))return {ok:true}
+  if(mapRegion(id)?.type==='city'&&!armorySiteControlled(s,id))return {ok:false,message:'请先派部队驻防本城，再设置兵工厂'}
+  const slot=ARMORY_SLOTS.find(slot=>s.facilityVillages[slot]==null)
+  if(!slot)return {ok:false,message:`全地图最多建立 ${ARMORY_LIMIT} 座兵工厂`}
+  const tasks=Object.values(s.armoryTasks).filter(task=>task.villageId==null)
   // 旧存档中尚无选址的任务，首次选址时一并带入原工作人员和进度。
   const ids=[...new Set(tasks.filter(Boolean).flatMap(t=>t.unitIds))]
-  if(ids.some(root=>villageOfFormation(s,root)!==null&&villageOfFormation(s,root)!==id))return {ok:false,message:'原工作人员已在其他村驻防，请先撤回'}
+  if(ids.some(root=>armoryUnitSite(s,root)!==null&&armoryUnitSite(s,root)!==id))return {ok:false,message:'原工作人员已在其他据点驻防，请先撤回'}
   const missing=missingArmoryMaterials(s)
   if(missing.length)return {ok:false,message:'建造材料不足 · 还缺 '+missing.map(([material,amount])=>`${gatheringName(material)} ${amount}`).join('、')}
   for(const [material,amount] of Object.entries(ARMORY_BUILD_COST))s.materials[material]-=amount
-  s.facilityVillages.armory=id
-  if(ids.length){s.garrisons[id]=[...new Set([...(s.garrisons[id]||[]),...ids])];for(const task of tasks.filter(Boolean))task.villageId=id}
+  s.facilityVillages[slot]=id
+  if(ids.length){addArmoryGarrison(s,id,ids);for(const task of tasks)task.villageId=id}
   return {ok:true}
 }
-function armoryTransferError(s,id){
-  const origin=s.facilityVillages.armory
-  if(origin===null)return '请先设置兵工厂'
-  if(villageEnemyTroops(s,origin)>0)return '请先夺回兵工厂所在村庄'
-  if(id===origin)return '请选择其他村庄'
-  if(!villageControlled(s,id))return '请选择我方控制的村庄'
+function armoryTransferError(s,id,origin=armorySiteIds(s)[0]){
+  if(origin==null||!armorySlot(s,origin))return '请先设置兵工厂'
+  if(armoryEnemies(s,origin)>0)return '请先夺回兵工厂所在据点'
+  if(id===origin)return '请选择其他据点'
+  if(!armorySiteControlled(s,id))return '请选择我方控制的村庄或城池'
+  if(armorySlot(s,id))return '目标据点已有兵工厂'
   return ''
 }
-function transferArmory(s,id){
-  const message=armoryTransferError(s,id)
+function transferArmory(s,id,origin=armorySiteIds(s)[0]){
+  const message=armoryTransferError(s,id,origin)
   if(message)return {ok:false,message}
-  const tasks=Object.values(s.armoryTasks),workersByUnit=new Map()
+  const tasks=Object.values(s.armoryTasks).filter(task=>task.villageId===origin),workersByUnit=new Map()
   const units=new Map(s.formations.map(unit=>[unit.id,unit]))
   for(const task of tasks){
     for(const unitId of task.unitIds){
@@ -4855,32 +4933,34 @@ function transferArmory(s,id){
   }
   for(const [unitId,workers] of workersByUnit){
     const unit=units.get(unitId)
-    if(workers!==unit?.troops||unitVillage(s,unitId)===id)continue
+    if(workers!==unit?.troops||armoryUnitSite(s,unitId)===id)continue
     const station=garrisonSite(s,unitId)
     if(station!==null)detachGarrison(s,station,unitId)
     delete unit.splitOrigin
-    const stationed=s.garrisons[id]||=[]
-    stationed.push(unitId)
+    addArmoryGarrison(s,id,[unitId])
   }
   for(const task of tasks){
     task.villageId=id
     for(const allocation of task.allocations||[]){
-      if(unitVillage(s,allocation.unitId)===id)delete allocation.remote
+      if(armoryUnitSite(s,allocation.unitId)===id)delete allocation.remote
       else allocation.remote=true
     }
   }
-  s.facilityVillages.armory=id
+  s.facilityVillages[armorySlot(s,origin)]=id
   syncIdleBranches(s)
   return {ok:true}
 }
-function clearVillageArmory(s){
-  for(const product of Object.keys(s.armoryTasks))recallFacility(s,product)
-  s.facilityVillages.armory=null
+function destroyArmory(s,id){
+  const slot=armorySlot(s,id)
+  if(!slot)return
+  for(const [key,task] of Object.entries(s.armoryTasks))if(task.villageId===id)recallFacility(s,key)
+  if(slot==='armory')s.facilityVillages.armory=null
+  else delete s.facilityVillages[slot]
 }
 function removeVillageFacility(s,kind,id){
-  if(kind!=='armory'||!isVillage(id)||s.facilityVillages.armory!==id)return {ok:false,message:'本村没有兵工厂'}
-  if(villageEnemyTroops(s,id)>0)return {ok:false,message:'请先夺回村庄，再拆除兵工厂'}
-  clearVillageArmory(s)
+  if(kind!=='armory'||!isArmorySite(id)||!armorySlot(s,id))return {ok:false,message:'本据点没有兵工厂'}
+  if(armoryEnemies(s,id)>0)return {ok:false,message:'请先夺回据点，再拆除兵工厂'}
+  destroyArmory(s,id)
   syncIdleBranches(s)
   const refunded={}
   for(const [material,amount] of Object.entries(ARMORY_DISMANTLE_REFUND)){
@@ -4891,14 +4971,14 @@ function removeVillageFacility(s,kind,id){
 }
 function evacuateVillage(s,id){
   for(const task of farmTasks(s))if(task.villageId===id||mapField(task.fieldId)?.villageId===id)clearFarmTask(s,task.fieldId)
-  if(s.facilityVillages.armory===id)clearVillageArmory(s)
+  destroyArmory(s,id)
   const stationed=new Set(s.garrisons[id]||[])
   for(const unit of s.formations)if(stationed.has(unit.id)||localSplitVillage(s,unit.id)===id)delete unit.splitOrigin
   delete s.garrisons[id]
 }
 const villageName =id=>isVillage(id)?mapLocation(id).name:'未选址'
 
-__exp.ARMORY_BUILD_COST=ARMORY_BUILD_COST;__exp.ARMORY_DISMANTLE_REFUND=ARMORY_DISMANTLE_REFUND;__exp.freshVillages=freshVillages;__exp.isVillage=isVillage;__exp.villageRegionId=villageRegionId;__exp.villageEnemyTroops=villageEnemyTroops;__exp.unitVillage=unitVillage;__exp.villageUnits=villageUnits;__exp.controlledVillages=controlledVillages;__exp.garrisonedVillages=garrisonedVillages;__exp.villageName=villageName;__exp.villageOfFormation=villageOfFormation;__exp.localSplitVillage=localSplitVillage;__exp.villageLocalUnits=villageLocalUnits;__exp.villageControlled=villageControlled;__exp.normalizeVillages=normalizeVillages;__exp.reconcileVillageGarrisons=reconcileVillageGarrisons;__exp.stationTroops=stationTroops;__exp.recallGarrison=recallGarrison;__exp.missingArmoryMaterials=missingArmoryMaterials;__exp.placeVillageFacility=placeVillageFacility;__exp.armoryTransferError=armoryTransferError;__exp.transferArmory=transferArmory;__exp.removeVillageFacility=removeVillageFacility;__exp.evacuateVillage=evacuateVillage;
+__exp.ARMORY_LIMIT=ARMORY_LIMIT;__exp.ARMORY_BUILD_COST=ARMORY_BUILD_COST;__exp.ARMORY_DISMANTLE_REFUND=ARMORY_DISMANTLE_REFUND;__exp.freshVillages=freshVillages;__exp.isVillage=isVillage;__exp.villageRegionId=villageRegionId;__exp.villageEnemyTroops=villageEnemyTroops;__exp.unitVillage=unitVillage;__exp.villageUnits=villageUnits;__exp.controlledVillages=controlledVillages;__exp.garrisonedVillages=garrisonedVillages;__exp.isArmorySite=isArmorySite;__exp.armorySiteIds=armorySiteIds;__exp.armoryLocalUnits=armoryLocalUnits;__exp.armoryUnitSite=armoryUnitSite;__exp.villageName=villageName;__exp.villageOfFormation=villageOfFormation;__exp.localSplitVillage=localSplitVillage;__exp.villageLocalUnits=villageLocalUnits;__exp.villageControlled=villageControlled;__exp.normalizeVillages=normalizeVillages;__exp.reconcileVillageGarrisons=reconcileVillageGarrisons;__exp.stationTroops=stationTroops;__exp.recallGarrison=recallGarrison;__exp.missingArmoryMaterials=missingArmoryMaterials;__exp.placeVillageFacility=placeVillageFacility;__exp.armoryTransferError=armoryTransferError;__exp.transferArmory=transferArmory;__exp.destroyArmory=destroyArmory;__exp.removeVillageFacility=removeVillageFacility;__exp.evacuateVillage=evacuateVillage;
 };
 __mods["js/base.js"]=function(__exp,__req,__bind){
 let hungerStatus, RECRUITMENT, totalPersonnel, mobilizationRecord;__bind('js/logistics.js',m=>{hungerStatus=m.hungerStatus;RECRUITMENT=m.RECRUITMENT;totalPersonnel=m.totalPersonnel;mobilizationRecord=m.mobilizationRecord;});let mapField;__bind('js/world-map.js',m=>{mapField=m.mapField;});let villageOfFormation, unitVillage, villageLocalUnits, villageControlled;__bind('js/villages.js',m=>{villageOfFormation=m.villageOfFormation;unitVillage=m.unitVillage;villageLocalUnits=m.villageLocalUnits;villageControlled=m.villageControlled;});let validateAllocations;__bind('js/workforce.js',m=>{validateAllocations=m.validateAllocations;});let takeVillageRecruits;__bind('js/population.js',m=>{takeVillageRecruits=m.takeVillageRecruits;});let gatheringEntries;__bind('js/gathering.js',m=>{gatheringEntries=m.gatheringEntries;});let baseForces;__bind('js/state.js',m=>{baseForces=m.baseForces;});let attachFarmTravel, farmRouteLength, farmTravelPosition, restoreFarmTravel, FARM_TRAVEL_SPEED;__bind('js/farm-travel.js',m=>{attachFarmTravel=m.attachFarmTravel;farmRouteLength=m.farmRouteLength;farmTravelPosition=m.farmTravelPosition;restoreFarmTravel=m.restoreFarmTravel;FARM_TRAVEL_SPEED=m.FARM_TRAVEL_SPEED;});const FIELD_COOLDOWN =300
@@ -5095,7 +5175,7 @@ function cancelFarming(s,fieldId=null){
 __exp.FIELD_COOLDOWN=FIELD_COOLDOWN;__exp.FARM=FARM;__exp.CROPS=CROPS;__exp.helpHarvestYield=helpHarvestYield;__exp.freshBase=freshBase;__exp.farmTasks=farmTasks;__exp.farmWorkers=farmWorkers;__exp.farmReserveWorkers=farmReserveWorkers;__exp.activeFormationIds=activeFormationIds;__exp.activityLabel=activityLabel;__exp.farmReserveAvailable=farmReserveAvailable;__exp.fieldCooldown=fieldCooldown;__exp.farmTaskAt=farmTaskAt;__exp.clearFarmTask=clearFarmTask;__exp.formationActivity=formationActivity;__exp.assignFormations=assignFormations;__exp.releaseFormations=releaseFormations;__exp.farmLocalUnits=farmLocalUnits;__exp.normalizeBase=normalizeBase;__exp.startFarming=startFarming;__exp.advanceFarmTasks=advanceFarmTasks;__exp.advanceFarming=advanceFarming;__exp.cancelFarming=cancelFarming;
 };
 __mods["js/workforce.js"]=function(__exp,__req,__bind){
-let ALL_VILLAGES;__bind('js/world-map.js',m=>{ALL_VILLAGES=m.ALL_VILLAGES;});let unitVillage, villageLocalUnits;__bind('js/villages.js',m=>{unitVillage=m.unitVillage;villageLocalUnits=m.villageLocalUnits;});let farmTasks, formationActivity;__bind('js/base.js',m=>{farmTasks=m.farmTasks;formationActivity=m.formationActivity;});let formationRoots;__bind('js/state.js',m=>{formationRoots=m.formationRoots;});const PROJECT_UNIT_LIMIT =5
+let isArmorySite, armoryUnitSite, armoryLocalUnits;__bind('js/villages.js',m=>{isArmorySite=m.isArmorySite;armoryUnitSite=m.armoryUnitSite;armoryLocalUnits=m.armoryLocalUnits;});let farmTasks, formationActivity;__bind('js/base.js',m=>{farmTasks=m.farmTasks;formationActivity=m.formationActivity;});let formationRoots;__bind('js/state.js',m=>{formationRoots=m.formationRoots;});const PROJECT_UNIT_LIMIT =5
 const TYPES=[['squad','班',7,12],['platoon','排',25,40],['company','连',100,150],['battalion','营',400,1000],['regiment','团',1000,3000],['brigade','旅',3000,6000],['division','师',8000,15000],['corps','军',30000,80000]]
 const DUTY_TYPES =[{id:'group',name:'临时分队',min:1,max:10000000},...TYPES.map(([id,name,min,max])=>({id,name,min,max}))]
 const tasks=s=>[...farmTasks(s),...Object.values(s.armoryTasks||{})]
@@ -5131,12 +5211,12 @@ function availableWorkforce(s,id){
 }
 const dutyTypes =unit=>DUTY_TYPES.filter(t=>t.id==='group'||TYPES.findIndex(v=>v[0]===t.id)<=TYPES.findIndex(v=>v[0]===unit.type))
 function validateAllocations(s,villageId,allocations,ids,allowRemoteArmory=false){
-  if(!ALL_VILLAGES.some(v=>v.id===villageId)||!Array.isArray(allocations)||!allocations.length)return {ok:false,message:'请选择本村部队和派遣编制'}
-  const local=villageLocalUnits(s,villageId),seen=new Set(),clean=[]
+  if(!isArmorySite(villageId)||!Array.isArray(allocations)||!allocations.length)return {ok:false,message:'请选择本地部队和派遣编制'}
+  const local=armoryLocalUnits(s,villageId),seen=new Set(),clean=[]
   for(const a of allocations){
     const remote=allowRemoteArmory&&a?.remote===true
     const unit=(remote?formationRoots(s):local).find(u=>u.id===a?.unitId),type=unit&&dutyTypes(unit).find(t=>t.id===a.type)
-    if(!unit||seen.has(a.unitId)||!remote&&unitVillage(s,a.unitId)!==villageId||!type||!Number.isInteger(a.troops)||a.troops<type.min||a.troops>type.max)return {ok:false,message:'派遣编制或人数无效，请检查人数区间'}
+    if(!unit||seen.has(a.unitId)||!remote&&armoryUnitSite(s,a.unitId)!==villageId||!type||!Number.isInteger(a.troops)||a.troops<type.min||a.troops>type.max)return {ok:false,message:'派遣编制或人数无效，请检查人数区间'}
     if(a.troops>availableWorkforce(s,a.unitId))return {ok:false,message:'原部队可派人数不足，不能重复派出已在工作的人员'}
     seen.add(a.unitId);clean.push({unitId:a.unitId,troops:a.troops,type:a.type,...(remote?{remote:true}:{})})
   }
@@ -5289,9 +5369,10 @@ function restoreFarmTravel(task,raw){
 __exp.FARM_TRAVEL_SPEED=FARM_TRAVEL_SPEED;__exp.farmRouteLength=farmRouteLength;__exp.attachFarmTravel=attachFarmTravel;__exp.farmTravelPosition=farmTravelPosition;__exp.nextFarmEvent=nextFarmEvent;__exp.restoreFarmTravel=restoreFarmTravel;
 };
 __mods["js/facilities.js"]=function(__exp,__req,__bind){
-let formationActivity;__bind('js/base.js',m=>{formationActivity=m.formationActivity;});let hungerStatus;__bind('js/logistics.js',m=>{hungerStatus=m.hungerStatus;});let isVillage, unitVillage, villageRegionId;__bind('js/villages.js',m=>{isVillage=m.isVillage;unitVillage=m.unitVillage;villageRegionId=m.villageRegionId;});let detachGarrison, garrisonSite, lineageRows, recallToStandby;__bind('js/state.js',m=>{detachGarrison=m.detachGarrison;garrisonSite=m.garrisonSite;lineageRows=m.lineageRows;recallToStandby=m.recallToStandby;});let reduceTaskWorkers, removeTaskUnit, validateAllocations;__bind('js/workforce.js',m=>{reduceTaskWorkers=m.reduceTaskWorkers;removeTaskUnit=m.removeTaskUnit;validateAllocations=m.validateAllocations;});let MATERIAL_LIMIT;__bind('js/gathering.js',m=>{MATERIAL_LIMIT=m.MATERIAL_LIMIT;});let LEGACY_BULLET_IDS, restoreBulletCount;__bind('js/weapons.js',m=>{LEGACY_BULLET_IDS=m.LEGACY_BULLET_IDS;restoreBulletCount=m.restoreBulletCount;});const FACILITY_INTERVAL =60
+let formationActivity;__bind('js/base.js',m=>{formationActivity=m.formationActivity;});let hungerStatus;__bind('js/logistics.js',m=>{hungerStatus=m.hungerStatus;});let isArmorySite, armorySiteIds, armoryUnitSite, villageRegionId;__bind('js/villages.js',m=>{isArmorySite=m.isArmorySite;armorySiteIds=m.armorySiteIds;armoryUnitSite=m.armoryUnitSite;villageRegionId=m.villageRegionId;});let detachGarrison, garrisonSite, lineageRows, recallToStandby;__bind('js/state.js',m=>{detachGarrison=m.detachGarrison;garrisonSite=m.garrisonSite;lineageRows=m.lineageRows;recallToStandby=m.recallToStandby;});let reduceTaskWorkers, removeTaskUnit, validateAllocations;__bind('js/workforce.js',m=>{reduceTaskWorkers=m.reduceTaskWorkers;removeTaskUnit=m.removeTaskUnit;validateAllocations=m.validateAllocations;});let MATERIAL_LIMIT;__bind('js/gathering.js',m=>{MATERIAL_LIMIT=m.MATERIAL_LIMIT;});let LEGACY_BULLET_IDS, restoreBulletCount;__bind('js/weapons.js',m=>{LEGACY_BULLET_IDS=m.LEGACY_BULLET_IDS;restoreBulletCount=m.restoreBulletCount;});const FACILITY_INTERVAL =60
 const LEGACY_ARMORY_INTERVAL=300
 const ARMORY_CLOCK_VERSION=2
+const SECOND_ARMORY_PREFIX='second:'
 const BULLETS_PER_ORE=10
 const PRODUCTS =[
   {id:'rifle',name:'步枪',unit:'把',workers:10,recipe:{ore:10,wood:5}},
@@ -5302,6 +5383,9 @@ const PRODUCTS =[
 const bounded=value=>Number.isFinite(value)?Math.max(0,Math.min(MATERIAL_LIMIT,Math.floor(value))):0
 const freshFacilities =()=>({armoryTasks:{},armoryClockVersion:ARMORY_CLOCK_VERSION,bulletOreCredit:0,productionTotals:Object.fromEntries(PRODUCTS.map(product=>[product.id,0]))})
 const armoryProducts=new Map(PRODUCTS.map(product=>[product.id,product]))
+const productionKeys=PRODUCTS.flatMap(({id})=>[id,SECOND_ARMORY_PREFIX+id])
+// 存档沿用原兵工厂产线编号，第二座用独立编号，迁址时两座工厂的进度都可保留。
+const armoryTaskKey =(s,product,siteId)=>siteId!=null&&s.facilityVillages.secondArmory===siteId?SECOND_ARMORY_PREFIX+product:product
 const productionStock=(s,product)=>product.unit==='把'?s.weaponCounts:s
 const productionInventory =(s,product)=>productionStock(s,product)[product.id]
 function productionMaterialLimit(s,product){
@@ -5325,7 +5409,7 @@ function validateWorkers(s,ids,villageId=null){
   if(!Array.isArray(ids)||!ids.length||new Set(ids).size!==ids.length)return {ok:false,message:'请至少选择一支不同的独立部队'}
   const children=new Set(s.formations.flatMap(unit=>unit.children||[]))
   if(ids.some(id=>!s.formations.some(unit=>unit.id===id)||children.has(id)))return {ok:false,message:'请选择独立编制，上级会带领全部下属'}
-  if(villageId!==null&&(!isVillage(villageId)||ids.some(id=>unitVillage(s,id)!==villageId)))return {ok:false,message:'只能安排设施所在村庄的驻军工作'}
+  if(villageId!==null&&(!isArmorySite(villageId)||ids.some(id=>armoryUnitSite(s,id)!==villageId)))return {ok:false,message:'只能安排兵工厂所在据点的驻军工作'}
   if(ids.some(id=>formationActivity(s,id,villageId!==null)))return {ok:false,message:'所选部队正在执行其他任务，请先召回归队'}
   return {ok:true,workers:ids.reduce((sum,id)=>sum+s.formations.find(unit=>unit.id===id).troops,0)}
 }
@@ -5350,35 +5434,38 @@ function normalizeFacilities(s,raw){
   clean.bulletOreCredit=Math.min(BULLETS_PER_ORE-1,bounded(raw?.bulletOreCredit))
   for(const product of PRODUCTS)clean.productionTotals[product.id]=bounded(raw?.productionTotals?.[product.id])
   clean.productionTotals.bullets=restoreBulletCount(raw?.productionTotals)
-  const restore=(task,product,savedInterval)=>{
+  const restore=(task,product,savedInterval,villageId)=>{
     if(!task||!Number.isFinite(task.elapsed)||task.elapsed<0||task.elapsed>=savedInterval)return null
-    const villageId=s.facilityVillages?.armory||null
     if(task.villageId!==undefined&&task.villageId!==villageId)return null
     const check=task.allocations!==undefined?validateAllocations(s,villageId,task.allocations,task.unitIds,true):validateWorkers(s,task.unitIds,villageId)
     if(!check.ok||task.workers!==check.workers)return null
     const elapsed=savedInterval===FACILITY_INTERVAL?task.elapsed:task.elapsed*FACILITY_INTERVAL/savedInterval
     return {unitIds:[...task.unitIds],workers:check.workers,elapsed,product,...(villageId?{villageId}:{}),...(check.allocations?{allocations:check.allocations}:{})}
   }
-  const savedWork=id=>raw?.armoryTasks?.[id]??(raw?.armoryTask?.product===id?raw.armoryTask:null)
-  for(const product of PRODUCTS){
-    const id=product.id,sources=id==='bullets'&&!savedWork(id)?LEGACY_BULLET_IDS:[id]
-    const oneMinute=raw?.armoryClockVersion===ARMORY_CLOCK_VERSION||(raw?.armoryClockVersion===1&&product.unit==='发')
-    for(const source of sources){
-      const saved=savedWork(source)
-      const task=saved?.product===source?restore(saved,id,oneMinute?FACILITY_INTERVAL:LEGACY_ARMORY_INTERVAL):null
-      if(!task)continue
-      if(task.elapsed>0&&Number.isInteger(saved.cycleWorkers)&&saved.cycleWorkers>=product.workers&&saved.cycleWorkers<task.workers)task.cycleWorkers=saved.cycleWorkers
-      if(clean.armoryTasks[id])mergeBulletWork(s,clean.armoryTasks[id],task)
-      else clean.armoryTasks[id]=task
+  const restoreLines=(siteId,second)=>{
+    const savedWork=id=>raw?.armoryTasks?.[second?SECOND_ARMORY_PREFIX+id:id]??(!second&&raw?.armoryTask?.product===id?raw.armoryTask:null)
+    for(const product of PRODUCTS){
+      const id=product.id,key=armoryTaskKey(s,id,siteId),sources=id==='bullets'&&!savedWork(id)?LEGACY_BULLET_IDS:[id]
+      const oneMinute=raw?.armoryClockVersion===ARMORY_CLOCK_VERSION||(raw?.armoryClockVersion===1&&product.unit==='发')
+      for(const source of sources){
+        const saved=savedWork(source)
+        const task=saved?.product===source?restore(saved,id,oneMinute?FACILITY_INTERVAL:LEGACY_ARMORY_INTERVAL,siteId):null
+        if(!task)continue
+        if(task.elapsed>0&&Number.isInteger(saved.cycleWorkers)&&saved.cycleWorkers>=product.workers&&saved.cycleWorkers<task.workers)task.cycleWorkers=saved.cycleWorkers
+        if(clean.armoryTasks[key])mergeBulletWork(s,clean.armoryTasks[key],task)
+        else clean.armoryTasks[key]=task
+      }
     }
   }
+  restoreLines(s.facilityVillages.armory,false)
+  if(s.facilityVillages.secondArmory!=null)restoreLines(s.facilityVillages.secondArmory,true)
   Object.assign(s,clean);return clean
 }
-function startProduction(s,ids,productId,villageId=s.facilityVillages?.armory||null,allocations=null){
+function startProduction(s,ids,productId,villageId=armorySiteIds(s)[0]??null,allocations=null){
   const product=armoryProducts.get(productId)
   if(!product)return {ok:false,message:'请选择有效的生产项目'}
-  const id=product.id,current=s.armoryTasks[id]
-  if(villageId!==(s.facilityVillages?.armory||null))return {ok:false,message:'请在兵工厂所在村庄安排生产'}
+  const sites=armorySiteIds(s),id=product.id,key=armoryTaskKey(s,id,villageId),current=s.armoryTasks[key]
+  if(villageId===null?sites.length:!sites.includes(villageId))return {ok:false,message:'请在已建立兵工厂的据点安排生产'}
   if(current&&Array.isArray(ids)&&ids.some(id=>current.unitIds.includes(id)))return {ok:false,message:'这支部队已在本产线工作'}
   const check=allocations!==null?validateAllocations(s,villageId,allocations,ids):validateWorkers(s,ids,villageId)
   if(!check.ok)return check
@@ -5394,7 +5481,7 @@ function startProduction(s,ids,productId,villageId=s.facilityVillages?.armory||n
     current.workers+=check.workers
     return {ok:true}
   }
-  s.armoryTasks[id]={unitIds:[...ids],workers:check.workers,product:id,elapsed:0,...(villageId?{villageId}:{}),...(check.allocations?{allocations:check.allocations}:{})}
+  s.armoryTasks[key]={unitIds:[...ids],workers:check.workers,product:id,elapsed:0,...(villageId?{villageId}:{}),...(check.allocations?{allocations:check.allocations}:{})}
   return {ok:true}
 }
 function recallFacility(s,kind,unitId=null){
@@ -5403,14 +5490,14 @@ function recallFacility(s,kind,unitId=null){
   const recalled=unitId===null?[...task.unitIds]:[unitId]
   if(unitId!==null&&!removeTaskUnit(s,task,unitId))return false
   if(unitId===null||!task.unitIds.length)delete s.armoryTasks[kind]
-  else if(task.cycleWorkers!==undefined&&task.cycleWorkers<armoryProducts.get(kind).workers){
+  else if(task.cycleWorkers!==undefined&&task.cycleWorkers<armoryProducts.get(task.product).workers){
     task.elapsed=0;delete task.cycleWorkers
   }
   for(const {unit} of lineageRows(s.formations)){
     if(!recalled.includes(unit.id)||unit.splitParent===undefined||formationActivity(s,unit.id,true))continue
     if(!s.formations.some(parent=>parent.id===unit.splitParent&&parent.id!==unit.id))continue
     const station=garrisonSite(s,unit.id)
-    if(station===null&&unit.splitOrigin===undefined&&task.villageId)unit.splitOrigin=villageRegionId(task.villageId)
+    if(station===null&&unit.splitOrigin===undefined&&task.villageId)unit.splitOrigin=villageRegionId(task.villageId)??task.villageId
     const {destination,waitingForParent}=recallToStandby(s,unit.id)
     if(station===destination&&!waitingForParent)delete unit.splitOrigin
     else if(station!==null)detachGarrison(s,station,unit.id)
@@ -5428,33 +5515,33 @@ function applyProductionLosses(s,losses){
     const task=s.armoryTasks[product]
     if(!task||!reduceTaskWorkers(s,task,unitId,count))continue
     if(!task.unitIds.length)delete s.armoryTasks[product]
-    else if(task.cycleWorkers!==undefined&&task.cycleWorkers<armoryProducts.get(product).workers){
+    else if(task.cycleWorkers!==undefined&&task.cycleWorkers<armoryProducts.get(task.product).workers){
       task.elapsed=0;delete task.cycleWorkers
     }
   }
 }
-function facilityRunning(s,kind){
-  const task=s.armoryTasks[kind],product=armoryProducts.get(kind)
+function facilityRunning(s,key){
+  const task=s.armoryTasks[key],product=armoryProducts.get(task?.product)
   return !!task&&!!product&&productionCapacity(s,product,task.cycleWorkers??task.workers)>0
 }
-function nextFacilityEvent(s){
-  return Math.min(...activeProduction(s).map(product=>FACILITY_INTERVAL-s.armoryTasks[product.id].elapsed),Infinity)
+function nextFacilityEvent(s,pausedSite=null){
+  return Math.min(...activeProduction(s,pausedSite).map(task=>FACILITY_INTERVAL-task.elapsed),Infinity)
 }
-function activeProduction(s){
-  return PRODUCTS.filter(product=>facilityRunning(s,product.id))
+function activeProduction(s,pausedSite){
+  return productionKeys.filter(key=>s.armoryTasks[key]?.villageId!==pausedSite&&facilityRunning(s,key)).map(key=>s.armoryTasks[key])
 }
-function advanceFacilities(s,seconds,canWork=!hungerStatus(s).disabled){
+function advanceFacilities(s,seconds,canWork=!hungerStatus(s).disabled,pausedSite=null){
   const result={produced:[]}
   if(!canWork||!Number.isFinite(seconds)||seconds<=0)return result
   let remaining=seconds
   while(remaining>0){
-    const active=activeProduction(s)
+    const active=activeProduction(s,pausedSite)
     if(!active.length)break
-    const step=Math.min(remaining,...active.map(product=>FACILITY_INTERVAL-s.armoryTasks[product.id].elapsed))
-    for(const product of active)s.armoryTasks[product.id].elapsed+=step
-    for(const product of active){
-      const task=s.armoryTasks[product.id]
+    const step=Math.min(remaining,...active.map(task=>FACILITY_INTERVAL-task.elapsed))
+    for(const task of active)task.elapsed+=step
+    for(const task of active){
       if(task.elapsed<FACILITY_INTERVAL-1e-8)continue
+      const product=armoryProducts.get(task.product)
       task.elapsed=Math.max(0,task.elapsed-FACILITY_INTERVAL)
       const amount=productionCapacity(s,product,task.cycleWorkers??task.workers)
       delete task.cycleWorkers
@@ -5470,7 +5557,7 @@ function advanceFacilities(s,seconds,canWork=!hungerStatus(s).disabled){
   return result
 }
 
-__exp.FACILITY_INTERVAL=FACILITY_INTERVAL;__exp.PRODUCTS=PRODUCTS;__exp.freshFacilities=freshFacilities;__exp.productionInventory=productionInventory;__exp.productionMaterialLimit=productionMaterialLimit;__exp.productionCapacity=productionCapacity;__exp.normalizeFacilities=normalizeFacilities;__exp.startProduction=startProduction;__exp.recallFacility=recallFacility;__exp.applyProductionLosses=applyProductionLosses;__exp.facilityRunning=facilityRunning;__exp.nextFacilityEvent=nextFacilityEvent;__exp.advanceFacilities=advanceFacilities;
+__exp.FACILITY_INTERVAL=FACILITY_INTERVAL;__exp.PRODUCTS=PRODUCTS;__exp.freshFacilities=freshFacilities;__exp.armoryTaskKey=armoryTaskKey;__exp.productionInventory=productionInventory;__exp.productionMaterialLimit=productionMaterialLimit;__exp.productionCapacity=productionCapacity;__exp.normalizeFacilities=normalizeFacilities;__exp.startProduction=startProduction;__exp.recallFacility=recallFacility;__exp.applyProductionLosses=applyProductionLosses;__exp.facilityRunning=facilityRunning;__exp.nextFacilityEvent=nextFacilityEvent;__exp.advanceFacilities=advanceFacilities;
 };
 __mods["js/shop.js"]=function(__exp,__req,__bind){
 // 商城货源独立于玩家仓库；五分钟补满，不叠加未购买的旧货。
@@ -5639,7 +5726,7 @@ function advanceMarches(s,seconds){
 __exp.MARCH_SPEED=MARCH_SPEED;__exp.freshMarches=freshMarches;__exp.routeLength=routeLength;__exp.marchTarget=marchTarget;__exp.marchRegionId=marchRegionId;__exp.marchRoute=marchRoute;__exp.roadMarch=roadMarch;__exp.marchPosition=marchPosition;__exp.marchOrigin=marchOrigin;__exp.startMarch=startMarch;__exp.startGarrisonTransfer=startGarrisonTransfer;__exp.normalizeMarches=normalizeMarches;__exp.advanceMarches=advanceMarches;
 };
 __mods["js/raids.js"]=function(__exp,__req,__bind){
-let ALL_VILLAGES, MAP_REGIONS, OCCUPIABLE_SITES, mapRegion;__bind('js/world-map.js',m=>{ALL_VILLAGES=m.ALL_VILLAGES;MAP_REGIONS=m.MAP_REGIONS;OCCUPIABLE_SITES=m.OCCUPIABLE_SITES;mapRegion=m.mapRegion;});let CampaignBattle, combatGroups, shareCounts;__bind('js/campaign.js',m=>{CampaignBattle=m.CampaignBattle;combatGroups=m.combatGroups;shareCounts=m.shareCounts;});let formationRoots, formationName, FORMATION_TYPES, settle, syncIdleBranches, baseReserveTroops, BASE_RESERVE_ACTOR_ID;__bind('js/state.js',m=>{formationRoots=m.formationRoots;formationName=m.formationName;FORMATION_TYPES=m.FORMATION_TYPES;settle=m.settle;syncIdleBranches=m.syncIdleBranches;baseReserveTroops=m.baseReserveTroops;BASE_RESERVE_ACTOR_ID=m.BASE_RESERVE_ACTOR_ID;});let hungerStatus, RECRUITMENT;__bind('js/logistics.js',m=>{hungerStatus=m.hungerStatus;RECRUITMENT=m.RECRUITMENT;});let WEAPONS;__bind('js/weapons.js',m=>{WEAPONS=m.WEAPONS;});let activeFormationIds, assignFormations, formationActivity;__bind('js/base.js',m=>{activeFormationIds=m.activeFormationIds;assignFormations=m.assignFormations;formationActivity=m.formationActivity;});let unitVillage, villageLocalUnits, evacuateVillage;__bind('js/villages.js',m=>{unitVillage=m.unitVillage;villageLocalUnits=m.villageLocalUnits;evacuateVillage=m.evacuateVillage;});let availableWorkforce, taskWorkersFrom;__bind('js/workforce.js',m=>{availableWorkforce=m.availableWorkforce;taskWorkersFrom=m.taskWorkersFrom;});let roadMarch, marchPosition, routeLength, marchOrigin;__bind('js/marching.js',m=>{roadMarch=m.roadMarch;marchPosition=m.marchPosition;routeLength=m.routeLength;marchOrigin=m.marchOrigin;});let normalizeEnemyUnits, regionEnemyTroops, regionLocalUnits, regionOwner, regionRecord, survivingEnemyUnits;__bind('js/regions.js',m=>{normalizeEnemyUnits=m.normalizeEnemyUnits;regionEnemyTroops=m.regionEnemyTroops;regionLocalUnits=m.regionLocalUnits;regionOwner=m.regionOwner;regionRecord=m.regionRecord;survivingEnemyUnits=m.survivingEnemyUnits;});let reconcileGathering;__bind('js/gathering.js',m=>{reconcileGathering=m.reconcileGathering;});const RAID_INTERVAL =300
+let ALL_VILLAGES, MAP_REGIONS, OCCUPIABLE_SITES, mapRegion;__bind('js/world-map.js',m=>{ALL_VILLAGES=m.ALL_VILLAGES;MAP_REGIONS=m.MAP_REGIONS;OCCUPIABLE_SITES=m.OCCUPIABLE_SITES;mapRegion=m.mapRegion;});let CampaignBattle, combatGroups, shareCounts;__bind('js/campaign.js',m=>{CampaignBattle=m.CampaignBattle;combatGroups=m.combatGroups;shareCounts=m.shareCounts;});let formationRoots, formationName, FORMATION_TYPES, settle, syncIdleBranches, baseReserveTroops, BASE_RESERVE_ACTOR_ID;__bind('js/state.js',m=>{formationRoots=m.formationRoots;formationName=m.formationName;FORMATION_TYPES=m.FORMATION_TYPES;settle=m.settle;syncIdleBranches=m.syncIdleBranches;baseReserveTroops=m.baseReserveTroops;BASE_RESERVE_ACTOR_ID=m.BASE_RESERVE_ACTOR_ID;});let hungerStatus, RECRUITMENT;__bind('js/logistics.js',m=>{hungerStatus=m.hungerStatus;RECRUITMENT=m.RECRUITMENT;});let WEAPONS;__bind('js/weapons.js',m=>{WEAPONS=m.WEAPONS;});let activeFormationIds, assignFormations, formationActivity;__bind('js/base.js',m=>{activeFormationIds=m.activeFormationIds;assignFormations=m.assignFormations;formationActivity=m.formationActivity;});let armoryUnitSite, villageLocalUnits, evacuateVillage, destroyArmory;__bind('js/villages.js',m=>{armoryUnitSite=m.armoryUnitSite;villageLocalUnits=m.villageLocalUnits;evacuateVillage=m.evacuateVillage;destroyArmory=m.destroyArmory;});let availableWorkforce, taskWorkersFrom;__bind('js/workforce.js',m=>{availableWorkforce=m.availableWorkforce;taskWorkersFrom=m.taskWorkersFrom;});let roadMarch, marchPosition, routeLength, marchOrigin;__bind('js/marching.js',m=>{roadMarch=m.roadMarch;marchPosition=m.marchPosition;routeLength=m.routeLength;marchOrigin=m.marchOrigin;});let normalizeEnemyUnits, regionEnemyTroops, regionLocalUnits, regionOwner, regionRecord, survivingEnemyUnits;__bind('js/regions.js',m=>{normalizeEnemyUnits=m.normalizeEnemyUnits;regionEnemyTroops=m.regionEnemyTroops;regionLocalUnits=m.regionLocalUnits;regionOwner=m.regionOwner;regionRecord=m.regionRecord;survivingEnemyUnits=m.survivingEnemyUnits;});let reconcileGathering;__bind('js/gathering.js',m=>{reconcileGathering=m.reconcileGathering;});const RAID_INTERVAL =300
 const RAID_RESPONSE_WINDOW =20
 const RAID_TRAVEL_SECONDS =12
 const RAID_ALERT_LIMIT =3
@@ -5653,7 +5740,8 @@ const cityFormations=()=>FORMATION_TYPES.slice(FORMATION_TYPES.findIndex(kind=>k
 const minimumForce=site=>site.type==='city'?cityFormations()[0].min:1
 const villageDefenseDuties=['farm','armory']
 const regionDefenseDuties=['gathering']
-const defenseDuties=site=>site.type==='village'?villageDefenseDuties:regionDefenseDuties
+const cityDefenseDuties=['armory']
+const defenseDuties=site=>site.type==='village'?villageDefenseDuties:site.type==='city'?cityDefenseDuties:regionDefenseDuties
 const freshRaids =()=>({raidElapsed:0,raidSerial:0,raidAlerts:[],raidReports:[],enemyOccupationElapsed:0,enemyOccupation:null})
 const raidSites=[...ALL_VILLAGES,...MAP_REGIONS.filter(site=>!site.villageId)]
 const sitesById=new Map(raidSites.map(site=>[site.id,site]))
@@ -5751,17 +5839,19 @@ function raidReport(alert,outcome,result={}){
 }
 const factoryWorkersAt=(s,villageId)=>Object.values(s.armoryTasks).filter(task=>task.villageId===villageId)
 const raidLocalUnits=(s,site)=>{
+  const factoryIds=new Set(factoryWorkersAt(s,site.id).flatMap(task=>task.unitIds))
   if(site.type==='village'){
     if(s.mapRegions[site.regionId||site.id]?.enemies.length)return []
     const base=isRaidBase(s,site)
-    const factoryIds=new Set(factoryWorkersAt(s,site.id).flatMap(task=>task.unitIds))
     if(!base&&!s.garrisons[site.id]?.length&&!factoryIds.size)return []
     const local=villageLocalUnits(s,site.id)
     const localIds=new Set(local.map(unit=>unit.id))
     return [...local,...formationRoots(s).filter(unit=>!localIds.has(unit.id)&&(factoryIds.has(unit.id)||base&&marchOrigin(s,unit.id)==='base'))]
   }
   const record=s.mapRegions[site.id]
-  return record&&!record.enemies.length?regionLocalUnits(s,site.id):[]
+  if(!record||record.enemies.length)return []
+  const local=regionLocalUnits(s,site.id)
+  return factoryIds.size?[...local,...formationRoots(s).filter(unit=>factoryIds.has(unit.id)&&!local.includes(unit))]:local
 }
 const raidHasPresence=(s,site)=>raidLocalUnits(s,site).length>0||isRaidBase(s,site)&&baseReserveTroops(s)>0
 function normalizeRaids(s,raw){
@@ -5947,18 +6037,18 @@ function raidDefenders(s,site){
   for(const unit of raidLocalUnits(s,site)){
     const activity=formationActivity(s,unit.id,true)
     if(activity&&!allowed.includes(activity))continue
-    const local=site.type!=='village'||unitVillage(s,unit.id)===site.id||base&&marchOrigin(s,unit.id)==='base'
+    const local=armoryUnitSite(s,unit.id)===site.id||base&&marchOrigin(s,unit.id)==='base'
     const standing=local?availableWorkforce(s,unit.id):0
     const inventory=combatGroups(unit.weapons,unit.troops)
     const groups=[]
     let unassigned=unit.troops
-    for(const task of Object.values(s.armoryTasks)){
+    for(const [key,task] of Object.entries(s.armoryTasks)){
       const workers=Math.min(unassigned,taskWorkersFrom(task,unit.id,unit))
       if(!workers)continue
       const shares=shareCounts(inventory.map(group=>group.troops),workers)
       unassigned-=workers
       inventory.forEach((group,i)=>{
-        if(shares[i]&&site.type==='village'&&task.villageId===site.id)groups.push({...group,troops:shares[i],production:task.product})
+        if(shares[i]&&task.villageId===site.id)groups.push({...group,troops:shares[i],production:key})
         group.troops-=shares[i]
       })
     }
@@ -6038,6 +6128,7 @@ function captureRaidSite(s,site,enemies,keepMarching=false){
   if(baseLost)s.baseVillageId=null
   if(site.type==='village')evacuateVillage(s,site.id)
   else{
+    if(site.type==='city')destroyArmory(s,id)
     delete s.gatheringTasks[id]
     for(const unit of s.formations)if(unit.splitOrigin===id)delete unit.splitOrigin
   }
@@ -6518,21 +6609,20 @@ __exp.Battle=Battle;
 };
 __mods["js/economy.js"]=function(__exp,__req,__bind){
 let advanceLogistics, hungerStatus, recruitmentInterval, RATIONS, recruitmentContexts, mobilizationRecord;__bind('js/logistics.js',m=>{advanceLogistics=m.advanceLogistics;hungerStatus=m.hungerStatus;recruitmentInterval=m.recruitmentInterval;RATIONS=m.RATIONS;recruitmentContexts=m.recruitmentContexts;mobilizationRecord=m.mobilizationRecord;});let advanceFarmTasks, farmTasks, FARM;__bind('js/base.js',m=>{advanceFarmTasks=m.advanceFarmTasks;farmTasks=m.farmTasks;FARM=m.FARM;});let advanceFacilities, nextFacilityEvent;__bind('js/facilities.js',m=>{advanceFacilities=m.advanceFacilities;nextFacilityEvent=m.nextFacilityEvent;});let nextFarmEvent;__bind('js/farm-travel.js',m=>{nextFarmEvent=m.nextFarmEvent;});let advanceGathering, nextGatheringEvent;__bind('js/gathering.js',m=>{advanceGathering=m.advanceGathering;nextGatheringEvent=m.nextGatheringEvent;});// 按开饭和耕作完成的边界推进，使补粮、代耕减耗和饥饿暂停不会越过事件。
-function advanceEconomy(s,seconds,random=Math.random,productionPaused=false){
+function advanceEconomy(s,seconds,random=Math.random,pausedArmorySite=null){
   const result={recruited:0,meals:0,consumed:0,shortage:0,harvests:[],returnedFarms:[],supplies:{},produced:[],gathered:[]}
   if(!Number.isFinite(seconds)||seconds<0)return result
   Object.assign(result,advanceLogistics(s,0,random))
   let remaining=seconds
   while(remaining>1e-8){
     const canWork=!hungerStatus(s).disabled
-    const canProduce=canWork&&!productionPaused
     const farmRemaining=Math.min(Infinity,...farmTasks(s).map(task=>nextFarmEvent(s,task,FARM.duration,canWork)))
-    const step=Math.min(remaining,RATIONS.interval-s.mealElapsed,farmRemaining,canProduce?nextFacilityEvent(s):Infinity,canWork?nextGatheringEvent(s):Infinity)
+    const step=Math.min(remaining,RATIONS.interval-s.mealElapsed,farmRemaining,canWork?nextFacilityEvent(s,pausedArmorySite):Infinity,canWork?nextGatheringEvent(s):Infinity)
     const food=advanceLogistics(s,step,random)
     for(const key of ['recruited','meals','consumed','shortage','populationGrown'])result[key]+=food[key]
     for(const [id,n] of Object.entries(food.supplies))result.supplies[id]=(result.supplies[id]||0)+n
     const before=recruitmentContexts(s).map(id=>[id,recruitmentInterval(s,id)]),farming=advanceFarmTasks(s,step,canWork,random)
-    const facilities=advanceFacilities(s,step,canProduce)
+    const facilities=advanceFacilities(s,step,canWork,pausedArmorySite)
     result.gathered.push(...advanceGathering(s,step,canWork))
     result.produced.push(...facilities.produced)
     for(const [id,rate] of before){const after=recruitmentInterval(s,id);if(rate!==after)mobilizationRecord(s,id).recruitElapsed*=after/rate}

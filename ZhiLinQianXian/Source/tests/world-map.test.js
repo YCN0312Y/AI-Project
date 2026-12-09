@@ -5,7 +5,7 @@ import vm from 'node:vm'
 import {Game} from '../js/game.js'
 import {controlRegionGeometry,regionBoundary,regionContains} from '../js/control-regions.js'
 import {stationTroops,recallGarrison,villageLocalUnits,villageControlled} from '../js/villages.js'
-import {freshSave,normalizeSave,chooseStartingBase,relocateBase,setFormation,baseForces,formation,splitGarrisonUnit} from '../js/state.js'
+import {SAVE_KEY,freshSave,normalizeSave,chooseStartingBase,relocateBase,setFormation,baseForces,formation,splitGarrisonUnit} from '../js/state.js'
 import {startMarch,advanceMarches,marchPosition} from '../js/marching.js'
 import {farmTaskAt,startFarming,formationActivity} from '../js/base.js'
 import {campaignDeployment} from '../js/campaign.js'
@@ -494,4 +494,50 @@ test('设置中点击暂停游戏后停止时间、音乐并锁定一切操作�
     if(oldFrame===undefined)delete globalThis.requestAnimationFrame;else globalThis.requestAnimationFrame=oldFrame
     if(oldWx===undefined)delete globalThis.wx;else globalThis.wx=oldWx
   }
+})
+
+test('设置中重新开始需确认，保存成功后恢复初始兵力并返回选址',t=>{
+  const g=game()
+  assert(chooseStartingBase(g.save,MAP_SITES[0].id))
+  assert(setFormation(g.save,'squad',10).ok)
+  g.save.coins=1234
+  g.save.settings.music=false
+  const previous=structuredClone(g.save)
+  let stored=previous,writes=0,canWrite=false
+  t.mock.method(g,'persist',()=>assert.fail('重开前不应保存'))
+  const oldWx=globalThis.wx
+  t.after(()=>{if(oldWx===undefined)delete globalThis.wx;else globalThis.wx=oldWx})
+  globalThis.wx={setStorageSync(key,next){
+    assert.equal(key,SAVE_KEY)
+    if(!canWrite)throw Error('存储不可用')
+    stored=structuredClone(next);writes++
+  }}
+
+  draw(g);click(g,'settings');modal(g);click(g,'settings-restart')
+  assert.equal(g.modal,'restart')
+  modal(g);click(g,'cancel-restart')
+  assert.equal(g.modal,'settings')
+  assert.deepEqual(g.save,previous)
+  assert.equal(writes,0)
+
+  modal(g);click(g,'settings-restart');modal(g);click(g,'confirm-restart')
+  assert.match(g.message,/无法保存/)
+  assert.deepEqual(g.save,previous)
+  assert.equal(stored,previous)
+
+  canWrite=true
+  click(g,'confirm-restart')
+  assert.equal(writes,1)
+  assert.equal(g.modal,null)
+  assert.equal(g.scene,'world-map')
+  assert.equal(g.choosingBase,true)
+  assert.equal(g.mapSelected,null)
+  assert.equal(g.save.baseVillageId,null)
+  assert.deepEqual(g.save.formations,[])
+  assert.equal(g.save.troops,120)
+  assert.equal(g.save.coins,600)
+  assert.deepEqual(g.save.settings,previous.settings)
+  assert.deepEqual(g.save,stored)
+  assert.deepEqual(normalizeSave(stored).mapRegions,stored.mapRegions)
+  draw(g);assert(!g.buttons.some(b=>['settings','map-base-confirm'].includes(b.id)))
 })

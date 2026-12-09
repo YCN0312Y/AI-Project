@@ -253,6 +253,32 @@ test('十座城池相距至少2950单位，守军为团级以上真实编制，�
   regionRecord(loaded,city.id).enemies=[];assert.equal(regionEnemyTroops(normalizeSave(loaded),city.id),0)
 })
 
+test('城池地图标注在同一行显示城内人口和驻军',()=>{
+  const g=game(),s=g.save,city=MAP_CITIES[0],record=regionRecord(s,city.id),labels=[]
+  g.ctx.fillText=value=>labels.push(String(value))
+  g.openWorldMap()
+  focusCamera(g.mapCamera,city)
+  const cityLabels=()=>{
+    labels.length=0;g.buttons=[];g.drawWorldMap()
+    const index=labels.indexOf(city.name)
+    assert(index>=0)
+    return labels.slice(index+1,index+4)
+  }
+  record.enemies[0].troops=1234
+  s.villagePopulation[city.id]=350
+  assert.equal(cityLabels()[0],`城池 350人 · 敌军 ${(1234).toLocaleString()}人`)
+  record.enemies[0].troops=790
+  assert.equal(cityLabels()[0],'城池 350人 · 敌军 790人')
+  record.enemies=[]
+  assert(occupyRegion(s,city.id,[1,2]).ok)
+  assert(cityLabels().includes('城池 350人 · 驻军 20人'))
+  s.villagePopulation[city.id]=345
+  assert(recallRegion(s,city.id,1).ok)
+  assert(cityLabels().includes('城池 345人 · 驻军 10人'))
+  assert(recallRegion(s,city.id,2).ok)
+  assert.equal(cityLabels()[0],'城池 345人 · 无驻军')
+})
+
 test('地形颜色固定，原六村和外围村庄全黄；归属只用红蓝旗区分且随占领撤军更新',()=>{
   const g=game(),labels=new Map(),fills=[]
   g.ctx.fillText=value=>labels.set(String(value),g.ctx.fillStyle);g.ctx.fill=()=>fills.push(g.ctx.fillStyle)
@@ -1431,4 +1457,26 @@ test('城池失守时保存敌军守备编制与实际存活人数',()=>{
   assert.equal(regionOwner(loaded,city.id),'enemy')
   assert.equal(regionRecord(loaded,city.id).enemies[0].type,'regiment')
   assert.equal(regionEnemyTroops(loaded,city.id),alert.force)
+})
+
+test('城池兵工厂的工作人员参加守城，失守仅摧毁该城的工厂',()=>{
+  const g=game(),s=g.save,city=MAP_CITIES[0]
+  regionRecord(s,city.id).enemies=[]
+  assert(occupyRegion(s,city.id,[1]).ok)
+  assert(stationTroops(s,1,[2]).ok)
+  buildArmory(s,1);buildArmory(s,city.id)
+  assert(startProduction(s,[1],'rifle',city.id).ok)
+  assert(startProduction(s,[2],'rifle',1).ok)
+  const alert=advanceRaids(s,RAID_INTERVAL,()=>0).alert
+  assert.equal(alert.siteId,city.id)
+  const deployment=raidDeployment(s,alert.id)
+  assert.equal(deployment.troops,10)
+  assert.equal(deployment.units[0].groups[0].production,'second:rifle')
+  g.beginRaid(alert.id)
+  g.battle.units[0].hp=0;g.battle.done=true;g.finish()
+  assert.equal(regionOwner(s,city.id),'enemy')
+  assert.equal(s.facilityVillages.secondArmory,undefined)
+  assert.deepEqual(Object.keys(s.armoryTasks),['rifle'])
+  assert.equal(s.facilityVillages.armory,1)
+  assert.deepEqual(normalizeSave(s),s)
 })

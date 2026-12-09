@@ -4,7 +4,7 @@ import {formationActivity} from './base.js'
 import {campaignDeployment} from './campaign.js'
 import {weaponById} from './weapons.js'
 import {RECRUITMENT} from './logistics.js'
-import {villageUnits,villageLocalUnits,recallGarrison,evacuateVillage} from './villages.js'
+import {villageUnits,villageLocalUnits,recallGarrison,evacuateVillage,armorySiteIds,destroyArmory} from './villages.js'
 
 function initialEnemies(site,troops=site.enemyTroops){
   if(!troops)return []
@@ -71,7 +71,8 @@ export function normalizeRegions(s,raw){
     if(Array.isArray(old.enemies))record.enemies=normalizeEnemyUnits(old.enemies,site.type==='city')
     if(record.enemies.length){
       const villageId=site.villageId
-      if(villageId&&(s.garrisons[villageId]?.length||s.facilityVillages.armory===villageId))evacuateVillage(s,villageId)
+      if(villageId&&(s.garrisons[villageId]?.length||armorySiteIds(s).includes(villageId)))evacuateVillage(s,villageId)
+      if(site.type==='city')destroyArmory(s,site.id)
       continue
     }
     if(!Array.isArray(old.garrisonIds))continue

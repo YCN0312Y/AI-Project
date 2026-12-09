@@ -1,5 +1,4 @@
-import {ALL_VILLAGES} from './world-map.js'
-import {unitVillage,villageLocalUnits} from './villages.js'
+import {isArmorySite,armoryUnitSite,armoryLocalUnits} from './villages.js'
 import {farmTasks,formationActivity} from './base.js'
 import {formationRoots} from './state.js'
 export const PROJECT_UNIT_LIMIT=5
@@ -38,12 +37,12 @@ export function availableWorkforce(s,id){
 }
 export const dutyTypes=unit=>DUTY_TYPES.filter(t=>t.id==='group'||TYPES.findIndex(v=>v[0]===t.id)<=TYPES.findIndex(v=>v[0]===unit.type))
 export function validateAllocations(s,villageId,allocations,ids,allowRemoteArmory=false){
-  if(!ALL_VILLAGES.some(v=>v.id===villageId)||!Array.isArray(allocations)||!allocations.length)return {ok:false,message:'请选择本村部队和派遣编制'}
-  const local=villageLocalUnits(s,villageId),seen=new Set(),clean=[]
+  if(!isArmorySite(villageId)||!Array.isArray(allocations)||!allocations.length)return {ok:false,message:'请选择本地部队和派遣编制'}
+  const local=armoryLocalUnits(s,villageId),seen=new Set(),clean=[]
   for(const a of allocations){
     const remote=allowRemoteArmory&&a?.remote===true
     const unit=(remote?formationRoots(s):local).find(u=>u.id===a?.unitId),type=unit&&dutyTypes(unit).find(t=>t.id===a.type)
-    if(!unit||seen.has(a.unitId)||!remote&&unitVillage(s,a.unitId)!==villageId||!type||!Number.isInteger(a.troops)||a.troops<type.min||a.troops>type.max)return {ok:false,message:'派遣编制或人数无效，请检查人数区间'}
+    if(!unit||seen.has(a.unitId)||!remote&&armoryUnitSite(s,a.unitId)!==villageId||!type||!Number.isInteger(a.troops)||a.troops<type.min||a.troops>type.max)return {ok:false,message:'派遣编制或人数无效，请检查人数区间'}
     if(a.troops>availableWorkforce(s,a.unitId))return {ok:false,message:'原部队可派人数不足，不能重复派出已在工作的人员'}
     seen.add(a.unitId);clean.push({unitId:a.unitId,troops:a.troops,type:a.type,...(remote?{remote:true}:{})})
   }

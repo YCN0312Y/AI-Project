@@ -9,6 +9,7 @@ import {freshRegions,generateStartingRegions,normalizeRegions} from './regions.j
 import {freshMarches,normalizeMarches,marchOrigin} from './marching.js'
 import {freshGathering,normalizeGathering} from './gathering.js'
 import {freshRaids,normalizeRaids} from './raids.js'
+import {POPULATION_SITES} from './population.js'
 export const SAVE_KEY = 'zhihuiqianxian.save.v1'
 export const BASE_RESERVE_ACTOR_ID='base-reserve'
 const FORMATION_NUMBER_VERSION=1
@@ -437,9 +438,9 @@ export function freshSave(){return {...freshRaids(),...freshGathering(),...fresh
 export function createNewGameSave(random=Math.random){
   const s=freshSave()
   Object.assign(s,generateStartingRegions(random))
-  for(const village of ALL_VILLAGES){
-    const cap=s.villagePopulation[village.id],min=Math.ceil(cap*.7)
-    s.villagePopulation[village.id]=min+Math.floor(random()*(cap-min+1))
+  for(const {id} of POPULATION_SITES){
+    const cap=s.villagePopulation[id],min=Math.ceil(cap*.7)
+    s.villagePopulation[id]=min+Math.floor(random()*(cap-min+1))
   }
   return s
 }
@@ -534,9 +535,9 @@ export function normalizeSave(raw){
   normalizeVillages(s,raw)
   normalizeBase(s,raw)
   reconcileVillageGarrisons(s)
+  normalizeRegions(s,raw)
   normalizeFacilities(s,raw)
   normalizeVillageMobilization(s,raw)
-  normalizeRegions(s,raw)
   normalizeMarches(s,raw)
   normalizeGathering(s,raw)
   normalizeRaids(s,raw)

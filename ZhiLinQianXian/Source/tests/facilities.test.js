@@ -2,15 +2,15 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {freshSave,normalizeSave,setFormation,mergeFormations,unmergeFormation,removeFormation,reinforceFormation,splitGarrisonUnit,baseForces} from '../js/state.js'
 import {donateFood,advanceLogistics,recruitmentInterval,validateDonation} from '../js/logistics.js'
-import {startProduction,recallFacility,advanceFacilities} from '../js/facilities.js'
+import {armoryTaskKey,startProduction,recallFacility,advanceFacilities} from '../js/facilities.js'
 import {formationActivity,startFarming,cancelFarming} from '../js/base.js'
 import {advanceEconomy} from '../js/economy.js'
 import {campaignDeployment} from '../js/campaign.js'
 import {Game} from '../js/game.js'
-import {stationTroops,placeVillageFacility} from '../js/villages.js'
+import {stationTroops,placeVillageFacility,armorySiteIds,removeVillageFacility} from '../js/villages.js'
 import {availableWorkforce} from '../js/workforce.js'
-import {MAP_REGIONS} from '../js/world-map.js'
-import {occupyRegion,regionLocalUnits} from '../js/regions.js'
+import {MAP_CITIES,MAP_REGIONS,fitCamera} from '../js/world-map.js'
+import {occupyRegion,regionLocalUnits,regionRecord} from '../js/regions.js'
 import {startGarrisonTransfer,advanceMarches,marchOrigin} from '../js/marching.js'
 
 function ready(count=4,troops=10){
@@ -25,6 +25,46 @@ function game(s){
 }
 function draw(g){g.buttons=[];g.drawModal();for(const b of g.buttons)assert(b.x>=270&&b.x+b.w<=1170&&b.y>=130&&b.y+b.h<=680,b.id)}
 function click(g,id){const b=g.buttons.find(b=>b.id===id);assert(b,id);b.fn()}
+
+test('村城各一座兵工厂同时生产同种武器，保留存档和迁址进度，第三座不扣材料',()=>{
+  const s=ready(),g=game(s),city=MAP_CITIES[0],id=city.id
+  s.materials.ore=s.materials.wood=500
+  assert(!placeVillageFacility(s,'armory',id).ok)
+  regionRecord(s,id).enemies=[]
+  assert(!placeVillageFacility(s,'armory',id).ok)
+  assert(occupyRegion(s,id,[2]).ok)
+  assert(stationTroops(s,1,[1]).ok);assert(stationTroops(s,2,[3]).ok)
+  assert(placeVillageFacility(s,'armory',1).ok)
+  g.openRegion(id);draw(g);click(g,'region-armory');draw(g)
+  assert.deepEqual(armorySiteIds(s),[1,id])
+  const before={...s.materials}
+  assert(!placeVillageFacility(s,'armory',2).ok)
+  assert.deepEqual(s.materials,before)
+  assert(startProduction(s,[1],'rifle',1).ok)
+  assert(!g.buttons.some(button=>button.id==='facility-unit-1'))
+  click(g,'facility-detach');draw(g);click(g,'work-root-2');draw(g);click(g,'work-confirm')
+  const key=armoryTaskKey(s,'rifle',id)
+  assert.deepEqual(s.armoryTasks[key].unitIds,[2])
+  advanceEconomy(s,30,()=>0,id)
+  assert.equal(s.armoryTasks.rifle.elapsed,30)
+  assert.equal(s.armoryTasks[key].elapsed,0)
+  advanceEconomy(s,60,()=>0)
+  assert.equal(s.productionTotals.rifle,2)
+  advanceEconomy(s,14,()=>0)
+  assert.deepEqual(normalizeSave(s),s)
+  g.openRegion(id);draw(g);click(g,'region-transfer-armory')
+  fitCamera(g.mapCamera);g.buttons=[];g.drawWorldMap();click(g,'map-site-2')
+  g.buttons=[];g.drawWorldMap();click(g,'armory-transfer-confirm')
+  assert.equal(g.modal,'village');assert.deepEqual(armorySiteIds(s),[1,2])
+  assert.deepEqual(s.garrisons[2],[3,2])
+  assert.equal(s.armoryTasks[key].villageId,2);assert.equal(s.armoryTasks[key].elapsed,14)
+  assert.equal(s.armoryTasks.rifle.elapsed,44)
+  assert(removeVillageFacility(s,'armory',1).ok)
+  assert.deepEqual(armorySiteIds(s),[2]);assert.equal(s.armoryTasks.rifle,undefined)
+  assert.deepEqual(normalizeSave(s),s)
+  advanceEconomy(s,46,()=>0)
+  assert.equal(s.productionTotals.rifle,3)
+})
 
 test('金币赠送先扣金币存入支持，等待10秒报名，不立即购买士兵，也不动食物',()=>{
   const s=freshSave(),troops=s.troops;assert(donateFood(s,'coins',20).ok)

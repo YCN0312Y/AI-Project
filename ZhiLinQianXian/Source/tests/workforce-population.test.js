@@ -8,7 +8,8 @@ import {startProduction,recallFacility} from '../js/facilities.js'
 import {advanceEconomy} from '../js/economy.js'
 import {donateFood,advanceLogistics,mobilizationRecord,mobilizationStatus,enableAllVillageMobilization,setAllVillagesMobilizing,setMobilizationActive,donateAllVillages,serveMealNow} from '../js/logistics.js'
 import {populationRule,villagePopulation,advancePopulation} from '../js/population.js'
-import {MAP_FIELDS,MAP_SITES} from '../js/world-map.js'
+import {MAP_CITIES,MAP_FIELDS,MAP_SITES} from '../js/world-map.js'
+import {occupyRegion,recallRegion,regionRecord} from '../js/regions.js'
 import {Game} from '../js/game.js'
 
 function setup(id=1){const s=freshSave();assert(setFormation(s,'platoon',40).ok);assert(stationTroops(s,id,[1]).ok);s.cookedRice=1000;s.materials.ore=200;s.materials.wood=200;return s}
@@ -30,7 +31,7 @@ test('同一驻军可派班代耕并另派人员生产，余员守村，原人�
   assert.equal(recallGarrison(s,1,1).ok,false)
   const loaded=clone(s);assert.deepEqual(loaded,s);assert.equal(availableWorkforce(loaded,1),19)
   advanceEconomy(loaded,70,()=>0);assert.equal(farmTaskAt(loaded,MAP_FIELDS[0].id),null);assert.equal(availableWorkforce(loaded,1),26);assert.equal(villageOfFormation(loaded,1),1)
-  assert.equal(loaded.villagePopulation[1],499);assert.equal(loaded.troops,121)
+  assert.equal(loaded.villagePopulation[1],199);assert.equal(loaded.troops,121)
   advanceEconomy(loaded,230,()=>1);assert.equal(loaded.productionTotals.rifle,5)
   recallFacility(loaded,'rifle');assert.equal(availableWorkforce(loaded,1),40);assert.equal(formationActivity(loaded,1),'garrison')
   assert.deepEqual(loaded.formations[0],original);assert.deepEqual(clone(loaded),loaded)
@@ -67,8 +68,11 @@ test('六村人口增长上限小5中10大20，人口上限和剩余计时刷新
   for(const v of MAP_SITES)loaded.villagePopulation[v.id]=populationRule(v.id).cap-1
   advanceLogistics(loaded,60,()=>1);for(const v of MAP_SITES)assert.equal(villagePopulation(loaded,v.id),populationRule(v.id).cap)
   loaded.villagePopulation[1]=0;loaded.populationClock=60;advanceLogistics(loaded,0,()=>1);assert.equal(loaded.villagePopulation[1],5);assert.equal(loaded.populationClock,0)
-  const raw=structuredClone(loaded);raw.villagePopulation[1]=99999;raw.villagePopulation[2]=-5
-  const cleaned=clone(raw);assert.equal(cleaned.villagePopulation[1],500);assert.equal(cleaned.villagePopulation[2],0);assert.equal(clone(cleaned).villagePopulation[2],0)
+  const raw=structuredClone(loaded)
+  Object.assign(raw.villagePopulation,{1:500,2:1000,3:2000,4:-5,5:180})
+  const cleaned=clone(raw)
+  assert.deepEqual([1,2,3,4,5].map(id=>villagePopulation(cleaned,id)),[200,500,700,0,180])
+  assert.deepEqual(clone(cleaned),cleaned)
 })
 
 test('招募按小1—3中3—5大5—10随机，每个报名者从本村人口转入全军',()=>{
@@ -102,7 +106,7 @@ test('部分派遣、人口增长与招募随机在整段/分步推进一致，�
 test('地图村名下展示多支驻军，村庄人口可见；分遣班耕田和工厂流程可用且不越界',()=>{
   const g=game(),s=g.save,labels=[];setFormation(s,'squad',10);stationTroops(s,1,[2]);g.ctx.fillText=value=>labels.push(String(value))
   g.openWorldMap();g.buttons=[];g.drawWorldMap();assert(labels.some(value=>value.includes('1排')&&value.includes('1班')))
-  g.openVillage(1);draw(g);assert(labels.some(value=>value.includes('村民 500 / 500')))
+  g.openVillage(1);draw(g);assert(labels.some(value=>value.includes('村民 200 / 200')))
   g.openMapField(MAP_FIELDS[0].id);draw(g);click(g,'farm-detach');draw(g);click(g,'work-root-1');draw(g);click(g,'work-type-squad');draw(g);click(g,'work-confirm')
   assert.equal(farmTaskAt(s,MAP_FIELDS[0].id).workers,7);assert.equal(farmTaskAt(s,MAP_FIELDS[0].id).allocations[0].type,'squad');assert.equal(s.formations[0].troops,40)
   g.openVillage(1);draw(g);click(g,'village-armory');draw(g);click(g,'facility-detach');draw(g);click(g,'work-root-1');draw(g);click(g,'work-confirm')
@@ -155,9 +159,36 @@ test('统一赠送仅扣一份总数量，共用储备供各驻军村招募，�
 
 test('统一动员共享储备耗尽时按比例切换村庄进度，跨秒和整段推进一致',()=>{
   const a=freshSave();garrisonAll(a);a.cookedRice=1000;donateFood(a,'coins',5,1);advanceLogistics(a,7,()=>.5)
-  donateAllVillages(a,'coins',10);a.villagePopulation[3]=1800
+  donateAllVillages(a,'coins',10);a.villagePopulation[3]=600
   const b=structuredClone(a);advanceEconomy(a,180,()=>.5);for(let i=0;i<180;i++)advanceEconomy(b,1,()=>.5)
   assert.deepEqual(a,b);assert.deepEqual(clone(a),a)
+})
+
+test('驻军城池进入统一动员，招募扣除城内群众，撤军后暂停并保留人口',()=>{
+  const s=freshSave(),city=MAP_CITIES[0],id=city.id
+  delete s.villagePopulation[id]
+  assert.equal(clone(s).villagePopulation[id],2000)
+  s.villagePopulation[id]=12
+  assert.equal(donateAllVillages(s,'coins',10).ok,false)
+  assert(setFormation(s,'squad',10).ok)
+  regionRecord(s,id).enemies=[]
+  assert(occupyRegion(s,id,[1]).ok)
+
+  const g=game(s),labels=[]
+  g.ctx.fillText=value=>labels.push(String(value))
+  g.open('recruitment');draw(g)
+  assert(labels.includes('可发动群众'));assert(labels.includes(city.name));assert(labels.includes('12'))
+  assert(donateAllVillages(s,'coins',10).ok)
+  assert.equal(advanceLogistics(s,10,()=>0).recruited,5)
+  assert.equal(villagePopulation(s,id),7)
+  assert.equal(mobilizationRecord(s,id).recruitedTroops,5)
+  assert.equal(clone(s).villagePopulation[id],7)
+  assert.equal(mobilizationRecord(clone(s),id).recruitedTroops,5)
+
+  assert(recallRegion(s,id,1).ok)
+  assert.equal(mobilizationStatus(s,id),'未驻军')
+  assert.equal(advanceLogistics(s,50,()=>.99).recruited,0)
+  assert.equal(villagePopulation(s,id),27)
 })
 
 test('手动开饭可以主动用主食做饭，关闭自动做饭仍可手动供餐，吃饱不重复扣粮',()=>{
@@ -185,9 +216,9 @@ test('每分钟村民增长随机可为0，分别不超过5/10/20，刷新不重
 
 test('村庄说明行只列等级人口，地图可直接开统一动员，灶房手动开饭按钮可用',()=>{
   const g=game(setup(3)),labels=[];g.ctx.fillText=value=>labels.push(String(value));g.openVillage(3);draw(g)
-  assert(labels.includes('大村庄 · 村民 2000 / 2000 人'));assert.equal(labels.some(v=>v.includes('村民')&&(v.includes('每分钟')||v.includes('每批招募'))),false)
+  assert(labels.includes('大村庄 · 村民 700 / 700 人'));assert.equal(labels.some(v=>v.includes('村民')&&(v.includes('每分钟')||v.includes('每批招募'))),false)
   g.openWorldMap();g.buttons=[];g.drawWorldMap();click(g,'map-recruitment');draw(g)
-  assert(labels.includes('驻军村庄 · 动员'));assert(labels.includes('青山村'))
+  assert(labels.includes('驻军村庄与城池'));assert(labels.includes('青山村'))
   click(g,'recruit-toggle');assert(g.save.allVillagesMobilizing);click(g,'recruit-toggle');assert.equal(g.save.allVillagesMobilizing,false)
   g.save.millet=12;g.save.hungerDebt=3;g.open('kitchen');draw(g);click(g,'kitchen-feed')
   assert.equal(g.save.hungerDebt,0);assert.equal(g.save.lastMealServed,12)

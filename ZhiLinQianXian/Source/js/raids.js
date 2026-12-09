@@ -4,7 +4,7 @@ import {formationRoots,formationName,FORMATION_TYPES,settle,syncIdleBranches,bas
 import {hungerStatus,RECRUITMENT} from './logistics.js'
 import {WEAPONS} from './weapons.js'
 import {activeFormationIds,assignFormations,formationActivity} from './base.js'
-import {unitVillage,villageLocalUnits,evacuateVillage} from './villages.js'
+import {armoryUnitSite,villageLocalUnits,evacuateVillage,destroyArmory} from './villages.js'
 import {availableWorkforce,taskWorkersFrom} from './workforce.js'
 import {roadMarch,marchPosition,routeLength,marchOrigin} from './marching.js'
 import {normalizeEnemyUnits,regionEnemyTroops,regionLocalUnits,regionOwner,regionRecord,survivingEnemyUnits} from './regions.js'
@@ -24,7 +24,8 @@ const cityFormations=()=>FORMATION_TYPES.slice(FORMATION_TYPES.findIndex(kind=>k
 const minimumForce=site=>site.type==='city'?cityFormations()[0].min:1
 const villageDefenseDuties=['farm','armory']
 const regionDefenseDuties=['gathering']
-const defenseDuties=site=>site.type==='village'?villageDefenseDuties:regionDefenseDuties
+const cityDefenseDuties=['armory']
+const defenseDuties=site=>site.type==='village'?villageDefenseDuties:site.type==='city'?cityDefenseDuties:regionDefenseDuties
 export const freshRaids=()=>({raidElapsed:0,raidSerial:0,raidAlerts:[],raidReports:[],enemyOccupationElapsed:0,enemyOccupation:null})
 const raidSites=[...ALL_VILLAGES,...MAP_REGIONS.filter(site=>!site.villageId)]
 const sitesById=new Map(raidSites.map(site=>[site.id,site]))
@@ -122,17 +123,19 @@ function raidReport(alert,outcome,result={}){
 }
 const factoryWorkersAt=(s,villageId)=>Object.values(s.armoryTasks).filter(task=>task.villageId===villageId)
 const raidLocalUnits=(s,site)=>{
+  const factoryIds=new Set(factoryWorkersAt(s,site.id).flatMap(task=>task.unitIds))
   if(site.type==='village'){
     if(s.mapRegions[site.regionId||site.id]?.enemies.length)return []
     const base=isRaidBase(s,site)
-    const factoryIds=new Set(factoryWorkersAt(s,site.id).flatMap(task=>task.unitIds))
     if(!base&&!s.garrisons[site.id]?.length&&!factoryIds.size)return []
     const local=villageLocalUnits(s,site.id)
     const localIds=new Set(local.map(unit=>unit.id))
     return [...local,...formationRoots(s).filter(unit=>!localIds.has(unit.id)&&(factoryIds.has(unit.id)||base&&marchOrigin(s,unit.id)==='base'))]
   }
   const record=s.mapRegions[site.id]
-  return record&&!record.enemies.length?regionLocalUnits(s,site.id):[]
+  if(!record||record.enemies.length)return []
+  const local=regionLocalUnits(s,site.id)
+  return factoryIds.size?[...local,...formationRoots(s).filter(unit=>factoryIds.has(unit.id)&&!local.includes(unit))]:local
 }
 const raidHasPresence=(s,site)=>raidLocalUnits(s,site).length>0||isRaidBase(s,site)&&baseReserveTroops(s)>0
 export function normalizeRaids(s,raw){
@@ -318,18 +321,18 @@ export function raidDefenders(s,site){
   for(const unit of raidLocalUnits(s,site)){
     const activity=formationActivity(s,unit.id,true)
     if(activity&&!allowed.includes(activity))continue
-    const local=site.type!=='village'||unitVillage(s,unit.id)===site.id||base&&marchOrigin(s,unit.id)==='base'
+    const local=armoryUnitSite(s,unit.id)===site.id||base&&marchOrigin(s,unit.id)==='base'
     const standing=local?availableWorkforce(s,unit.id):0
     const inventory=combatGroups(unit.weapons,unit.troops)
     const groups=[]
     let unassigned=unit.troops
-    for(const task of Object.values(s.armoryTasks)){
+    for(const [key,task] of Object.entries(s.armoryTasks)){
       const workers=Math.min(unassigned,taskWorkersFrom(task,unit.id,unit))
       if(!workers)continue
       const shares=shareCounts(inventory.map(group=>group.troops),workers)
       unassigned-=workers
       inventory.forEach((group,i)=>{
-        if(shares[i]&&site.type==='village'&&task.villageId===site.id)groups.push({...group,troops:shares[i],production:task.product})
+        if(shares[i]&&task.villageId===site.id)groups.push({...group,troops:shares[i],production:key})
         group.troops-=shares[i]
       })
     }
@@ -409,6 +412,7 @@ function captureRaidSite(s,site,enemies,keepMarching=false){
   if(baseLost)s.baseVillageId=null
   if(site.type==='village')evacuateVillage(s,site.id)
   else{
+    if(site.type==='city')destroyArmory(s,id)
     delete s.gatheringTasks[id]
     for(const unit of s.formations)if(unit.splitOrigin===id)delete unit.splitOrigin
   }

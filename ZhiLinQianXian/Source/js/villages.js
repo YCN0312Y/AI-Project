@@ -1,11 +1,14 @@
-import {ALL_VILLAGES,mapField,mapLocation} from './world-map.js'
+import {ALL_VILLAGES,mapField,mapLocation,mapRegion} from './world-map.js'
 import {clearFarmTask,farmTasks,formationActivity} from './base.js'
 import {freshPopulation,normalizePopulation} from './population.js'
 import {detachGarrison,garrisonSite,recallToStandby,syncIdleBranches} from './state.js'
 import {recallFacility} from './facilities.js'
 import {taskWorkersFrom} from './workforce.js'
 import {MATERIAL_LIMIT,gatheringName} from './gathering.js'
+import {regionOwner,regionLocalUnits,regionRecord,regionEnemyTroops} from './regions.js'
 
+const ARMORY_SLOTS=['armory','secondArmory']
+export const ARMORY_LIMIT=ARMORY_SLOTS.length
 export const ARMORY_BUILD_COST={ore:100,wood:100}
 export const ARMORY_DISMANTLE_REFUND={ore:30,wood:30}
 export const freshVillages=()=>({...freshPopulation(),garrisons:{},facilityVillages:{armory:null}})
@@ -42,8 +45,10 @@ export const garrisonedVillages=s=>ALL_VILLAGES.filter(v=>villageControlled(s,v.
 export function normalizeVillages(s,raw){
   Object.assign(s,freshVillages())
   normalizePopulation(s,raw)
-  const armory=raw?.facilityVillages?.armory
-  if(isVillage(armory))s.facilityVillages.armory=armory
+  for(const slot of ARMORY_SLOTS){
+    const id=raw?.facilityVillages?.[slot]
+    if(isArmorySite(id)&&!armorySiteIds(s).includes(id))s.facilityVillages[slot]=id
+  }
   const taken=new Set(),available=new Set(roots(s).map(u=>u.id))
   for(const village of ALL_VILLAGES){
     const ids=raw?.garrisons?.[village.id]
@@ -82,35 +87,47 @@ export function missingArmoryMaterials(s){
   return Object.entries(ARMORY_BUILD_COST).filter(([material,amount])=>s.materials[material]<amount)
     .map(([material,amount])=>[material,amount-s.materials[material]])
 }
+export const isArmorySite=id=>isVillage(id)||mapRegion(id)?.type==='city'
+export const armorySiteIds=s=>ARMORY_SLOTS.map(slot=>s.facilityVillages[slot]).filter(id=>id!=null)
+const armorySlot=(s,id)=>ARMORY_SLOTS.find(slot=>s.facilityVillages[slot]===id)
+export const armoryLocalUnits=(s,id)=>isVillage(id)?villageLocalUnits(s,id):regionLocalUnits(s,id)
+export const armoryUnitSite=(s,id)=>unitVillage(s,id)??garrisonSite(s,id)??s.formations.find(unit=>unit.id===id)?.splitOrigin??null
+const armoryEnemies=(s,id)=>isVillage(id)?villageEnemyTroops(s,id):regionEnemyTroops(s,id)
+const armorySiteControlled=(s,id)=>isVillage(id)?villageControlled(s,id):mapRegion(id)?.type==='city'&&regionOwner(s,id)==='player'
+function addArmoryGarrison(s,id,ids){
+  const stationed=isVillage(id)?(s.garrisons[id]||=[]):regionRecord(s,id).garrisonIds
+  for(const uid of ids)if(!stationed.includes(uid))stationed.push(uid)
+}
 export function placeVillageFacility(s,kind,id){
-  if(kind!=='armory'||!isVillage(id))return {ok:false,message:'请选择有效的村庄设置兵工厂'}
-  if(villageEnemyTroops(s,id)>0)return {ok:false,message:'请先夺回村庄，再设置兵工厂'}
-  const previous=s.facilityVillages.armory
-  if(previous===id)return {ok:true}
-  if(previous!==null)return {ok:false,message:'请使用转移兵工厂选址'}
-  const tasks=Object.values(s.armoryTasks)
+  if(kind!=='armory'||!isArmorySite(id))return {ok:false,message:'请选择村庄或城池设置兵工厂'}
+  if(armoryEnemies(s,id)>0)return {ok:false,message:'请先夺回据点，再设置兵工厂'}
+  if(armorySiteIds(s).includes(id))return {ok:true}
+  if(mapRegion(id)?.type==='city'&&!armorySiteControlled(s,id))return {ok:false,message:'请先派部队驻防本城，再设置兵工厂'}
+  const slot=ARMORY_SLOTS.find(slot=>s.facilityVillages[slot]==null)
+  if(!slot)return {ok:false,message:`全地图最多建立 ${ARMORY_LIMIT} 座兵工厂`}
+  const tasks=Object.values(s.armoryTasks).filter(task=>task.villageId==null)
   // 旧存档中尚无选址的任务，首次选址时一并带入原工作人员和进度。
   const ids=[...new Set(tasks.filter(Boolean).flatMap(t=>t.unitIds))]
-  if(ids.some(root=>villageOfFormation(s,root)!==null&&villageOfFormation(s,root)!==id))return {ok:false,message:'原工作人员已在其他村驻防，请先撤回'}
+  if(ids.some(root=>armoryUnitSite(s,root)!==null&&armoryUnitSite(s,root)!==id))return {ok:false,message:'原工作人员已在其他据点驻防，请先撤回'}
   const missing=missingArmoryMaterials(s)
   if(missing.length)return {ok:false,message:'建造材料不足 · 还缺 '+missing.map(([material,amount])=>`${gatheringName(material)} ${amount}`).join('、')}
   for(const [material,amount] of Object.entries(ARMORY_BUILD_COST))s.materials[material]-=amount
-  s.facilityVillages.armory=id
-  if(ids.length){s.garrisons[id]=[...new Set([...(s.garrisons[id]||[]),...ids])];for(const task of tasks.filter(Boolean))task.villageId=id}
+  s.facilityVillages[slot]=id
+  if(ids.length){addArmoryGarrison(s,id,ids);for(const task of tasks)task.villageId=id}
   return {ok:true}
 }
-export function armoryTransferError(s,id){
-  const origin=s.facilityVillages.armory
-  if(origin===null)return '请先设置兵工厂'
-  if(villageEnemyTroops(s,origin)>0)return '请先夺回兵工厂所在村庄'
-  if(id===origin)return '请选择其他村庄'
-  if(!villageControlled(s,id))return '请选择我方控制的村庄'
+export function armoryTransferError(s,id,origin=armorySiteIds(s)[0]){
+  if(origin==null||!armorySlot(s,origin))return '请先设置兵工厂'
+  if(armoryEnemies(s,origin)>0)return '请先夺回兵工厂所在据点'
+  if(id===origin)return '请选择其他据点'
+  if(!armorySiteControlled(s,id))return '请选择我方控制的村庄或城池'
+  if(armorySlot(s,id))return '目标据点已有兵工厂'
   return ''
 }
-export function transferArmory(s,id){
-  const message=armoryTransferError(s,id)
+export function transferArmory(s,id,origin=armorySiteIds(s)[0]){
+  const message=armoryTransferError(s,id,origin)
   if(message)return {ok:false,message}
-  const tasks=Object.values(s.armoryTasks),workersByUnit=new Map()
+  const tasks=Object.values(s.armoryTasks).filter(task=>task.villageId===origin),workersByUnit=new Map()
   const units=new Map(s.formations.map(unit=>[unit.id,unit]))
   for(const task of tasks){
     for(const unitId of task.unitIds){
@@ -120,32 +137,34 @@ export function transferArmory(s,id){
   }
   for(const [unitId,workers] of workersByUnit){
     const unit=units.get(unitId)
-    if(workers!==unit?.troops||unitVillage(s,unitId)===id)continue
+    if(workers!==unit?.troops||armoryUnitSite(s,unitId)===id)continue
     const station=garrisonSite(s,unitId)
     if(station!==null)detachGarrison(s,station,unitId)
     delete unit.splitOrigin
-    const stationed=s.garrisons[id]||=[]
-    stationed.push(unitId)
+    addArmoryGarrison(s,id,[unitId])
   }
   for(const task of tasks){
     task.villageId=id
     for(const allocation of task.allocations||[]){
-      if(unitVillage(s,allocation.unitId)===id)delete allocation.remote
+      if(armoryUnitSite(s,allocation.unitId)===id)delete allocation.remote
       else allocation.remote=true
     }
   }
-  s.facilityVillages.armory=id
+  s.facilityVillages[armorySlot(s,origin)]=id
   syncIdleBranches(s)
   return {ok:true}
 }
-function clearVillageArmory(s){
-  for(const product of Object.keys(s.armoryTasks))recallFacility(s,product)
-  s.facilityVillages.armory=null
+export function destroyArmory(s,id){
+  const slot=armorySlot(s,id)
+  if(!slot)return
+  for(const [key,task] of Object.entries(s.armoryTasks))if(task.villageId===id)recallFacility(s,key)
+  if(slot==='armory')s.facilityVillages.armory=null
+  else delete s.facilityVillages[slot]
 }
 export function removeVillageFacility(s,kind,id){
-  if(kind!=='armory'||!isVillage(id)||s.facilityVillages.armory!==id)return {ok:false,message:'本村没有兵工厂'}
-  if(villageEnemyTroops(s,id)>0)return {ok:false,message:'请先夺回村庄，再拆除兵工厂'}
-  clearVillageArmory(s)
+  if(kind!=='armory'||!isArmorySite(id)||!armorySlot(s,id))return {ok:false,message:'本据点没有兵工厂'}
+  if(armoryEnemies(s,id)>0)return {ok:false,message:'请先夺回据点，再拆除兵工厂'}
+  destroyArmory(s,id)
   syncIdleBranches(s)
   const refunded={}
   for(const [material,amount] of Object.entries(ARMORY_DISMANTLE_REFUND)){
@@ -156,7 +175,7 @@ export function removeVillageFacility(s,kind,id){
 }
 export function evacuateVillage(s,id){
   for(const task of farmTasks(s))if(task.villageId===id||mapField(task.fieldId)?.villageId===id)clearFarmTask(s,task.fieldId)
-  if(s.facilityVillages.armory===id)clearVillageArmory(s)
+  destroyArmory(s,id)
   const stationed=new Set(s.garrisons[id]||[])
   for(const unit of s.formations)if(stationed.has(unit.id)||localSplitVillage(s,unit.id)===id)delete unit.splitOrigin
   delete s.garrisons[id]

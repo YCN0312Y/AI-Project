@@ -1,8 +1,9 @@
 // 生食按补给「份」计量：商城采购 → 赠送乡亲，或送入灶房做成饭。
 // 熟食是另一套库存：部队只吃灶房做好的饭，不能直接吃生食。
-import {ALL_VILLAGES} from './world-map.js'
-import {villagePopulation,advancePopulation,takeVillageRecruits} from './population.js'
+import {ALL_VILLAGES,MAP_CITIES,mapRegion} from './world-map.js'
+import {POPULATION_SITES,populationRule,villagePopulation,advancePopulation,takeVillageRecruits} from './population.js'
 import {villageControlled,garrisonedVillages,villageUnits} from './villages.js'
+import {regionRecord,regionOwner} from './regions.js'
 export const FOODS = [
   {id:'millet',name:'谷子',price:12,icon:'grain'},
   {id:'rice',name:'大米',price:16,icon:'grain'},
@@ -69,13 +70,18 @@ export function feedHungryTroops(s){
 }
 export const recruitmentFoodCost=s=>(s.mobilizationDiscounts||0)>0?3:RECRUITMENT.foodPerBatch
 export const freshMobilization=()=>({mobilizationFood:0,mobilizationCoins:0,mobilizationActive:false,recruitElapsed:0,lastDonationFood:null,donationStreak:0,recruitedTroops:0,recruitmentCount:0})
+function canMobilizeAt(s,id){
+  if(mapRegion(id)?.type==='city')return !!regionRecord(s,id)?.garrisonIds?.length&&regionOwner(s,id)==='player'
+  return villageControlled(s,id)&&villageUnits(s,id).length>0
+}
+export const mobilizationSites=s=>[...garrisonedVillages(s),...MAP_CITIES.filter(city=>canMobilizeAt(s,city.id))]
 export function mobilizationRecord(s,villageId=null,create=false){
   if(villageId===null)return s
-  if(!ALL_VILLAGES.some(v=>v.id===villageId))return null
+  if(!populationRule(villageId))return null
   if(create){s.villageMobilization||={};return s.villageMobilization[villageId]||=freshMobilization()}
   return s.villageMobilization?.[villageId]||freshMobilization()
 }
-export const recruitmentContexts=s=>s.mobilizationScope==='all'?garrisonedVillages(s).map(v=>v.id):[null,...ALL_VILLAGES.filter(v=>s.villageMobilization?.[v.id]).map(v=>v.id)]
+export const recruitmentContexts=s=>s.mobilizationScope==='all'?mobilizationSites(s).map(site=>site.id):[null,...POPULATION_SITES.filter(site=>s.villageMobilization?.[site.id]).map(site=>site.id)]
 export const recruitmentSupport=(s,villageId=null)=>{const m=mobilizationRecord(s,villageId);return (m?.mobilizationFood||0)+(m?.mobilizationCoins||0)+(s.mobilizationScope==='all'&&villageId!==null?s.mobilizationFood+s.mobilizationCoins:0)}
 // 有粮 10 秒一批，断粮 20 秒一批；断粮批次仍报名，只是不再消耗食品。
 export const recruitmentInterval=(s,villageId=null)=>recruitmentSupport(s,villageId)>=recruitmentFoodCost(s)?RECRUITMENT.interval:RECRUITMENT.starvedInterval
@@ -131,7 +137,8 @@ export function serveMealNow(s,random=Math.random){
   return {ok:true,consumed,cooked,shortage:s.lastMealShortage}
 }
 export function validateDonation(s,id,count,villageId=null){
-  const m=mobilizationRecord(s,villageId);if(!m)return {ok:false,message:'请选择有效的动员村庄'}
+  const m=mobilizationRecord(s,villageId);if(!m)return {ok:false,message:'请选择有效的动员据点'}
+  if(mapRegion(villageId)?.type==='city'&&!canMobilizeAt(s,villageId))return {ok:false,message:'请先派部队驻防该城池'}
   if(id==='coins'){
     if(!Number.isInteger(count)||count<RECRUITMENT.min||count>RECRUITMENT.max)return {ok:false,message:'每次赠送须为1—10000枚金币的整数'}
     if(s.coins<count)return {ok:false,message:'金币不足'}
@@ -161,7 +168,7 @@ export function donateFood(s,id,count,villageId=null){
   return result
 }
 export function mobilizationStatus(s,villageId=null){
-  if(s.mobilizationScope==='all'&&villageId!==null&&(!villageControlled(s,villageId)||!villageUnits(s,villageId).length))return '未驻军'
+  if(villageId!==null&&(s.mobilizationScope==='all'||mapRegion(villageId)?.type==='city')&&!canMobilizeAt(s,villageId))return '未驻军'
   if(!(s.mobilizationScope==='all'&&villageId!==null?s.allVillagesMobilizing:mobilizationRecord(s,villageId)?.mobilizationActive))return '动员已暂停'
   if(totalPersonnel(s)+(villageId===null?RECRUITMENT.batch:1)>RECRUITMENT.troopLimit)return '兵力已达上限'
   if(villageId!==null&&villagePopulation(s,villageId)<=0)return '村民不足'
@@ -171,23 +178,23 @@ export function mobilizationStatus(s,villageId=null){
 export function setMobilizationActive(s,active,villageId=null){if(s.mobilizationScope==='all')return setAllVillagesMobilizing(s,active);const m=mobilizationRecord(s,villageId,true);if(!m)return false;m.mobilizationActive=!!active;return true}
 export function enableAllVillageMobilization(s){
   if(s.mobilizationScope==='all')return false
-  const rates=ALL_VILLAGES.map(v=>[v.id,recruitmentInterval(s,v.id)])
+  const rates=POPULATION_SITES.map(({id})=>[id,recruitmentInterval(s,id)])
   const active=s.mobilizationActive||Object.values(s.villageMobilization||{}).some(m=>m.mobilizationActive)
   s.mobilizationScope='all';s.allVillagesMobilizing=!!active;s.mobilizationActive=false
-  for(const v of ALL_VILLAGES)mobilizationRecord(s,v.id,true).mobilizationActive=!!active
+  for(const {id} of POPULATION_SITES)mobilizationRecord(s,id,true).mobilizationActive=!!active
   for(const [id,rate] of rates){const next=recruitmentInterval(s,id);if(rate!==next)mobilizationRecord(s,id).recruitElapsed*=next/rate}
   return true
 }
 export function setAllVillagesMobilizing(s,active){
   enableAllVillageMobilization(s);s.allVillagesMobilizing=!!active;s.mobilizationActive=false
-  for(const v of ALL_VILLAGES)mobilizationRecord(s,v.id,true).mobilizationActive=!!active
+  for(const {id} of POPULATION_SITES)mobilizationRecord(s,id,true).mobilizationActive=!!active
   return true
 }
 export function donateAllVillages(s,id,count){
-  if(!garrisonedVillages(s).length)return {ok:false,message:'请先派部队驻防至少一个村庄，才能发动群众'}
+  if(!mobilizationSites(s).length)return {ok:false,message:'请先派部队驻防至少一处村庄或城池'}
   const quote=validateDonation(s,id,count);if(!quote.ok)return quote
   enableAllVillageMobilization(s)
-  const before=ALL_VILLAGES.map(v=>[v.id,recruitmentInterval(s,v.id)])
+  const before=POPULATION_SITES.map(({id})=>[id,recruitmentInterval(s,id)])
   const result=donateFood(s,id,count)
   setAllVillagesMobilizing(s,true);s.recruitElapsed=0
   for(const [key,rate] of before){const next=recruitmentInterval(s,key);if(next!==rate)mobilizationRecord(s,key).recruitElapsed*=next/rate}
@@ -196,7 +203,7 @@ export function donateAllVillages(s,id,count){
 export function normalizeVillageMobilization(s,raw){
   s.mobilizationScope=raw?.mobilizationScope==='all'?'all':'village';s.allVillagesMobilizing=raw?.allVillagesMobilizing===true
   s.villageMobilization={}
-  for(const village of ALL_VILLAGES){
+  for(const village of POPULATION_SITES){
     const value=raw?.villageMobilization?.[village.id];if(!value||typeof value!=='object'||Array.isArray(value))continue
     const m=freshMobilization()
     for(const key of ['mobilizationFood','mobilizationCoins','recruitedTroops','recruitmentCount'])if(Number.isFinite(value[key]))m[key]=Math.max(0,Math.min(10000000,Math.floor(value[key])))
@@ -205,7 +212,7 @@ export function normalizeVillageMobilization(s,raw){
     s.villageMobilization[village.id]=m
     if(Number.isFinite(value.recruitElapsed)&&value.recruitElapsed>=0&&value.recruitElapsed<=recruitmentInterval(s,village.id))m.recruitElapsed=value.recruitElapsed
   }
-  if(s.mobilizationScope==='all'){for(const v of ALL_VILLAGES)mobilizationRecord(s,v.id,true).mobilizationActive=s.allVillagesMobilizing;s.mobilizationActive=false}
+  if(s.mobilizationScope==='all'){for(const {id} of POPULATION_SITES)mobilizationRecord(s,id,true).mobilizationActive=s.allVillagesMobilizing;s.mobilizationActive=false}
   const legacy=s.mobilizationFood||s.mobilizationCoins||s.mobilizationActive||s.recruitElapsed||s.lastDonationFood
   s.villageMobilizationVersion=s.mobilizationScope==='all'||raw?.villageMobilizationVersion===1||!legacy?1:0
 }
