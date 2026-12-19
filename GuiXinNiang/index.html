@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="theme-color" content="#0d1215" />
+    <title>鬼新娘 · GhostBride</title>
+  </head>
+  <body>
+    <div id="game-container">
+      <canvas id="game-canvas"></canvas>
+
+      <!-- Red Bridal Veil Silk & Tassel CSS Overlay -->
+      <div id="red-veil-overlay" aria-hidden="true">
+        <div class="veil-silk-fabric"></div>
+        <div class="veil-embroidery-top"></div>
+        <div class="veil-embroidery-bottom"></div>
+        <div class="veil-tassels" id="veil-tassels"></div>
+      </div>
+
+      <!-- Progressive Dark-Crimson Edge Creep Vignette (Assimilation 0~100) -->
+      <div id="assimilation-vignette" aria-hidden="true"></div>
+
+      <!-- Subtle Breath-Hold Focus Vignette -->
+      <div id="breath-vignette" aria-hidden="true"></div>
+
+      <!-- V1.2 Look-Back Intense Red-Black Vignette, Glitch Flash & Victory Fade -->
+      <div id="lookback-vignette" aria-hidden="true"></div>
+      <div id="glitch-flash" aria-hidden="true"></div>
+      <div id="fade-overlay" aria-hidden="true"></div>
+
+      <!-- In-Game HUD -->
+      <div id="hud" class="hidden">
+        <div class="hud-top-left">
+          <div class="status-badge" id="vision-badge">常世视界</div>
+          <div class="meter-block">
+            <div class="meter-header">
+              <span>同化值</span>
+              <span id="assimilation-value">0%</span>
+            </div>
+            <div class="meter-track">
+              <div class="meter-fill assimilation-fill" id="assimilation-bar"></div>
+            </div>
+          </div>
+          <div class="meter-block compact" id="breath-meter-block">
+            <div class="meter-header">
+              <span>屏息</span>
+              <span id="breath-value">100%</span>
+            </div>
+            <div class="meter-track">
+              <div class="meter-fill breath-fill" id="breath-bar"></div>
+            </div>
+          </div>
+          <div class="objective-panel">
+            <div class="objective-text" id="objective-text">披红盖头寻找【红绳铜钥匙】</div>
+            <div class="relic-pills">
+              <span class="relic-pill" id="pill-key-item">铜钥匙</span>
+              <span class="relic-pill" id="pill-shoe">沾血绣鞋</span>
+              <span class="relic-pill" id="pill-scroll">合婚庚帖</span>
+              <span class="relic-pill" id="pill-seal">破煞喜印</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Ghost Bride Suona / Evacuation Blood-Text Banner (top-center, clear of mobile controls) -->
+        <div id="warning-banner" class="hidden"></div>
+
+        <!-- V1.2 Trembling "别回头……" Warning -->
+        <div id="lookback-warning" class="hidden">别回头……</div>
+
+        <div class="hud-top-right">
+          <button id="btn-mute" class="icon-btn" type="button" title="静音切换">音效：开</button>
+          <div class="pc-hint" id="pc-hint">
+            <span>WASD 移动</span>
+            <span>Space 跳跃</span>
+            <span>F 红盖头</span>
+            <span>E 交互</span>
+            <span>Shift 屏息</span>
+            <!-- DEV_ONLY_START -->
+            <span>F7 浏览地图</span>
+            <span>L 补光</span>
+            <span>F8 测试撤离</span>
+            <!-- DEV_ONLY_END -->
+            <span>ESC 暂停</span>
+          </div>
+        </div>
+
+        <!-- Center Crosshair & Interaction Prompt -->
+        <div id="crosshair"></div>
+        <div id="interact-prompt" class="hidden"></div>
+
+        <!-- Clue / Narrative Subtitle Toast -->
+        <div id="message-toast" class="hidden"></div>
+      </div>
+
+      <!-- Mobile Touch Controls (Auto-shown on touch devices) -->
+      <div id="mobile-controls" class="hidden">
+        <div class="joystick-hint-ring" aria-hidden="true"><span>移动</span></div>
+        <div id="joystick-base" aria-hidden="true">
+          <div id="joystick-knob"></div>
+        </div>
+
+        <div class="touch-actions">
+          <button id="btn-touch-jump" class="touch-btn touch-btn-jump" type="button">
+            <span class="touch-btn-title">跳跃</span>
+            <span class="touch-btn-sub">起跳</span>
+          </button>
+          <button id="btn-touch-breath" class="touch-btn touch-btn-breath" type="button">
+            <span class="touch-btn-title">屏息</span>
+            <span class="touch-btn-sub">按住</span>
+          </button>
+          <button id="btn-touch-interact" class="touch-btn touch-btn-interact" type="button">
+            <span class="touch-btn-title">交互</span>
+            <span class="touch-btn-sub">查看</span>
+          </button>
+          <button id="btn-touch-veil" class="touch-btn touch-btn-veil" type="button">
+            <span class="touch-btn-title">红盖头</span>
+            <span class="touch-btn-sub">掀/披</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Title / Start Screen -->
+      <div id="start-screen" class="overlay-screen">
+        <div class="title-card">
+          <div class="seal-mark">冥婚 · 沈府</div>
+          <h1 class="game-title">鬼 新 娘</h1>
+          <p class="game-subtitle">GHOST BRIDE · 民国中式恐怖</p>
+          <p class="story-intro">
+            子夜青雾封宅，朱漆门槛之内灯笼摇曳。<br />
+            披上红盖头可窥见墙上阴界血字，却会令同化值持续攀升……
+          </p>
+          <div class="controls-summary" id="controls-summary">
+            <div><strong>PC 端：</strong>WASD 移动 · Space 跳跃 · 鼠标视角 · F 红盖头 · E 交互 · Shift 屏息</div>
+            <div><strong>手机端：</strong>左半屏摇杆 · 右半屏转视角 · 右下角红盖头 / 交互 / 屏息 / 跳跃</div>
+          </div>
+          <div class="btn-row">
+            <button id="btn-start" class="primary-btn" type="button">开始游戏</button>
+            <!-- DEV_ONLY_START -->
+            <button id="btn-start-explore" class="secondary-btn" type="button">浏览地图（无鬼）</button>
+            <!-- DEV_ONLY_END -->
+          </div>
+        </div>
+      </div>
+
+      <!-- PC Pause Screen -->
+      <div id="pause-screen" class="overlay-screen hidden">
+        <div class="title-card compact-card">
+          <h2 class="overlay-heading">已 暂 停</h2>
+          <p class="story-intro">点击下方按钮重新锁定视角并继续探索老宅。</p>
+          <div class="btn-row">
+            <button id="btn-resume" class="primary-btn" type="button">继续探索</button>
+            <button id="btn-pause-restart" class="secondary-btn" type="button">重新开始</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Assimilation / Caught Failure Screen -->
+      <div id="gameover-screen" class="overlay-screen gameover-bg hidden">
+        <div class="title-card gameover-card">
+          <div class="seal-mark danger" id="gameover-seal">同化 100%</div>
+          <h2 class="gameover-title" id="gameover-title">红 盖 已 落</h2>
+          <p class="story-intro" id="gameover-desc">
+            阴寒丝绸贴紧眉眼，心跳声与老宅长廊彻底融为一体。<br />
+            你已被沈宅同化，沦为新的鬼新娘……
+          </p>
+          <p class="gameover-countdown hidden" id="gameover-countdown">3 秒后自动重新开始游戏……</p>
+          <button id="btn-restart" class="primary-btn" type="button">立即重新开始</button>
+        </div>
+      </div>
+
+      <!-- Escape Victory Screen -->
+      <div id="victory-screen" class="overlay-screen victory-bg hidden">
+        <div class="title-card victory-card">
+          <div class="seal-mark victory">破除鬼打墙</div>
+          <h2 class="victory-title">逃 离 青 槐 村</h2>
+          <p class="story-intro" id="victory-desc">
+            循着红盖头下的暗红丝线，你终于冲破了血夜鬼打墙。<br />
+            身后的沈宅与唢呐长音渐渐湮没在青雾深处，你成功逃离了青槐村！
+          </p>
+          <div class="victory-stats" id="victory-stats">逃脱耗时：00:00</div>
+          <button id="btn-victory-restart" class="primary-btn" type="button">再玩一次</button>
+        </div>
+      </div>
+
+      <!-- DEV_ONLY_START -->
+      <!-- Ultra-Minimal Semi-Transparent Debug / Inspect Triggers (Dev Only) -->
+      <div class="debug-toolbar">
+        <button id="btn-debug-explore" class="debug-evac-btn" type="button" title="快捷键 F7">[浏览地图]</button>
+        <button id="btn-debug-light" class="debug-evac-btn" type="button" title="快捷键 L">[补光:关]</button>
+        <button id="btn-debug-evac" class="debug-evac-btn" type="button" title="快捷键 F8">[测试撤离]</button>
+      </div>
+      <!-- DEV_ONLY_END -->
+
+      <!-- Mobile Portrait Orientation Prompt -->
+      <div id="rotate-prompt" class="hidden">
+        <div class="rotate-card">
+          <div class="phone-icon" aria-hidden="true"></div>
+          <p class="rotate-title">建议横屏游玩</p>
+          <p class="rotate-desc">将手机横向旋转以获得更佳的第一人称视野与双指操作体验</p>
+          <button id="btn-dismiss-rotate" class="secondary-btn" type="button">继续竖屏游玩</button>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

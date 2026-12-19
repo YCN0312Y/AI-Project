@@ -1,0 +1,1048 @@
+import './style.css';
+import * as THREE from 'three';
+import { MansionScene } from './scene/MansionScene';
+import { FirstPersonController } from './controls/FirstPersonController';
+import { VeilSystem } from './mechanics/VeilSystem';
+import { EvacuationSystem } from './mechanics/EvacuationSystem';
+import { HorrorAudio } from './audio/HorrorAudio';
+import { UIManager } from './ui/UIManager';
+import { GhostBrideAI } from './entities/GhostBrideAI';
+import { mountBrideTurnaroundPreview } from './preview/BrideTurnaround';
+import { CandleSlot, GameOverReason, GamePhase, Interactable, RelicId } from './types';
+
+class GhostBrideGame {
+  private readonly canvas: HTMLCanvasElement;
+  private readonly renderer: THREE.WebGLRenderer;
+  private readonly camera: THREE.PerspectiveCamera;
+  private readonly mansion: MansionScene;
+  private readonly bride: GhostBrideAI;
+  private readonly controller: FirstPersonController;
+  private readonly veil: VeilSystem;
+  private readonly evacuation: EvacuationSystem;
+  private readonly audio: HorrorAudio;
+  private readonly ui: UIManager;
+
+  private phase: GamePhase = 'title';
+  private phaseBeforePause: 'playing' | 'EVACUATION' = 'playing';
+  private currentTarget: Interactable | null = null;
+  private lastTime = performance.now();
+  private elapsed = 0;
+  private runElapsed = 0;
+
+  // Brief spine-chilling close-up stare sequence & auto-restart countdown when caught by 沈红绫
+  private caughtAnimTimer = 0;
+  private autoRestartRemaining = 0;
+  private readonly tempFacePos = new THREE.Vector3();
+
+  // V1.3 Chain-Puzzle State
+  private hasBrassKey = false;
+  private westUnlocked = false;
+  private readonly collectedRelics = new Set<RelicId>();
+  private litCandles: CandleSlot[] = [];
+  private candlePuzzleSolved = false;
+  private ritualBroken = false;
+  private barrierWarnCooldown = 0;
+  private exploreMode = false;
+  private readonly tempCamForward = new THREE.Vector3();
+
+  constructor() {
+    this.canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
+
+    // Mobile-optimized Three.js WebGLRenderer (pixelRatio <= 2, no heavy post-processing)
+    this.renderer = new THREE.WebGLRenderer({
+      canvas: this.canvas,
+      antialias: true,
+      powerPreference: 'high-performance',
+    });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setSize(window.innerWidth, window.innerHeight, false);
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.05;
+
+    this.camera = new THREE.PerspectiveCamera(
+      66,
+      window.innerWidth / Math.max(1, window.innerHeight),
+      0.08,
+      120
+    );
+
+    // Core subsystems
+    this.mansion = new MansionScene();
+    this.audio = new HorrorAudio();
+    this.evacuation = new EvacuationSystem();
+
+    this.veil = new VeilSystem(this.camera, () => {
+      if (this.phase === 'EVACUATION' && this.evacuation.lookBackTimer >= 0.35 &&
+          this.bride.hasClearSight(this.camera.position)) {
+        this.triggerForcedLookBackLunge();
+      } else {
+        this.handleGameOver('assimilation');
+      }
+    });
+
+    this.bride = new GhostBrideAI(this.mansion.scene, {
+      onWarningStart: () => {
+        this.audio.playSuonaWarning();
+      },
+      onBrideStepChime: (vol) => {
+        this.audio.playBrideStepChime(vol);
+      },
+      onSpotPlayer: () => {
+        this.audio.playSpotSting();
+      },
+    }, this.mansion.getBrideObstacles());
+
+    this.controller = new FirstPersonController(this.camera, this.canvas, {
+      onToggleVeil: () => this.handleToggleVeil(),
+      onInteract: () => this.handleInteract(),
+      onFootstep: (onStone) => this.audio.playFootstep(onStone),
+      onPointerLockChange: (locked, wasLocked) => this.handlePointerLockChange(locked, wasLocked),
+      onTouchModeDetected: () => this.ui.enableTouchMode(),
+      onPauseToggle: () => this.togglePause(),
+      onDebugEvacuation: () => this.triggerDebugEvacuation(),
+      onToggleExploreMode: () => this.toggleExploreMode(),
+      onToggleInspectLight: () => this.toggleInspectLight(),
+    });
+
+    this.ui = new UIManager(this.controller.isTouchDevice, {
+      onStart: () => this.startGame(),
+      onStartExplore: () => this.toggleExploreMode(true),
+      onResume: () => this.resumeGame(),
+      onRestart: () => this.restartGame(),
+      onToggleVeil: () => this.handleToggleVeil(),
+      onInteract: () => this.handleInteract(),
+      onJump: () => this.controller.triggerJump(),
+      onHoldBreathChange: (holding) => this.controller.setTouchHoldBreath(holding),
+      onToggleMute: () => {
+        const next = !this.audio.getMuted();
+        this.audio.setMuted(next);
+        return next;
+      },
+      onDebugEvacuation: () => this.triggerDebugEvacuation(),
+      onToggleExploreMode: () => this.toggleExploreMode(),
+      onToggleInspectLight: () => this.toggleInspectLight(),
+    });
+
+    this.controller.bindJoystickElements(this.ui.joystickBase, this.ui.joystickKnob);
+    this.syncObjectives();
+
+    this.canvas.addEventListener('click', () => {
+      if (
+        (this.phase === 'playing' || this.phase === 'EVACUATION') &&
+        !this.evacuation.isSequenceLocked() &&
+        !this.controller.isTouchDevice &&
+        !this.controller.isLocked
+      ) {
+        this.controller.requestPointerLock();
+      }
+    });
+
+    window.addEventListener('resize', () => this.handleResize());
+
+    this.ui.setPhase('title');
+    if (import.meta.env.DEV && new URLSearchParams(window.location.search).get('explore') === '1') {
+      this.toggleExploreMode(true);
+    }
+    this.animate(performance.now());
+  }
+
+  private toggleInspectLight(): void {
+    if (!import.meta.env.DEV) return;
+    this.mansion.inspectLightMode = !this.mansion.inspectLightMode;
+    this.ui.setExploreModeState(this.exploreMode, this.mansion.inspectLightMode);
+    this.ui.showMessage(
+      this.mansion.inspectLightMode
+        ? '已开启【巡检补光】（按 L 可随时关闭查看真实暗黑光照）'
+        : '已关闭【巡检补光】，恢复真实阴森光照氛围。',
+      2600
+    );
+  }
+
+  private toggleExploreMode(forceEnable?: boolean): void {
+    if (!import.meta.env.DEV) return;
+    this.audio.unlock();
+    const enable = forceEnable !== undefined ? forceEnable : !this.exploreMode;
+
+    if (!enable) {
+      this.exploreMode = false;
+      this.mansion.inspectLightMode = false;
+      this.ui.setExploreModeState(false, false);
+      this.restartGame();
+      return;
+    }
+
+    this.exploreMode = true;
+    this.autoRestartRemaining = 0;
+    this.ui.setGameOverCountdown(null);
+    this.audio.stopBrideWarningMusic();
+    this.audio.stopEvacuationLoop();
+    this.bride.reset();
+    this.evacuation.reset();
+    this.veil.reset();
+    this.controller.setVisualShake(0, 0);
+    this.ui.setLookBackVisuals(0, false);
+    this.ui.setFadeAlpha(0);
+
+    // Unlock all rooms & reveal altar scroll so the user can freely inspect every room and prop!
+    this.mansion.unlockAllForExplore();
+    this.mansion.inspectLightMode = true;
+    this.ui.setExploreModeState(true, true);
+
+    this.phase = 'playing';
+    this.phaseBeforePause = 'playing';
+    this.controller.active = true;
+    this.ui.setPhase('playing');
+    this.ui.setWarningBanner('浏览地图模式（无鬼 · 全门解锁 · 按 L 切换补光 · F 仍可看红盖头视界）', false);
+    this.ui.showMessage(
+      '已进入【无鬼浏览地图模式】！鬼新娘已停机，全宅房门已敞开，按 L 可随时开关巡检补光，按 F 可随时切换红盖头查看阴界物件。',
+      5500
+    );
+
+    if (!this.controller.isTouchDevice) {
+      this.controller.requestPointerLock();
+    }
+  }
+
+  private syncObjectives(): void {
+    this.ui.updateObjectives({
+      hasKey: this.hasBrassKey,
+      westUnlocked: this.westUnlocked,
+      collected: this.collectedRelics,
+      ritualBroken: this.ritualBroken,
+      isEvac: this.phase === 'EVACUATION',
+      ghostWallSeen: this.evacuation.ghostWallCount > 0,
+    });
+  }
+
+  private startGame(): void {
+    this.audio.unlock();
+
+    this.runElapsed = 0;
+    this.phase = 'playing';
+    this.phaseBeforePause = 'playing';
+    this.controller.active = true;
+    this.ui.setPhase('playing');
+    this.syncObjectives();
+
+    if (!this.controller.isTouchDevice) {
+      this.controller.requestPointerLock();
+      this.ui.showMessage(
+        '踏过红门槛进入沈府主长廊！按 [F] 披红盖头在左侧嫁妆箱寻找【红绳铜钥匙】开启西厢房。',
+        6500
+      );
+    } else {
+      this.ui.showMessage(
+        '踏入主长廊，点击【红盖头】在左侧嫁妆箱寻找【红绳铜钥匙】开启西厢房！',
+        6500
+      );
+    }
+  }
+
+  private resumeGame(): void {
+    this.audio.unlock();
+    this.phase = this.phaseBeforePause;
+    this.controller.active = !this.evacuation.isSequenceLocked();
+    this.ui.setPhase(this.phase);
+    if (!this.controller.isTouchDevice) {
+      this.controller.requestPointerLock();
+    }
+  }
+
+  private restartGame(): void {
+    this.audio.unlock();
+    this.audio.stopBrideWarningMusic();
+    this.audio.stopEvacuationLoop();
+
+    this.mansion.resetRelics();
+    this.bride.reset();
+    this.veil.reset();
+    this.evacuation.reset();
+    this.controller.setVisualShake(0, 0);
+    this.controller.resetPosition();
+
+    this.exploreMode = false;
+    this.mansion.inspectLightMode = false;
+    this.ui.setExploreModeState(false, false);
+    this.hasBrassKey = false;
+    this.westUnlocked = false;
+    this.collectedRelics.clear();
+    this.litCandles = [];
+    this.candlePuzzleSolved = false;
+    this.ritualBroken = false;
+    this.runElapsed = 0;
+    this.caughtAnimTimer = 0;
+    this.autoRestartRemaining = 0;
+    this.ui.setGameOverCountdown(null);
+
+    this.ui.clearMessage();
+    this.ui.setWarningBanner(null);
+    this.ui.setLookBackVisuals(0, false);
+    this.ui.setFadeAlpha(0);
+    this.syncObjectives();
+
+    this.phase = 'playing';
+    this.phaseBeforePause = 'playing';
+    this.controller.active = true;
+    this.ui.setPhase('playing');
+
+    if (!this.controller.isTouchDevice) {
+      this.controller.requestPointerLock();
+    }
+    this.ui.showMessage('你重新回到了沈府前院……披上红盖头，寻找铜钥匙与三件冥婚信物！', 4200);
+  }
+
+  /**
+   * V1.2 Enters EVACUATION blood-night climax phase (on 3/3 submission or F8/[测试撤离]).
+   */
+  private enterEvacuation(): void {
+    this.ritualBroken = true;
+    this.phase = 'EVACUATION';
+    this.phaseBeforePause = 'EVACUATION';
+    this.caughtAnimTimer = 0;
+
+    const activeSpot = this.mansion.getActiveHidingSpot();
+    if (activeSpot) {
+      this.controller.exitHidingSpot(activeSpot);
+    }
+
+    // Automatically dissolves Red Threshold barrier & opens outer exit gate!
+    this.mansion.setEvacuationMode(true);
+    this.evacuation.start();
+
+    const altar = this.mansion.interactables.find((i) => i.id === 'bridal-door');
+    if (altar) altar.label = '冥婚阵已破（冲出前院大门！）';
+    const outerGate = this.mansion.interactables.find((i) => i.id === 'outer-gate');
+    if (outerGate) outerGate.label = '冲出院外大门逃离';
+
+    this.bride.enterEvacuationChase(
+      this.camera.position,
+      12.0,
+      this.mansion.anchors.brideMinZ
+    );
+
+    this.audio.playRitualBreak();
+    this.audio.startEvacuationLoop();
+
+    this.controller.active = true;
+    this.ui.setPhase('EVACUATION');
+    this.syncObjectives();
+    this.ui.setWarningBanner('吉时已到，生门已封——切莫回头', true);
+    this.ui.showMessage('血夜降临！红门槛结界已散，院门敞开——切莫回头，立刻向外狂奔！', 4800);
+  }
+
+  /**
+   * V1.2 Quick Debug Shortcut (F8 or corner [测试撤离] button) — dissolves V1.3 barrier & jumps straight to EVACUATION!
+   */
+  private triggerDebugEvacuation(): void {
+    if (!import.meta.env.DEV) return;
+    this.audio.unlock();
+    this.audio.stopBrideWarningMusic();
+    this.audio.stopEvacuationLoop();
+
+    this.hasBrassKey = true;
+    this.autoRestartRemaining = 0;
+    this.ui.setGameOverCountdown(null);
+    this.westUnlocked = true;
+    this.candlePuzzleSolved = true;
+    const allRelics: RelicId[] = ['shoe', 'scroll', 'seal'];
+    for (const r of allRelics) {
+      this.collectedRelics.add(r);
+    }
+    for (const item of this.mansion.interactables) {
+      if (item.type === 'relic' || item.type === 'key-item' || item.type === 'shoe-puzzle') {
+        item.collected = true;
+        item.disabled = true;
+        if (item.object) item.object.visible = false;
+      }
+    }
+
+    this.veil.reset();
+    this.evacuation.reset();
+    this.controller.setVisualShake(0, 0);
+    this.ui.setLookBackVisuals(0, false);
+    this.ui.setFadeAlpha(0);
+
+    // Ensure player starts in main corridor facing +Z toward exit if currently outside or in wings
+    if (
+      this.phase === 'title' ||
+      this.phase === 'gameover' ||
+      this.phase === 'victory' ||
+      this.camera.position.z > 2.0 ||
+      Math.abs(this.camera.position.x) > 1.7
+    ) {
+      this.controller.setPose(
+        this.mansion.anchors.loopResetX,
+        1.62,
+        this.mansion.anchors.loopResetZ,
+        Math.PI,
+        -0.02
+      );
+    }
+
+    this.enterEvacuation();
+    if (!this.controller.isTouchDevice) {
+      this.controller.requestPointerLock();
+    }
+  }
+
+  private handlePointerLockChange(locked: boolean, wasLocked: boolean): void {
+    if (this.controller.isTouchDevice) return;
+    if (
+      !locked &&
+      wasLocked &&
+      this.caughtAnimTimer <= 0 &&
+      (this.phase === 'playing' || this.phase === 'EVACUATION') &&
+      !this.evacuation.isSequenceLocked()
+    ) {
+      this.phaseBeforePause = this.phase;
+      this.phase = 'paused';
+      this.controller.active = false;
+      this.ui.setPhase('paused');
+    }
+  }
+
+  private togglePause(): void {
+    if (this.caughtAnimTimer > 0) return;
+    if (
+      (this.phase === 'playing' || this.phase === 'EVACUATION') &&
+      !this.evacuation.isSequenceLocked()
+    ) {
+      this.phaseBeforePause = this.phase;
+      this.phase = 'paused';
+      this.controller.active = false;
+      this.ui.setPhase('paused');
+    } else if (this.phase === 'paused') {
+      this.resumeGame();
+    }
+  }
+
+  private handleToggleVeil(): void {
+    if (
+      (this.phase !== 'playing' && this.phase !== 'EVACUATION') ||
+      this.evacuation.isSequenceLocked()
+    ) {
+      return;
+    }
+    const wearing = this.veil.toggle();
+    this.audio.playVeilToggle(wearing);
+
+    if (this.phase === 'EVACUATION') {
+      if (wearing) {
+        this.ui.showMessage('红盖头遮目——地上浮现出一条发光的暗红丝线与血脚印，循它冲出大门！', 3400);
+      } else {
+        this.ui.showMessage('你掀开了红盖头，移速恢复，但阴界红线隐去了……', 2400);
+      }
+      return;
+    }
+
+    if (wearing) {
+      this.ui.showMessage('披上红盖头——墙上血字、真鞋煞气与阴界器物浮现了（注意同化值）', 3200);
+    } else {
+      this.ui.showMessage('掀开红盖头，和她拉开距离，同化值就会慢慢回落。', 2400);
+    }
+  }
+
+  private handleInteract(): void {
+    if (
+      (this.phase !== 'playing' && this.phase !== 'EVACUATION') ||
+      this.evacuation.isSequenceLocked()
+    ) {
+      return;
+    }
+    const target = this.currentTarget;
+    if (!target) {
+      this.ui.showMessage('附近没有可交互的物件。', 1800);
+      return;
+    }
+
+    // 1. Wardrobes and other hiding spots
+    if (target.type === 'hide' && target.hideSpotId) {
+      if (this.phase === 'EVACUATION') {
+        this.ui.showMessage('血夜降临，躲藏处已挡不住她——不要停留，冲向大门！', 2800);
+        return;
+      }
+      const spot = this.mansion.getHidingSpot(target.hideSpotId);
+      if (!spot) return;
+
+      this.audio.playWoodCreak();
+      if (spot.isInside) {
+        this.controller.exitHidingSpot(spot);
+        this.ui.showMessage(`你小心翼翼地离开了${spot.name}。`, 2200);
+      } else {
+        this.controller.enterHidingSpot(spot);
+        this.ui.showMessage(spot.peekHint, 4000);
+      }
+      return;
+    }
+
+    // 2. Wing Doors (West Wing Door, East Wing Door, West/East Backyard Doors)
+    if (target.type === 'wing-door' && target.doorId) {
+      const door = this.mansion.wingDoors.get(target.doorId);
+      if (!door) return;
+
+      if (door.isLocked) {
+        if (door.id === 'west-door' && this.hasBrassKey) {
+          this.mansion.unlockAndOpenWingDoor('west-door');
+          this.westUnlocked = true;
+          this.audio.playDoorUnlock();
+          this.syncObjectives();
+          this.ui.showMessage(
+            '用【红绳铜钥匙】打开了西厢房木门！室内摆着三双红绣鞋，记得披红盖头辨真假。',
+            4600
+          );
+        } else {
+          this.audio.playBarrierHum();
+          this.ui.showMessage(door.lockedHint, 4000);
+        }
+      } else {
+        this.mansion.toggleWingDoor(door.id);
+        this.audio.playWoodCreak();
+      }
+      return;
+    }
+
+    // 3. Functional Key Item: 红绳铜钥匙 (seals Red Threshold barrier immediately!)
+    if (target.type === 'key-item' && !target.collected) {
+      target.collected = true;
+      target.disabled = true;
+      if (target.object) target.object.visible = false;
+      this.hasBrassKey = true;
+
+      const dowryClue = this.mansion.interactables.find((i) => i.id === 'dowry-shoes');
+      if (dowryClue) {
+        dowryClue.message = '嫁妆箱上的【红绳铜钥匙】已被你取走，箱盖空空如也。';
+      }
+
+      // Raise Red Threshold seal barrier to block retreating to courtyard!
+      this.mansion.setThresholdSealed(true);
+      this.audio.playRelicPickup();
+      this.audio.playBarrierHum();
+      this.syncObjectives();
+      this.ui.showMessage(target.message ?? '获得【红绳铜钥匙】！红色门槛已升起暗红结界！', 5200);
+      return;
+    }
+
+    // 4. West Wing True/Fake Bridal Shoes Puzzle (信物 1/3: 沾血红绣鞋)
+    if (target.type === 'shoe-puzzle' && target.shoeIndex !== undefined) {
+      const idx = target.shoeIndex;
+      const isTrue = idx === this.mansion.v13.trueShoeIndex;
+
+      if (this.veil.isWearing && isTrue) {
+        this.mansion.collectTrueShoe();
+        this.collectedRelics.add('shoe');
+        this.audio.playRelicPickup();
+        this.syncObjectives();
+        this.checkAllRelicsCollected();
+        this.ui.showMessage(
+          `获得信物 (${this.collectedRelics.size}/3)【沾血红绣鞋】！下一步可前往主廊右侧的【东厢房】探查红烛谜题。`,
+          5200
+        );
+      } else {
+        // Fake shoe OR grabbed unveiled -> shrill laugh + alert Ghost Bride rushing to West Wing!
+        this.audio.playFakeShoeLaugh();
+        if (!this.exploreMode) {
+          this.bride.alertToRoom('west');
+        }
+        if (!isTrue) {
+          this.mansion.vanishFakeShoe(idx);
+          this.ui.showMessage(
+            '假绣鞋化作黑烟消散！一阵尖笑惊动了鬼新娘——她正朝西厢房扑来，快躲进雕花床底！',
+            4800
+          );
+        } else {
+          this.ui.showMessage(
+            '未披红盖头触碰阴物，煞气反噬惊动了鬼新娘！快躲进床底，稍后披红盖头再取沾血真鞋！',
+            4800
+          );
+        }
+      }
+      return;
+    }
+
+    // 5. East Wing 3-Candle Order Puzzle (信物 2/3: 合婚庚帖)
+    if (target.type === 'candle' && target.candleSlot) {
+      if (this.candlePuzzleSolved) {
+        this.ui.showMessage('三盏红烛已依序燃亮，供案暗格与后院后门均已开启。', 2600);
+        return;
+      }
+
+      const slot = target.candleSlot;
+      if (this.litCandles.includes(slot)) {
+        this.ui.showMessage('这盏红烛已经点亮了。', 1800);
+        return;
+      }
+
+      const expected = this.mansion.v13.candleSequence[this.litCandles.length];
+      if (slot === expected) {
+        this.litCandles.push(slot);
+        this.mansion.setCandleLit(slot, true);
+        this.audio.playCandleLight();
+
+        if (this.litCandles.length >= 3) {
+          this.candlePuzzleSolved = true;
+          this.mansion.revealEastScroll();
+          this.mansion.unlockAndOpenWingDoor('east-back-door');
+          this.audio.playRelicPickup();
+          this.audio.playDoorUnlock();
+          this.ui.showMessage(
+            '三烛依序点亮！供案暗格亮起显现【合婚庚帖】，通往后院暗廊的后门也已敞开！',
+            5200
+          );
+        } else {
+          this.ui.showMessage(`红烛燃起（已敬 ${this.litCandles.length}/3 盏）……`, 2000);
+        }
+      } else {
+        // Wrong order: extinguish all 3, +15 assimilation, gong crash, alert Ghost Bride to East Wing!
+        this.litCandles = [];
+        this.mansion.resetAllCandles();
+        this.veil.addAssimilation(15);
+        this.audio.playGhostWallLoop();
+        if (!this.exploreMode) {
+          this.bride.alertToRoom('east');
+        }
+        this.ui.showMessage(
+          '敬烛顺序有误！三烛齐灭、同化值 +15，铜锣惊动了鬼新娘！快躲进东厢房木衣柜，披红盖头看清东墙血字口诀！',
+          5200
+        );
+      }
+      return;
+    }
+
+    // 6. Spirit Relics: 合婚庚帖 (East Wing) & 破煞喜印 (Backyard Dry Well)
+    if (target.type === 'relic' && target.relicId && !target.collected) {
+      target.collected = true;
+      target.disabled = true;
+      if (target.object) target.object.visible = false;
+      if (target.relicId === 'scroll') {
+        this.mansion.v13.eastAltarGlow.visible = false;
+      }
+      this.collectedRelics.add(target.relicId);
+      this.audio.playRelicPickup();
+
+      // Collecting Relic 3 (破煞喜印) in Backyard opens West Wing back side-door for full loop!
+      if (target.relicId === 'seal') {
+        this.mansion.unlockAndOpenWingDoor('west-back-door');
+        this.audio.playDoorUnlock();
+      }
+
+      this.syncObjectives();
+      this.checkAllRelicsCollected();
+      this.ui.showMessage(
+        `${target.message ?? '已获得阴界信物！'}（当前信物 ${this.collectedRelics.size}/3）`,
+        5000
+      );
+      return;
+    }
+
+    // 7. Far-end Bridal Altar Submission -> Automatically enters V1.2 EVACUATION when 3/3!
+    if (target.id === 'bridal-door') {
+      if (this.phase === 'EVACUATION' || this.ritualBroken) {
+        this.ui.showMessage('吉时已到！切莫回头，快冲出前院大门！', 3000);
+      } else if (this.collectedRelics.size >= 3) {
+        this.enterEvacuation();
+      } else {
+        this.ui.showMessage(
+          `拜堂喜桌被冥婚阴气封锁，还需在西厢房、东厢房与后院集齐剩余 ${3 - this.collectedRelics.size} 件信物方可提交破阵。`,
+          4600
+        );
+      }
+      return;
+    }
+
+    // 8. Outer Courtyard Gate
+    if (target.id === 'outer-gate') {
+      if (this.phase === 'EVACUATION') {
+        this.ui.showMessage('大门已敞开，直接跨过门槛冲出去！', 2400);
+      } else {
+        this.ui.showMessage(
+          '院门被冥婚铁锁死死扣住。先入沈府大宅集齐 3 件信物，回到尽头拜堂喜桌提交破阵！',
+          4600
+        );
+      }
+      return;
+    }
+
+    if (target.message) {
+      this.ui.showMessage(target.message, 4400);
+    }
+  }
+
+  private checkAllRelicsCollected(): void {
+    if (this.collectedRelics.size >= 3) {
+      const altar = this.mansion.interactables.find((i) => i.id === 'bridal-door');
+      if (altar) {
+        altar.label = '提交三信物 · 破除冥婚阵';
+      }
+    }
+  }
+
+  private triggerForcedLookBackLunge(): void {
+    if (this.evacuation.isSequenceLocked()) return;
+    this.controller.active = false;
+    this.controller.exitPointerLock();
+    this.controller.setVisualShake(0, 0);
+    this.evacuation.triggerForcedTurn(this.camera, this.bride);
+    this.ui.showBrideCloseUp();
+    this.ui.triggerGlitchFlash();
+    this.ui.setLookBackVisuals(1, true);
+    this.audio.playCaughtScreech();
+  }
+
+  private startCaughtSequence(): void {
+    if (
+      this.caughtAnimTimer > 0 ||
+      (this.phase !== 'playing' && this.phase !== 'EVACUATION') ||
+      this.evacuation.isSequenceLocked()
+    ) {
+      return;
+    }
+
+    const activeSpot = this.mansion.getActiveHidingSpot();
+    if (activeSpot) {
+      activeSpot.isInside = false;
+      activeSpot.doorOpenAmount = 1.0;
+    }
+
+    // Directly announce Game Over when caught and trigger automatic restart countdown!
+    this.ui.triggerGlitchFlash();
+    this.audio.playCaughtScreech();
+    this.handleGameOver('caught');
+  }
+
+  private handleGameOver(reason: GameOverReason): void {
+    if (this.phase === 'gameover' || this.phase === 'victory') return;
+    this.caughtAnimTimer = 0;
+    this.phase = 'gameover';
+    this.controller.active = false;
+    this.controller.setVisualShake(0, 0);
+    this.controller.exitPointerLock();
+    this.audio.stopBrideWarningMusic();
+    this.audio.stopEvacuationLoop();
+    this.audio.playGameOver();
+    this.ui.clearMessage();
+    this.ui.setLookBackVisuals(0, false);
+    this.ui.setGameOverReason(reason);
+    if (reason === 'caught') {
+      this.autoRestartRemaining = 2.6;
+      this.ui.setGameOverCountdown(Math.ceil(this.autoRestartRemaining));
+    } else {
+      this.autoRestartRemaining = 0;
+      this.ui.setGameOverCountdown(null);
+    }
+    this.ui.setPhase('gameover');
+  }
+
+  private handleVictory(): void {
+    if (this.phase === 'victory') return;
+    this.autoRestartRemaining = 0;
+    this.ui.setGameOverCountdown(null);
+    this.phase = 'victory';
+    this.controller.active = false;
+    this.controller.setVisualShake(0, 0);
+    this.controller.exitPointerLock();
+    this.veil.setWearing(false);
+    this.audio.stopBrideWarningMusic();
+    this.audio.stopEvacuationLoop();
+    this.ui.clearMessage();
+    this.ui.setWarningBanner(null);
+    this.ui.setLookBackVisuals(0, false);
+    this.ui.setFadeAlpha(0);
+    this.ui.setVictoryStats(this.runElapsed);
+    this.ui.setPhase('victory');
+  }
+
+  private handleResize(): void {
+    const w = window.innerWidth;
+    const h = Math.max(1, window.innerHeight);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setSize(w, h, false);
+  }
+
+  private animate = (now: number): void => {
+    requestAnimationFrame(this.animate);
+
+    const dt = Math.min(0.05, Math.max(0.001, (now - this.lastTime) / 1000));
+    this.lastTime = now;
+    this.elapsed += dt;
+
+    if (this.barrierWarnCooldown > 0) this.barrierWarnCooldown -= dt;
+
+    let lanternTurbulence = 0;
+    let evacElapsed = -1;
+    let chaseDistance: number | null = null;
+
+    if (this.phase === 'gameover' && this.autoRestartRemaining > 0) {
+      this.autoRestartRemaining -= dt;
+      if (this.autoRestartRemaining <= 0) {
+        this.restartGame();
+      } else {
+        this.ui.setGameOverCountdown(Math.ceil(this.autoRestartRemaining));
+      }
+    } else if (this.caughtAnimTimer > 0) {
+      this.caughtAnimTimer -= dt;
+      lanternTurbulence = 1.6;
+      evacElapsed = this.evacuation.active ? this.evacuation.evacElapsed : -1;
+
+      const facePos = this.bride.getFaceWorldPosition(this.tempFacePos);
+      this.camera.lookAt(
+        facePos.x + Math.sin(this.elapsed * 22) * 0.004,
+        facePos.y + Math.cos(this.elapsed * 19) * 0.004,
+        facePos.z
+      );
+      this.bride.headGroup.rotation.z = 0.18 + Math.sin(this.elapsed * 6) * 0.025;
+
+      if (this.caughtAnimTimer <= 0) {
+        this.handleGameOver('caught');
+      }
+    } else if (this.phase === 'EVACUATION') {
+      this.runElapsed += dt;
+
+      const evacStatus = this.evacuation.update(
+        dt,
+        this.elapsed,
+        this.camera,
+        this.bride,
+        this.mansion.anchors,
+        this.mansion.wallOccluders,
+        this.veil.isWearing
+      );
+      evacElapsed = evacStatus.evacElapsed;
+
+      if (evacStatus.victoryFadeStarted) {
+        this.controller.active = false;
+        this.controller.setVisualShake(0, 0);
+        this.audio.stopEvacuationLoop();
+        this.audio.playVictory();
+        this.ui.setLookBackVisuals(0, false);
+        this.ui.setWarningBanner(null);
+      }
+
+      if (evacStatus.victoryFadeProgress > 0) {
+        this.ui.setFadeAlpha(evacStatus.victoryFadeProgress);
+      }
+
+      if (evacStatus.victoryFinished) {
+        this.handleVictory();
+      } else if (evacStatus.forcedLookBackStarted) {
+        this.ui.showBrideCloseUp();
+        this.controller.active = false;
+        this.controller.exitPointerLock();
+        this.controller.setVisualShake(0, 0);
+        this.ui.triggerGlitchFlash();
+        this.ui.setLookBackVisuals(1, true);
+        this.audio.playCaughtScreech();
+      } else if (evacStatus.forcedLookBackFinished) {
+        this.handleGameOver('lookback');
+      } else if (!this.evacuation.isSequenceLocked()) {
+        if (evacStatus.ghostWallTriggered) {
+          this.ui.triggerGlitchFlash();
+          this.audio.playGhostWallLoop();
+          this.controller.applyLoopShift(this.mansion.anchors.loopResetZ, 1.15);
+          this.bride.enterEvacuationChase(
+            this.camera.position,
+            12.0,
+            this.mansion.anchors.brideMinZ
+          );
+          this.syncObjectives();
+          if (evacStatus.isFirstGhostWall) {
+            this.ui.showMessage('阴雾遮眼，凡胎难出——披红盖头，循红线而行', 5600);
+          } else {
+            this.ui.showMessage('鬼打墙！未披红盖头无法冲出大门——披上红盖头循红线走！', 3800);
+          }
+        }
+
+        this.veil.updateBreathAndBlend(dt, this.controller.isHoldingBreath);
+
+        this.controller.setVisualShake(evacStatus.shakeIntensity, this.elapsed);
+        const speedMult = this.veil.getMoveSpeedMultiplier();
+        this.controller.update(dt, this.mansion.colliders, null, speedMult);
+
+        const brideStatus = this.bride.update(
+          dt,
+          this.elapsed,
+          this.camera.position,
+          null,
+          this.veil.isActuallyHoldingBreath,
+          this.veil.isWearing,
+          3,
+          evacStatus.brideSpeedMultiplier,
+          this.mansion.wallOccluders,
+          this.controller.getMoveSpeedRatio()
+        );
+        lanternTurbulence = brideStatus.lanternTurbulence;
+
+        if (brideStatus.caughtPlayer) {
+          this.startCaughtSequence();
+        } else {
+          this.veil.updateAssimilation(dt, brideStatus.pursuitDistance, evacStatus.assimilationDelta);
+          if (this.phase === 'EVACUATION' && brideStatus.state === 'CHASE_EVACUATION' &&
+              !this.evacuation.isSequenceLocked()) {
+            chaseDistance = brideStatus.distanceToPlayer;
+          }
+        }
+
+        this.currentTarget = this.controller.findTargetedInteractable(
+          this.mansion.interactables,
+          this.veil.isWearing,
+          null
+        );
+
+        this.ui.setLookBackVisuals(evacStatus.lookBackRatio, evacStatus.showDontLookBack);
+
+        const brideFear =
+          brideStatus.distanceToPlayer < 10
+            ? Math.max(0, (1 - brideStatus.distanceToPlayer / 10) * 95)
+            : 45;
+        this.audio.update(
+          dt,
+          true,
+          Math.max(this.veil.assimilation, brideFear),
+          this.veil.isActuallyHoldingBreath
+        );
+
+        this.ui.updateHUD({
+          isWearingVeil: this.veil.isWearing,
+          assimilation: this.veil.assimilation,
+          breathStamina: this.veil.breathStamina,
+          isHoldingBreath: this.veil.isActuallyHoldingBreath,
+          hidingSpotName: null,
+          target: this.currentTarget,
+        });
+      }
+    } else if (this.phase === 'playing') {
+      this.runElapsed += dt;
+      this.controller.setVisualShake(0, 0);
+      this.veil.updateBreathAndBlend(dt, this.controller.isHoldingBreath);
+
+      const activeHidingSpot = this.mansion.getActiveHidingSpot();
+      const speedMult = this.veil.getMoveSpeedMultiplier();
+      this.controller.update(dt, this.mansion.colliders, activeHidingSpot, speedMult);
+
+      // Gentle feedback when player bumps against the active Red Threshold seal barrier
+      if (
+        this.mansion.isThresholdSealed() &&
+        this.barrierWarnCooldown <= 0 &&
+        Math.abs(this.camera.position.x) < 1.25 &&
+        this.camera.position.z > 3.1 &&
+        this.camera.position.z < 3.65
+      ) {
+        this.barrierWarnCooldown = 3.2;
+        this.audio.playBarrierHum();
+        this.ui.showMessage('阴风锁门，破阵前不得出宅！', 2800);
+      }
+
+    if (this.exploreMode) {
+      this.veil.assimilation = 0;
+      this.bride.group.visible = false;
+
+      this.currentTarget = this.controller.findTargetedInteractable(
+        this.mansion.interactables,
+        this.veil.isWearing,
+        activeHidingSpot
+      );
+
+      this.audio.update(dt, false, 0, false);
+      this.ui.updateHUD({
+        isWearingVeil: this.veil.isWearing,
+        assimilation: 0,
+        breathStamina: 100,
+        isHoldingBreath: this.veil.isActuallyHoldingBreath,
+        hidingSpotName: activeHidingSpot ? activeHidingSpot.name : null,
+        target: this.currentTarget,
+      });
+    } else {
+      const brideStatus = this.bride.update(
+        dt,
+        this.elapsed,
+        this.camera.position,
+        activeHidingSpot,
+        this.veil.isActuallyHoldingBreath,
+        this.veil.isWearing,
+        this.collectedRelics.size,
+        1.0,
+        this.mansion.wallOccluders,
+        this.controller.getMoveSpeedRatio()
+      );
+      lanternTurbulence = brideStatus.lanternTurbulence;
+      this.ui.setWarningBanner(brideStatus.warningText, false);
+
+      if (brideStatus.caughtPlayer) {
+        this.startCaughtSequence();
+      } else {
+        this.veil.updateAssimilation(dt, brideStatus.pursuitDistance);
+      }
+
+      this.currentTarget = this.controller.findTargetedInteractable(
+        this.mansion.interactables,
+        this.veil.isWearing,
+        activeHidingSpot
+      );
+
+      const brideProximityFear =
+        brideStatus.distanceToPlayer < 8
+          ? Math.max(0, (1 - brideStatus.distanceToPlayer / 8) * 85)
+          : 0;
+      const effectiveHeartIntensity = Math.max(
+        this.veil.assimilation,
+        brideProximityFear,
+        brideStatus.suspicion * 100
+      );
+
+      const isMuffled = this.veil.isActuallyHoldingBreath || Boolean(activeHidingSpot);
+      this.audio.update(
+        dt,
+        this.veil.isWearing || brideProximityFear > 18,
+        effectiveHeartIntensity,
+        isMuffled
+      );
+
+      this.ui.updateHUD({
+        isWearingVeil: this.veil.isWearing,
+        assimilation: Math.max(this.veil.assimilation, brideStatus.suspicion * 95),
+        breathStamina: this.veil.breathStamina,
+        isHoldingBreath: this.veil.isActuallyHoldingBreath,
+        hidingSpotName: activeHidingSpot ? activeHidingSpot.name : null,
+        target: this.currentTarget,
+      });
+    }
+    } else if (this.phase === 'title') {
+      this.camera.position.set(
+        Math.sin(this.elapsed * 0.25) * 0.22,
+        1.64 + Math.sin(this.elapsed * 0.6) * 0.03,
+        6.6
+      );
+      this.camera.rotation.set(-0.02, Math.sin(this.elapsed * 0.2) * 0.06, 0);
+    } else if (this.phase === 'gameover' || this.phase === 'victory') {
+      this.audio.update(dt, false, 0, true);
+    }
+
+    this.camera.getWorldDirection(this.tempCamForward);
+    this.audio.updateSpatialAudio(
+      this.camera.position,
+      this.tempCamForward,
+      this.camera.up,
+      this.bride.group.position,
+      this.bride.group.visible && this.caughtAnimTimer <= 0 &&
+        (this.phase === 'playing' || (this.phase === 'EVACUATION' && !this.evacuation.isSequenceLocked())),
+      this.phase === 'playing' && this.bride.isPatrolling
+    );
+    this.audio.updateChaseLaugh(chaseDistance);
+    this.mansion.update(this.elapsed, dt, this.veil.veilBlend, lanternTurbulence, evacElapsed);
+
+    this.bride.animateSilk(this.elapsed, dt);
+    if (this.phase === 'playing' || this.phase === 'EVACUATION') {
+      this.bride.animateExpression(dt, this.camera.position, this.audio.getVoiceLevel());
+    }
+    this.renderer.render(this.mansion.scene, this.camera);
+  };
+}
+
+if (import.meta.env.DEV && new URLSearchParams(window.location.search).get('preview') === 'bride') {
+  mountBrideTurnaroundPreview();
+} else {
+  new GhostBrideGame();
+}

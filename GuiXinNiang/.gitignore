@@ -1,0 +1,5 @@
+node_modules/
+dist/
+GameAsset/
+.DS_Store
+*.local

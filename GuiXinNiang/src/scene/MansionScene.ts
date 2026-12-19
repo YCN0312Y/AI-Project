@@ -1,0 +1,2190 @@
+import * as THREE from 'three';
+import {
+  AABB,
+  CandleSlot,
+  DoorId,
+  EvacuationAnchors,
+  HidingSpot,
+  Interactable,
+  LAYER_SPIRIT,
+  LAYER_WORLD,
+  WingDoorState,
+} from '../types';
+import {
+  createAltarClothTexture,
+  createBarrierSealTexture,
+  createBloodClueTexture,
+  createBrickWallTexture,
+  createCoupletTexture,
+  createDoubleHappinessTexture,
+  createDowryChestTexture,
+  createHorizontalBannerTexture,
+  createLanternPaperTexture,
+  createPlaqueTexture,
+  createPlasterWallTexture,
+  createRedLacquerTexture,
+  createStoneFloorTexture,
+  createWeddingCarpetTexture,
+  createWoodTexture,
+} from '../textures/proceduralTextures';
+import {
+  createCeremonialAltarProps,
+  createMoonlitNightSkyDome,
+} from './MansionPropsModels';
+import {
+  buildMansionWings,
+  buildVisibleWardrobeMesh,
+  CANDLE_MNEMONICS,
+  createSlattedWardrobe,
+  V13PuzzleHandles,
+} from './MansionWingsBuilder';
+import { buildFrontWingExpansion } from './MansionFrontWingsBuilder';
+import { createRedStringCopperKeyModel } from './RelicModels';
+
+interface SwayingLantern {
+  pivot: THREE.Group;
+  light: THREE.PointLight;
+  glowMat: THREE.MeshStandardMaterial;
+  baseEmissive: number;
+  baseIntensity: number;
+  phase: number;
+  speed: number;
+  amplitude: number;
+  biasZ: number;
+  biasX: number;
+}
+
+interface PrecariousRoomLamp {
+  pivot: THREE.Object3D;
+  glowMat: THREE.MeshStandardMaterial;
+  baseEmissive: number;
+  cordLen: number;
+  isSconce: boolean;
+  phase: number;
+  speed: number;
+  amplitude: number;
+  biasZ: number;
+  biasX: number;
+  pairedLight?: {
+    light: THREE.PointLight;
+    basePos: THREE.Vector3;
+    baseColor: THREE.Color;
+    baseIntensity: number;
+  };
+}
+
+export class MansionScene {
+  public readonly scene: THREE.Scene;
+  public readonly colliders: AABB[] = [];
+  public readonly interactables: Interactable[] = [];
+  public readonly wallOccluders: THREE.Object3D[] = [];
+  public readonly hidingSpots: HidingSpot[] = [];
+  public readonly wingDoors = new Map<DoorId, WingDoorState>();
+  public readonly v13!: V13PuzzleHandles;
+  public readonly anchors: EvacuationAnchors = {
+    exitTriggerMinX: -1.25,
+    exitTriggerMaxX: 1.25,
+    exitTriggerZ: 7.65,
+    loopResetX: 0,
+    loopResetZ: -11.6,
+    brideMinZ: -20.95, // In the backyard, inside the northern perimeter.
+  };
+
+  private redThresholdBarrierMesh!: THREE.Mesh;
+  private redThresholdBarrierCollider!: AABB;
+  private thresholdSealed = false;
+  private brassKeyVisual!: THREE.Group;
+
+  private readonly lanterns: SwayingLantern[] = [];
+  private readonly precariousLamps: PrecariousRoomLamp[] = [];
+  private readonly extraRedLights: { light: THREE.PointLight; baseColor: THREE.Color; baseIntensity: number }[] = [];
+  private readonly swayingSilks: { obj: THREE.Object3D; phase: number }[] = [];
+  private readonly spiritFloaters: { obj: THREE.Object3D; baseY: number; phase: number }[] = [];
+  private readonly spiritRelicVisuals: { obj: THREE.Object3D; baseY: number; phase: number }[] = [];
+  private readonly spiritPulseMeshes: THREE.Mesh[] = [];
+
+  private readonly normalFogColor = new THREE.Color(0x10181c);
+  private readonly veilFogColor = new THREE.Color(0x220a0d);
+  private readonly evacFogColor = new THREE.Color(0x260306);
+  private readonly normalLanternColor = new THREE.Color(0xff5830);
+  private readonly bloodLanternColor = new THREE.Color(0xff1a1a);
+  private readonly normalHemiSky = new THREE.Color(0x688999);
+  private readonly evacHemiSky = new THREE.Color(0x4a080d);
+  private readonly normalHemiGround = new THREE.Color(0x22272c);
+  private readonly evacHemiGround = new THREE.Color(0x180204);
+  private readonly normalDirColor = new THREE.Color(0x6d93a3);
+  private readonly evacDirColor = new THREE.Color(0x660b10);
+  private readonly tempColor = new THREE.Color();
+  private readonly doorBoundsTemp = new THREE.Box3();
+
+  private readonly fog: THREE.FogExp2;
+  private readonly hemiLight: THREE.HemisphereLight;
+  private readonly moonDirLight: THREE.DirectionalLight;
+
+  // V1.2 Evacuation exit gate & Layer-1 red thread guide
+  private outerGateLeftPivot!: THREE.Group;
+  private outerGateRightPivot!: THREE.Group;
+  private outerGateBlocker!: AABB;
+  private redThreadGroup!: THREE.Group;
+  private redThreadMat!: THREE.MeshBasicMaterial;
+  private isEvacuationActive = false;
+  public inspectLightMode = false;
+
+  constructor() {
+    this.scene = new THREE.Scene();
+    this.scene.background = this.normalFogColor.clone();
+
+    // Cold cyan-grey dense fog (阴冷青灰浓雾) optimized for horror mood & draw distance
+    this.fog = new THREE.FogExp2(this.normalFogColor.getHex(), 0.082);
+    this.scene.fog = this.fog;
+
+    // Subtle cold ambient & moonlight fill (non-shadow casting; max 1 shadow light stays on Lantern 1)
+    this.hemiLight = new THREE.HemisphereLight(0x527180, 0x12181c, 0.88);
+    this.scene.add(this.hemiLight);
+
+    const moonDirLight = new THREE.DirectionalLight(0x6d93a3, 0.58);
+    moonDirLight.position.set(2.5, 9.0, 10.5);
+    moonDirLight.castShadow = false;
+    this.scene.add(moonDirLight);
+    this.moonDirLight = moonDirLight;
+
+    // Distant starry moonlit night sky dome + ONE high Full Moon suspended in the sky!
+    this.scene.add(createMoonlitNightSkyDome());
+
+    // Build shared procedural materials with uniform repeat(1, 1) + worldTileSize for 1:1 zero-stretch UVs!
+    const woodTex = createWoodTexture('#2b1c14', '#130b07', 5, 101);
+    woodTex.repeat.set(1, 1);
+    const floorWoodMat = new THREE.MeshStandardMaterial({
+      map: woodTex,
+      roughness: 0.88,
+      metalness: 0.05,
+    });
+    floorWoodMat.userData.worldTileSize = 2.0;
+
+    const beamWoodTex = createWoodTexture('#1f140e', '#0d0704', 3, 109);
+    beamWoodTex.repeat.set(1, 1);
+    const darkWoodMat = new THREE.MeshStandardMaterial({
+      map: beamWoodTex,
+      roughness: 0.82,
+      metalness: 0.08,
+    });
+    darkWoodMat.userData.worldTileSize = 1.6;
+
+    const redLacquerTex = createRedLacquerTexture(202);
+    redLacquerTex.repeat.set(1, 1);
+    const redLacquerMat = new THREE.MeshStandardMaterial({
+      map: redLacquerTex,
+      roughness: 0.56,
+      metalness: 0.12,
+    });
+    redLacquerMat.userData.worldTileSize = 1.8;
+
+    const courtyardBrickTex = createBrickWallTexture(315);
+    courtyardBrickTex.repeat.set(1, 1);
+    const courtyardBrickMat = new THREE.MeshStandardMaterial({
+      map: courtyardBrickTex,
+      roughness: 0.95,
+      metalness: 0.02,
+    });
+    courtyardBrickMat.userData.worldTileSize = 2.0;
+
+    const plasterTex = createPlasterWallTexture(404);
+    plasterTex.repeat.set(1, 1);
+    const plasterMat = new THREE.MeshStandardMaterial({
+      map: plasterTex,
+      roughness: 0.92,
+      metalness: 0.02,
+    });
+    plasterMat.userData.worldTileSize = 2.4;
+    plasterMat.userData.fullHeightWall = true;
+
+    const stoneTex = createStoneFloorTexture(505);
+    stoneTex.repeat.set(1, 1);
+    const stoneMat = new THREE.MeshStandardMaterial({
+      map: stoneTex,
+      roughness: 0.92,
+      metalness: 0.04,
+    });
+    stoneMat.userData.worldTileSize = 2.2;
+
+    const brassMat = new THREE.MeshStandardMaterial({
+      color: 0x9b7a38,
+      roughness: 0.42,
+      metalness: 0.78,
+    });
+
+    const roofTileMat = new THREE.MeshStandardMaterial({
+      color: 0x1a2024,
+      roughness: 0.85,
+      metalness: 0.1,
+    });
+
+    this.buildCourtyard(stoneMat, courtyardBrickMat, darkWoodMat, roofTileMat, brassMat);
+    this.buildMainGateAndThreshold(
+      courtyardBrickMat,
+      plasterMat,
+      redLacquerMat,
+      darkWoodMat,
+      roofTileMat,
+      brassMat
+    );
+    this.buildCorridor(
+      floorWoodMat,
+      courtyardBrickMat,
+      plasterMat,
+      darkWoodMat,
+      redLacquerMat
+    );
+    this.buildSwayingLanterns(brassMat);
+    this.buildHideableWardrobe(darkWoodMat, redLacquerMat, brassMat);
+    this.buildWeddingProps(darkWoodMat, redLacquerMat, brassMat);
+    this.buildEndBridalDoor(redLacquerMat, darkWoodMat, courtyardBrickMat, plasterMat, brassMat);
+    this.buildEvacuationRedThread();
+    this.buildBrassKeyItem();
+    this.buildHiddenBloodClues();
+
+    // V1.3 Loop-shaped mansion expansion: West Wing, East Wing, Backyard Corridor & Front Wing Expansion (Zones A & B)
+    const wingCtx = {
+      scene: this.scene,
+      colliders: this.colliders,
+      interactables: this.interactables,
+      wallOccluders: this.wallOccluders,
+      hidingSpots: this.hidingSpots,
+      wingDoors: this.wingDoors,
+      extraLights: this.extraRedLights,
+      spiritRelicVisuals: this.spiritRelicVisuals,
+      spiritPulseMeshes: this.spiritPulseMeshes,
+      addBox: (
+        w: number,
+        h: number,
+        d: number,
+        m: THREE.Material | THREE.Material[],
+        x: number,
+        y: number,
+        z: number,
+        opts?: {
+          castShadow?: boolean;
+          receiveShadow?: boolean;
+          colliderId?: string;
+          colliderMaxY?: number;
+          occluder?: boolean;
+        }
+      ) => this.addBox(w, h, d, m, x, y, z, opts),
+    };
+    const wingMats = {
+      floorWoodMat,
+      darkWoodMat,
+      redLacquerMat,
+      brickMat: courtyardBrickMat,
+      plasterMat,
+      stoneMat,
+      brassMat,
+    };
+    this.v13 = buildMansionWings(wingCtx, wingMats);
+    buildFrontWingExpansion(wingCtx, wingMats);
+    createSlattedWardrobe(wingCtx, wingMats, {
+      id: 'courtyard-wardrobe',
+      name: '前院木柜',
+      cx: 2.65,
+      cz: 4.56,
+      facing: '+z',
+      interactRadius: 1.8, // Keep the interaction out of the kitchen behind the facade.
+    });
+    for (const door of this.wingDoors.values()) {
+      this.syncWingDoorCollider(door);
+    }
+    this.registerPrecariousRoomLamps();
+    this.randomizeV13Puzzles();
+  }
+
+  // The bride can pass through door leaves and the red seal. Wall segments on
+  // both sides of each opening, wardrobes and tall props remain solid.
+  public getBrideObstacles(): AABB[] {
+    const passable = new Set([this.redThresholdBarrierCollider, this.outerGateBlocker]);
+    for (const door of this.wingDoors.values()) passable.add(door.collider);
+    return this.colliders.filter(box => box.maxY === undefined && !passable.has(box));
+  }
+
+  private addBox(
+    w: number,
+    h: number,
+    d: number,
+    mat: THREE.Material | THREE.Material[],
+    x: number,
+    y: number,
+    z: number,
+    opts: {
+      castShadow?: boolean;
+      receiveShadow?: boolean;
+      colliderId?: string;
+      colliderMaxY?: number;
+      occluder?: boolean;
+    } = {}
+  ): THREE.Mesh {
+    const geo = new THREE.BoxGeometry(w, h, d);
+    const pos = geo.attributes.position;
+    const norm = geo.attributes.normal;
+    const uv = geo.attributes.uv;
+    const wallRefH = 3.5;
+    let uvModified = false;
+
+    // BoxGeometry has 6 faces × 4 vertices in order: 0:+X, 1:-X, 2:+Y, 3:-Y, 4:+Z, 5:-Z
+    for (let f = 0; f < 6; f++) {
+      const faceMat = Array.isArray(mat) ? mat[f] : mat;
+      const tileSize = faceMat?.userData?.worldTileSize as number | undefined;
+      if (!tileSize) continue;
+      uvModified = true;
+      const fullHeightWall = Boolean(faceMat.userData?.fullHeightWall);
+
+      for (let vIdx = 0; vIdx < 4; vIdx++) {
+        const i = f * 4 + vIdx;
+        const wx = pos.getX(i) + x;
+        const wy = pos.getY(i) + y;
+        const wz = pos.getZ(i) + z;
+        const nx = Math.abs(norm.getX(i));
+        const ny = Math.abs(norm.getY(i));
+
+        if (nx > 0.5) {
+          const u = wz / tileSize;
+          const v = fullHeightWall ? THREE.MathUtils.clamp(wy / wallRefH, 0.002, 0.998) : wy / tileSize;
+          uv.setXY(i, u, v);
+        } else if (ny > 0.5) {
+          uv.setXY(i, wx / tileSize, wz / tileSize);
+        } else {
+          const u = wx / tileSize;
+          const v = fullHeightWall ? THREE.MathUtils.clamp(wy / wallRefH, 0.002, 0.998) : wy / tileSize;
+          uv.setXY(i, u, v);
+        }
+      }
+    }
+    if (uvModified) uv.needsUpdate = true;
+
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(x, y, z);
+    mesh.castShadow = opts.castShadow ?? false;
+    mesh.receiveShadow = opts.receiveShadow ?? true;
+    mesh.layers.set(LAYER_WORLD);
+    this.scene.add(mesh);
+
+    if (opts.occluder) {
+      this.wallOccluders.push(mesh);
+    }
+
+    if (opts.colliderId) {
+      const topY = y + h / 2;
+      // Low non-wall furniture boxes automatically become jumpable/standable surfaces!
+      const autoMaxY =
+        opts.colliderMaxY !== undefined
+          ? opts.colliderMaxY
+          : !opts.occluder && topY <= 1.5
+            ? topY
+            : undefined;
+      this.colliders.push({
+        id: opts.colliderId,
+        minX: x - w / 2,
+        maxX: x + w / 2,
+        minZ: z - d / 2,
+        maxZ: z + d / 2,
+        maxY: autoMaxY,
+      });
+    }
+    return mesh;
+  }
+
+  private scalePlaneUVs(geo: THREE.PlaneGeometry, w: number, h: number, tileSize: number): void {
+    const uv = geo.attributes.uv;
+    const sx = w / tileSize;
+    const sy = h / tileSize;
+    for (let i = 0; i < uv.count; i++) {
+      uv.setXY(i, uv.getX(i) * sx, uv.getY(i) * sy);
+    }
+    uv.needsUpdate = true;
+  }
+
+  private buildCourtyard(
+    stoneMat: THREE.Material,
+    brickMat: THREE.Material,
+    darkWoodMat: THREE.Material,
+    roofTileMat: THREE.Material,
+    brassMat: THREE.Material
+  ): void {
+    // Enclosed front vestibule courtyard (z: 3.8 to 8.3, x: -4.2 to 4.2)
+    const floorGeo = new THREE.PlaneGeometry(8.8, 5.0);
+    this.scalePlaneUVs(floorGeo, 8.8, 5.0, 2.2);
+    const floor = new THREE.Mesh(floorGeo, stoneMat);
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.set(0, 0, 6.05);
+    floor.receiveShadow = true;
+    this.scene.add(floor);
+
+    // Traditional courtyard perimeter walls (4.8m tall with tiled eaves so the high starry sky & Full Moon shine above!)
+    this.addBox(0.38, 4.8, 4.9, brickMat, -4.1, 2.4, 6.05, {
+      colliderId: 'cy-wall-left',
+      occluder: true,
+    });
+    this.addBox(0.38, 4.8, 4.9, brickMat, 4.1, 2.4, 6.05, {
+      colliderId: 'cy-wall-right',
+      occluder: true,
+    });
+
+    // Courtyard side eaves overhanging inward
+    const sideEaveL = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.16, 5.1), roofTileMat);
+    sideEaveL.position.set(-3.65, 4.75, 6.05);
+    sideEaveL.rotation.z = -0.25;
+    const sideEaveR = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.16, 5.1), roofTileMat);
+    sideEaveR.position.set(3.65, 4.75, 6.05);
+    sideEaveR.rotation.z = 0.25;
+    this.scene.add(sideEaveL, sideEaveR);
+
+    // Rear courtyard wall split cleanly around the 2.25m exit doorway (x: -1.125 to +1.125, zero lintel overlap!)
+    this.addBox(3.15, 4.8, 0.4, brickMat, -2.7, 2.4, 8.2, {
+      colliderId: 'cy-wall-back-left',
+      occluder: true,
+    });
+    this.addBox(3.15, 4.8, 0.4, brickMat, 2.7, 2.4, 8.2, {
+      colliderId: 'cy-wall-back-right',
+      occluder: true,
+    });
+    this.addBox(2.25, 2.0, 0.4, brickMat, 0, 3.8, 8.2, { occluder: true });
+
+    const rearEave = new THREE.Mesh(new THREE.BoxGeometry(8.8, 0.18, 1.15), roofTileMat);
+    rearEave.position.set(0, 4.75, 7.75);
+    rearEave.rotation.x = -0.24;
+    this.scene.add(rearEave);
+
+    // Short misty exit vestibule outside the outer gate (z: 8.2 to 10.6) so running through exit feels seamless
+    const exitFloorGeo = new THREE.PlaneGeometry(3.2, 2.8);
+    this.scalePlaneUVs(exitFloorGeo, 3.2, 2.8, 2.2);
+    const exitFloor = new THREE.Mesh(exitFloorGeo, stoneMat);
+    exitFloor.rotation.x = -Math.PI / 2;
+    exitFloor.position.set(0, 0, 9.4);
+    this.scene.add(exitFloor);
+    this.addBox(0.3, 4.2, 2.8, brickMat, -1.5, 2.1, 9.4, { colliderId: 'exit-vestibule-l' });
+    this.addBox(0.3, 4.2, 2.8, brickMat, 1.5, 2.1, 9.4, { colliderId: 'exit-vestibule-r' });
+    this.addBox(3.4, 4.2, 0.3, brickMat, 0, 2.1, 10.65, { colliderId: 'exit-vestibule-end' });
+
+    // Hinged double outer courtyard gate leaves (closed before EVACUATION; swing wide open during EVACUATION)
+    const outerLeafGeo = new THREE.BoxGeometry(1.08, 2.82, 0.12);
+    const ringGeo = new THREE.TorusGeometry(0.08, 0.018, 8, 16);
+
+    this.outerGateLeftPivot = new THREE.Group();
+    this.outerGateLeftPivot.position.set(-1.1, 0, 8.0);
+    const outerLeafL = new THREE.Mesh(outerLeafGeo, darkWoodMat);
+    outerLeafL.position.set(0.54, 1.41, 0);
+    const ringL = new THREE.Mesh(ringGeo, brassMat);
+    ringL.position.set(0.88, 1.38, -0.09);
+    this.outerGateLeftPivot.add(outerLeafL, ringL);
+
+    this.outerGateRightPivot = new THREE.Group();
+    this.outerGateRightPivot.position.set(1.1, 0, 8.0);
+    const outerLeafR = new THREE.Mesh(outerLeafGeo, darkWoodMat);
+    outerLeafR.position.set(-0.54, 1.41, 0);
+    const ringR = new THREE.Mesh(ringGeo, brassMat);
+    ringR.position.set(-0.88, 1.38, -0.09);
+    this.outerGateRightPivot.add(outerLeafR, ringR);
+
+    this.scene.add(this.outerGateLeftPivot, this.outerGateRightPivot);
+
+    // Removable doorway collider (active before EVACUATION; disabled once EVACUATION starts!)
+    this.outerGateBlocker = {
+      id: 'outer-gate-blocker',
+      minX: -1.16,
+      maxX: 1.16,
+      minZ: 7.86,
+      maxZ: 8.28,
+      disabled: false,
+    };
+    this.colliders.push(this.outerGateBlocker);
+
+    this.interactables.push({
+      id: 'outer-gate',
+      type: 'gate',
+      label: '检查院外大门',
+      position: new THREE.Vector3(0, 1.38, 7.75),
+      radius: 2.0,
+      message: '院门已被铁锁死死扣住，门外青雾弥漫……退路已断。',
+    });
+
+    // Bright cold silver moonlight wash in courtyard so walls, plaque, couplets & red threshold read clearly (non-shadow)
+    const moonLight = new THREE.PointLight(0x9ec6dc, 9.6, 20.0, 1.12);
+    moonLight.position.set(0, 5.2, 5.8);
+    this.scene.add(moonLight);
+    this.extraRedLights.push({
+      light: moonLight,
+      baseColor: new THREE.Color(0x9ec6dc),
+      baseIntensity: 9.6,
+    });
+  }
+
+  private buildMainGateAndThreshold(
+    brickMat: THREE.Material,
+    plasterMat: THREE.Material,
+    redLacquerMat: THREE.Material,
+    darkWoodMat: THREE.Material,
+    roofTileMat: THREE.Material,
+    brassMat: THREE.Material
+  ): void {
+    void plasterMat;
+    const gateZ = 3.8;
+    // Interior side (-Z) of the front entrance facade uses vertical antique mahogany planks (木板护墙),
+    // cleanly framed from the adjacent plaster+wainscoting walls; exterior side (+Z) stays bluestone brick!
+    const gateWoodWallTex = createWoodTexture('#442416', '#1c0c06', 6, 177);
+    gateWoodWallTex.repeat.set(1, 1);
+    const gateWoodWallMat = new THREE.MeshStandardMaterial({
+      map: gateWoodWallTex,
+      roughness: 0.78,
+      metalness: 0.06,
+    });
+    gateWoodWallMat.userData.worldTileSize = 1.5;
+
+    const facadeDualMats = [brickMat, brickMat, brickMat, brickMat, brickMat, gateWoodWallMat];
+
+    // Front mansion facade walls flanking the doorway (doorway width = 2.2m, x: -1.1 to +1.1)
+    this.addBox(3.15, 5.6, 0.44, facadeDualMats, -2.68, 2.8, gateZ, {
+      colliderId: 'facade-left',
+      occluder: true,
+    });
+    this.addBox(3.15, 5.6, 0.44, facadeDualMats, 2.68, 2.8, gateZ, {
+      colliderId: 'facade-right',
+      occluder: true,
+    });
+
+    // Tall upper mansion gable facade wall above doorway (exact 2.21m width flush with flanking walls — zero overlap!)
+    this.addBox(2.21, 2.9, 0.44, facadeDualMats, 0, 4.15, gateZ);
+
+    // Interior vertical timber pilasters cleanly framing the wood-plank entrance wall edges (x = ±4.255)
+    this.addBox(0.14, 3.5, 0.08, darkWoodMat, -4.255, 1.75, gateZ - 0.24);
+    this.addBox(0.14, 3.5, 0.08, darkWoodMat, 4.255, 1.75, gateZ - 0.24);
+
+    // Traditional double-tier Chinese entrance eaves roof overhang
+    const eaves = new THREE.Mesh(new THREE.BoxGeometry(8.8, 0.16, 1.4), roofTileMat);
+    eaves.position.set(0, 3.82, gateZ + 0.36);
+    eaves.rotation.x = 0.22;
+    const upperEaves = new THREE.Mesh(new THREE.BoxGeometry(8.8, 0.2, 1.25), roofTileMat);
+    upperEaves.position.set(0, 5.15, gateZ + 0.32);
+    upperEaves.rotation.x = 0.18;
+    this.scene.add(eaves, upperEaves);
+
+    // Doorframe red lacquer jambs & header
+    this.addBox(0.18, 2.72, 0.48, redLacquerMat, -1.12, 1.36, gateZ);
+    this.addBox(0.18, 2.72, 0.48, redLacquerMat, 1.12, 1.36, gateZ);
+    this.addBox(2.5, 0.2, 0.52, redLacquerMat, 0, 2.72, gateZ);
+
+    // Mansion Plaque "沈 府" above doorway with subtle aged-gold readability
+    const plaqueTex = createPlaqueTexture('沈  府');
+    const plaqueMat = new THREE.MeshStandardMaterial({
+      map: plaqueTex,
+      emissive: new THREE.Color(0x3a2b12),
+      emissiveMap: plaqueTex,
+      emissiveIntensity: 0.45,
+      roughness: 0.58,
+      metalness: 0.25,
+    });
+    const plaque = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.6, 0.08), plaqueMat);
+    plaque.position.set(0, 3.16, gateZ + 0.26);
+    plaque.rotation.x = 0.08;
+    this.scene.add(plaque);
+
+    // Flanking stone drum piers (抱鼓石) + pair of wedding gate candle lanterns on top
+    const stonePierMat = new THREE.MeshStandardMaterial({
+      color: 0x3b4447,
+      roughness: 0.9,
+      metalness: 0.05,
+    });
+    this.addBox(0.42, 0.72, 0.52, stonePierMat, -1.42, 0.36, gateZ + 0.36, {
+      colliderId: 'pier-left',
+    });
+    this.addBox(0.42, 0.72, 0.52, stonePierMat, 1.42, 0.36, gateZ + 0.36, {
+      colliderId: 'pier-right',
+    });
+
+    // Wedding couplets (大红婚联) flanking the main gate + horizontal banner (横批)
+    const leftCoupletMat = new THREE.MeshStandardMaterial({
+      map: createCoupletTexture('花烛长明迎玉女'),
+      roughness: 0.82,
+    });
+    const rightCoupletMat = new THREE.MeshStandardMaterial({
+      map: createCoupletTexture('红妆永驻伴郎君'),
+      roughness: 0.82,
+    });
+    const bannerMat = new THREE.MeshStandardMaterial({
+      map: createHorizontalBannerTexture('永结同心'),
+      roughness: 0.82,
+    });
+
+    const coupletL = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 1.72), leftCoupletMat);
+    coupletL.position.set(-1.38, 1.72, gateZ + 0.25);
+    const coupletR = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 1.72), rightCoupletMat);
+    coupletR.position.set(1.38, 1.72, gateZ + 0.25);
+    const banner = new THREE.Mesh(new THREE.PlaneGeometry(1.18, 0.32), bannerMat);
+    banner.position.set(0, 2.74, gateZ + 0.27);
+    this.scene.add(coupletL, coupletR, banner);
+
+    // Draped crimson wedding silk & red silk rosette ball (大门大红绣球彩绸)
+    const gateRosette = this.createSilkFestoon(2.3, brassMat);
+    gateRosette.position.set(0, 2.58, gateZ + 0.28);
+    this.scene.add(gateRosette);
+
+    // Pair of glowing red wedding porch lanterns sitting on the stone piers (emissive only, no shadow)
+    const miniLanternMat = new THREE.MeshStandardMaterial({
+      color: 0xc91a16,
+      emissive: new THREE.Color(0xd61e14),
+      emissiveIntensity: 1.35,
+      roughness: 0.7,
+    });
+    for (const sx of [-1.42, 1.42]) {
+      const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.06, 8), darkWoodMat);
+      stand.position.set(sx, 0.75, gateZ + 0.36);
+      const globe = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.28, 10), miniLanternMat);
+      globe.position.set(sx, 0.92, gateZ + 0.36);
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.08, 10), darkWoodMat);
+      cap.position.set(sx, 1.09, gateZ + 0.36);
+      this.scene.add(stand, globe, cap);
+    }
+
+    // Warm crimson spill light at the main gate so couplets, red silk & threshold pop atmospherically (non-shadow)
+    const gateWarmLight = new THREE.PointLight(0xff301c, 2.8, 7.5, 1.6);
+    gateWarmLight.position.set(0, 2.15, gateZ + 1.05);
+    this.scene.add(gateWarmLight);
+    this.extraRedLights.push({
+      light: gateWarmLight,
+      baseColor: new THREE.Color(0xff301c),
+      baseIntensity: 2.8,
+    });
+
+    // Two heavy double wooden gate leaves (half-open inward inviting player into corridor)
+    const leafGeo = new THREE.BoxGeometry(1.02, 2.55, 0.09);
+    const knockerGeo = new THREE.TorusGeometry(0.075, 0.016, 8, 16);
+    const doorXiMat = new THREE.MeshStandardMaterial({
+      map: createDoubleHappinessTexture(),
+      transparent: true,
+      roughness: 0.78,
+      depthWrite: false,
+    });
+    const doorXiGeo = new THREE.PlaneGeometry(0.56, 0.56);
+
+    const leftGatePivot = new THREE.Group();
+    leftGatePivot.position.set(-1.04, 0, gateZ - 0.14);
+    const leftLeaf = new THREE.Mesh(leafGeo, redLacquerMat);
+    leftLeaf.position.set(0.51, 1.34, 0);
+    leftLeaf.castShadow = true;
+    leftLeaf.receiveShadow = true;
+    const leftKnocker = new THREE.Mesh(knockerGeo, brassMat);
+    leftKnocker.position.set(0.84, 1.32, 0.06);
+    const leftXi = new THREE.Mesh(doorXiGeo, doorXiMat);
+    leftXi.position.set(0.51, 1.72, 0.055);
+    leftGatePivot.add(leftLeaf, leftKnocker, leftXi);
+    leftGatePivot.rotation.y = 1.44; // Pushed wide inward with clean center passage
+    this.scene.add(leftGatePivot);
+    leftGatePivot.updateMatrixWorld(true);
+    const leftGateBox = new THREE.Box3().setFromObject(leftLeaf);
+    this.colliders.push({
+      id: 'main-gate-leaf-left',
+      minX: leftGateBox.min.x,
+      maxX: leftGateBox.max.x,
+      minZ: leftGateBox.min.z,
+      maxZ: leftGateBox.max.z,
+    });
+
+    const rightGatePivot = new THREE.Group();
+    rightGatePivot.position.set(1.04, 0, gateZ - 0.14);
+    const rightLeaf = new THREE.Mesh(leafGeo, redLacquerMat);
+    rightLeaf.position.set(-0.51, 1.34, 0);
+    rightLeaf.castShadow = true;
+    rightLeaf.receiveShadow = true;
+    const rightKnocker = new THREE.Mesh(knockerGeo, brassMat);
+    rightKnocker.position.set(-0.84, 1.32, 0.06);
+    const rightXi = new THREE.Mesh(doorXiGeo, doorXiMat);
+    rightXi.position.set(-0.51, 1.72, 0.055);
+    rightGatePivot.add(rightLeaf, rightKnocker, rightXi);
+    rightGatePivot.rotation.y = -1.44; // Pushed wide inward symmetrically
+    this.scene.add(rightGatePivot);
+    rightGatePivot.updateMatrixWorld(true);
+    const rightGateBox = new THREE.Box3().setFromObject(rightLeaf);
+    this.colliders.push({
+      id: 'main-gate-leaf-right',
+      minX: rightGateBox.min.x,
+      maxX: rightGateBox.max.x,
+      minZ: rightGateBox.min.z,
+      maxZ: rightGateBox.max.z,
+    });
+
+    // RED THRESHOLD (红色门槛) across the main doorway — raised vermilion wooden sill
+    const threshold = this.addBox(2.24, 0.16, 0.24, redLacquerMat, 0, 0.08, gateZ + 0.02, {
+      castShadow: true,
+      receiveShadow: true,
+    });
+    // Dark bottom shoe base under threshold
+    this.addBox(2.3, 0.04, 0.3, darkWoodMat, 0, 0.02, gateZ + 0.02);
+    threshold.name = 'red-threshold';
+
+    // V1.3 Dynamic Red Threshold Barrier (seals front courtyard escape once brass key is picked up!)
+    const barrierMat = new THREE.MeshBasicMaterial({
+      map: createBarrierSealTexture(),
+      transparent: true,
+      opacity: 0.85,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    this.redThresholdBarrierMesh = new THREE.Mesh(new THREE.PlaneGeometry(2.24, 2.62), barrierMat);
+    this.redThresholdBarrierMesh.position.set(0, 1.38, gateZ + 0.02);
+    this.redThresholdBarrierMesh.visible = false;
+    this.scene.add(this.redThresholdBarrierMesh);
+
+    this.redThresholdBarrierCollider = {
+      id: 'red-threshold-barrier',
+      minX: -1.18,
+      maxX: 1.18,
+      minZ: gateZ - 0.12,
+      maxZ: gateZ + 0.18,
+      disabled: true,
+    };
+    this.colliders.push(this.redThresholdBarrierCollider);
+
+    this.interactables.push({
+      id: 'red-threshold',
+      type: 'clue',
+      label: '查看红色门槛',
+      position: new THREE.Vector3(0, 0.22, gateZ + 0.15),
+      radius: 1.85,
+      message: '朱漆门槛冰冷刺骨，上面似乎残留着几道干涸的暗红划痕……',
+    });
+  }
+
+  private buildCorridor(
+    floorWoodMat: THREE.Material,
+    brickMat: THREE.Material,
+    plasterMat: THREE.Material,
+    darkWoodMat: THREE.Material,
+    redLacquerMat: THREE.Material
+  ): void {
+    // Corridor spans z = 3.8 down to z = -16.2 (length = 20.0m), width = 3.7m (x: -1.85 to +1.85)
+    const corridorLen = 20.0;
+    const corridorCenterZ = -6.2;
+    const halfW = 1.85;
+    const wallH = 3.5;
+
+    // Floorboards (world-scale UVs so wood planks never stretch!)
+    const corrFloorGeo = new THREE.PlaneGeometry(halfW * 2, corridorLen);
+    this.scalePlaneUVs(corrFloorGeo, halfW * 2, corridorLen, 2.0);
+    const floor = new THREE.Mesh(corrFloorGeo, floorWoodMat);
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.set(0, 0, corridorCenterZ);
+    floor.receiveShadow = true;
+    this.scene.add(floor);
+
+    // Embroidered crimson wedding runner carpet (大红金边喜毯) running down the entire corridor!
+    const carpetMat = new THREE.MeshStandardMaterial({
+      map: createWeddingCarpetTexture(),
+      roughness: 0.92,
+      metalness: 0.04,
+    });
+    const carpet = new THREE.Mesh(new THREE.PlaneGeometry(1.42, corridorLen - 1.1), carpetMat);
+    carpet.rotation.x = -Math.PI / 2;
+    carpet.position.set(0, 0.008, corridorCenterZ + 0.1);
+    carpet.receiveShadow = true;
+    this.scene.add(carpet);
+
+    // Scattered red paper wedding petals / confetti scraps along the corridor floor
+    const petalMat = new THREE.MeshStandardMaterial({
+      color: 0xa41216,
+      roughness: 0.85,
+      side: THREE.DoubleSide,
+    });
+    const petalGeo = new THREE.PlaneGeometry(0.06, 0.045);
+    for (let i = 0; i < 42; i++) {
+      const px = Math.sin(i * 17.3) * 1.35;
+      const pz = 3.2 - (i / 42) * 18.2 + Math.cos(i * 7.1) * 0.25;
+      const petal = new THREE.Mesh(petalGeo, petalMat);
+      petal.rotation.x = -Math.PI / 2;
+      petal.rotation.z = (i * 1.17) % (Math.PI * 2);
+      petal.position.set(px, 0.013, pz);
+      this.scene.add(petal);
+    }
+
+    // Ceiling planks (world-scale UVs!)
+    const corrCeilGeo = new THREE.PlaneGeometry(halfW * 2, corridorLen);
+    this.scalePlaneUVs(corrCeilGeo, halfW * 2, corridorLen, 1.6);
+    const ceiling = new THREE.Mesh(corrCeilGeo, darkWoodMat);
+    ceiling.rotation.x = Math.PI / 2;
+    ceiling.position.set(0, wallH, corridorCenterZ);
+    ceiling.receiveShadow = false;
+    this.scene.add(ceiling);
+
+    // Segmented Left & Right Corridor Walls with clean 1.5m doorway openings:
+    // - Left wall opens at z ∈ [-11.95, -10.45] -> West Wing (西厢房)
+    // - Right wall opens at z ∈ [-8.75, -7.25] -> East Wing (东厢房)
+    const doorH = 2.45;
+    const addCorridorWallSeg = (
+      sideX: number,
+      zStart: number,
+      zEnd: number,
+      idPrefix: string,
+      matOverride?: THREE.Material | THREE.Material[]
+    ) => {
+      const len = zEnd - zStart;
+      const cz = (zStart + zEnd) * 0.5;
+      // Unified orderly interior wall finish (skirting + wood wainscoting + clean plaster + cornice — NO interior brick!)
+      this.addBox(0.24, wallH, len, matOverride ?? plasterMat, sideX, wallH / 2, cz, {
+        colliderId: `${idPrefix}-wall`,
+        occluder: true,
+      });
+    };
+
+    // Dual-face materials for the short corridor end walls sticking out into the Backyard (z ∈ [-16.2, -15.8]):
+    // exterior side facing Backyard is bluestone brick; interior side facing Corridor is plaster!
+    const corrEndLeftDualMats = [plasterMat, brickMat, brickMat, brickMat, brickMat, brickMat];
+    const corrEndRightDualMats = [brickMat, plasterMat, brickMat, brickMat, brickMat, brickMat];
+
+    // Left wall (x = -1.97):
+    // - South section z ∈ [-8.8, +3.8] is OPEN and merged directly with Zone A (wide open West Hall!)
+    // - North section z ∈ [-16.2, -8.8] encloses West Wing with doorway at z ∈ [-11.95, -10.45]
+    addCorridorWallSeg(-halfW - 0.12, -10.45, -8.8, 'corridor-wall-l-s');
+    addCorridorWallSeg(-halfW - 0.12, -15.8, -11.95, 'corridor-wall-l-n');
+    addCorridorWallSeg(-halfW - 0.12, -16.2, -15.8, 'corridor-wall-l-back', corrEndLeftDualMats);
+    this.addBox(0.24, wallH - doorH, 1.5, plasterMat, -halfW - 0.12, doorH + (wallH - doorH) / 2, -11.2, {
+      occluder: true,
+    });
+    this.addBox(0.28, doorH, 0.1, darkWoodMat, -halfW - 0.12, doorH / 2, -11.95);
+    this.addBox(0.28, doorH, 0.1, darkWoodMat, -halfW - 0.12, doorH / 2, -10.45);
+    this.addBox(0.3, 0.12, 1.66, redLacquerMat, -halfW - 0.12, doorH + 0.04, -11.2);
+
+    // Right wall (x = +1.97):
+    // - Front Old Kitchen door at z ∈ [-2.35, -0.85] (Zone B)
+    // - East Wing door at z ∈ [-8.75, -7.25]
+    addCorridorWallSeg(halfW + 0.12, -0.85, 3.8, 'corridor-wall-r-front');
+    this.addBox(0.24, wallH - doorH, 1.5, plasterMat, halfW + 0.12, doorH + (wallH - doorH) / 2, -1.6, {
+      occluder: true,
+    });
+    this.addBox(0.28, doorH, 0.1, darkWoodMat, halfW + 0.12, doorH / 2, -2.35);
+    this.addBox(0.28, doorH, 0.1, darkWoodMat, halfW + 0.12, doorH / 2, -0.85);
+    this.addBox(0.3, 0.12, 1.66, redLacquerMat, halfW + 0.12, doorH + 0.04, -1.6);
+
+    addCorridorWallSeg(halfW + 0.12, -7.25, -2.35, 'corridor-wall-r-s');
+    addCorridorWallSeg(halfW + 0.12, -15.8, -8.75, 'corridor-wall-r-n');
+    addCorridorWallSeg(halfW + 0.12, -16.2, -15.8, 'corridor-wall-r-back', corrEndRightDualMats);
+    this.addBox(0.24, wallH - doorH, 1.5, plasterMat, halfW + 0.12, doorH + (wallH - doorH) / 2, -8.0, {
+      occluder: true,
+    });
+    this.addBox(0.28, doorH, 0.1, darkWoodMat, halfW + 0.12, doorH / 2, -8.75);
+    this.addBox(0.28, doorH, 0.1, darkWoodMat, halfW + 0.12, doorH / 2, -7.25);
+    this.addBox(0.3, 0.12, 1.66, redLacquerMat, halfW + 0.12, doorH + 0.04, -8.0);
+
+    // Clear antique gold-on-black room plaques mounted above Corridor doorways so players immediately recognize each room!
+    const addCorridorDoorPlaque = (title: string, px: number, pz: number, rotY: number) => {
+      const tex = createPlaqueTexture(title);
+      const mat = new THREE.MeshStandardMaterial({
+        map: tex,
+        emissive: new THREE.Color(0x4a3516),
+        emissiveMap: tex,
+        emissiveIntensity: 0.58,
+        roughness: 0.55,
+        metalness: 0.22,
+      });
+      const plaque = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.38, 0.05), mat);
+      plaque.position.set(px, 2.86, pz);
+      plaque.rotation.y = rotY;
+      this.scene.add(plaque);
+    };
+    addCorridorDoorPlaque('西  厢  房', -halfW + 0.04, -11.2, Math.PI / 2);
+    addCorridorDoorPlaque('东  厢  房', halfW - 0.04, -8.0, -Math.PI / 2);
+    addCorridorDoorPlaque('老  灶  房', halfW - 0.04, -1.6, -Math.PI / 2);
+
+    // Horizontal dark wood top cornice trim rails (left rail only where left corridor wall exists z ∈ [-16.2, -8.8]!)
+    this.addBox(0.1, 0.12, 7.36, darkWoodMat, -halfW + 0.06, wallH - 0.07, -12.5);
+    this.addBox(0.1, 0.12, corridorLen - 0.04, darkWoodMat, halfW - 0.06, wallH - 0.07, corridorCenterZ);
+
+    // Structural wooden pillars & ceiling crossbeams every 3.2m
+    // For z > -8.8 (merged wide open West Hall), omit left middle pillars & span ceiling crossbeams across the full hall!
+    const pillarZList = [3.2, 0.0, -3.2, -6.4, -9.6, -12.8, -15.8];
+    const pillarGeo = new THREE.BoxGeometry(0.18, wallH - 0.02, 0.18);
+    const beamGeo = new THREE.BoxGeometry(halfW * 2 - 0.04, 0.22, 0.2);
+    const wideHallBeamGeo = new THREE.BoxGeometry(9.92, 0.22, 0.2); // Spans X ∈ [-8.08, +1.84] across merged West Hall!
+    const pillarXiMat = new THREE.MeshStandardMaterial({
+      map: createDoubleHappinessTexture(),
+      transparent: true,
+      roughness: 0.8,
+      depthWrite: false,
+    });
+    const pillarXiGeo = new THREE.PlaneGeometry(0.24, 0.24);
+    const silkRibbonMat = new THREE.MeshStandardMaterial({
+      color: 0x9c1116,
+      roughness: 0.72,
+      side: THREE.DoubleSide,
+    });
+
+    for (let idx = 0; idx < pillarZList.length; idx++) {
+      const pz = pillarZList[idx];
+      const inOpenHall = pz > -8.8;
+
+      const rightPillar = new THREE.Mesh(pillarGeo, redLacquerMat);
+      rightPillar.position.set(halfW - 0.098, wallH / 2, pz);
+      rightPillar.castShadow = pz > -3.5 && pz < 3.0;
+      rightPillar.receiveShadow = true;
+      this.scene.add(rightPillar);
+
+      if (inOpenHall) {
+        // Pillar sits cleanly against far West Hall outer wall (-8.02), leaving the entire merged hall unobstructed!
+        const westHallPillar = new THREE.Mesh(pillarGeo, redLacquerMat);
+        westHallPillar.position.set(-7.99, wallH / 2, pz);
+        westHallPillar.receiveShadow = true;
+        const wideBeam = new THREE.Mesh(wideHallBeamGeo, darkWoodMat);
+        wideBeam.position.set(-3.12, wallH - 0.12, pz);
+        wideBeam.receiveShadow = true;
+        this.scene.add(westHallPillar, wideBeam);
+      } else {
+        const leftPillar = new THREE.Mesh(pillarGeo, redLacquerMat);
+        leftPillar.position.set(-halfW + 0.098, wallH / 2, pz);
+        leftPillar.receiveShadow = true;
+        const beam = new THREE.Mesh(beamGeo, darkWoodMat);
+        beam.position.set(0, wallH - 0.12, pz);
+        beam.receiveShadow = true;
+        this.scene.add(leftPillar, beam);
+      }
+
+      // Small red "囍" paper-cut emblems pasted on alternating corridor pillars
+      if (idx % 2 === 1) {
+        if (!inOpenHall) {
+          const xiL = new THREE.Mesh(pillarXiGeo, pillarXiMat);
+          xiL.position.set(-halfW + 0.195, 1.95, pz);
+          xiL.rotation.y = Math.PI / 2;
+          this.scene.add(xiL);
+        }
+        const xiR = new THREE.Mesh(pillarXiGeo, pillarXiMat);
+        xiR.position.set(halfW - 0.195, 1.95, pz);
+        xiR.rotation.y = -Math.PI / 2;
+        this.scene.add(xiR);
+      }
+
+      // Draped crimson silk ribbons & wedding rosettes hanging under beams
+      if (pz === -3.2 || pz === -6.4 || pz === -12.8) {
+        const festoon = this.createSilkFestoon(halfW * 1.9, new THREE.MeshStandardMaterial({
+          color: 0xc29842,
+          roughness: 0.45,
+          metalness: 0.65,
+        }));
+        festoon.position.set(0, wallH - 0.24, pz);
+        this.scene.add(festoon);
+        this.swayingSilks.push({ obj: festoon, phase: idx * 1.1 });
+
+        // Vertical hanging red silk streamers down existing solid pillars
+        const streamerGeo = new THREE.PlaneGeometry(0.14, 1.45);
+        if (!inOpenHall) {
+          const sL = new THREE.Mesh(streamerGeo, silkRibbonMat);
+          sL.position.set(-halfW + 0.21, wallH - 1.0, pz + 0.06);
+          this.scene.add(sL);
+        }
+        const sR = new THREE.Mesh(streamerGeo, silkRibbonMat);
+        sR.position.set(halfW - 0.21, wallH - 1.0, pz + 0.06);
+        this.scene.add(sR);
+      }
+    }
+  }
+
+  private buildSwayingLanterns(brassMat: THREE.Material): void {
+    // Strictly at most 1 dynamic shadow-casting light in the entire scene!
+    // 3 precariously hanging red wedding lanterns down the 20m corridor (crooked, gust-swaying & sputtering!)
+    this.createLantern(0, 3.45, 0.5, '囍', true, 0.0, 1.48, 0.22, brassMat);
+    this.createLantern(0, 3.45, -6.2, '沈', false, 1.9, 1.32, 0.26, brassMat);
+    this.createLantern(0, 3.45, -12.8, '囍', false, 3.6, 1.56, 0.24, brassMat);
+  }
+
+  private registerPrecariousRoomLamps(): void {
+    const worldPos = new THREE.Vector3();
+    const claimedLights = new Set<THREE.PointLight>();
+    let idx = 0;
+
+    this.scene.traverse((obj) => {
+      const swayPivot = obj.userData?.swayPivot as THREE.Object3D | undefined;
+      const glowMat = obj.userData?.glowMat as THREE.MeshStandardMaterial | undefined;
+      if (!swayPivot || !glowMat) return;
+
+      const isSconce = obj.userData.lampKind === 'sconce';
+      const cordLen = (obj.userData.cordLen as number | undefined) ?? 0.74;
+      const baseEmissive = (obj.userData.baseEmissive as number | undefined) ?? 1.8;
+
+      obj.updateMatrixWorld(true);
+      obj.getWorldPosition(worldPos);
+
+      let pairedLight: PrecariousRoomLamp['pairedLight'];
+      if (!isSconce) {
+        let bestDist = 1.6;
+        let bestExtra: { light: THREE.PointLight; baseColor: THREE.Color; baseIntensity: number } | undefined;
+        for (const extra of this.extraRedLights) {
+          if (claimedLights.has(extra.light)) continue;
+          const d = extra.light.position.distanceTo(worldPos);
+          if (d < bestDist) {
+            bestDist = d;
+            bestExtra = extra;
+          }
+        }
+        if (bestExtra) {
+          claimedLights.add(bestExtra.light);
+          pairedLight = {
+            light: bestExtra.light,
+            basePos: bestExtra.light.position.clone(),
+            baseColor: bestExtra.baseColor,
+            baseIntensity: bestExtra.baseIntensity,
+          };
+        }
+      }
+
+      const sign = idx % 2 === 0 ? 1 : -1;
+      this.precariousLamps.push({
+        pivot: swayPivot,
+        glowMat,
+        baseEmissive,
+        cordLen,
+        isSconce,
+        phase: 0.7 + idx * 1.47,
+        speed: isSconce ? 1.85 + (idx % 3) * 0.24 : 1.38 + (idx % 3) * 0.18,
+        amplitude: isSconce ? 0.21 + (idx % 2) * 0.05 : 0.23 + (idx % 3) * 0.035,
+        biasZ: sign * (0.065 + (idx % 3) * 0.018),
+        biasX: -sign * (0.04 + (idx % 2) * 0.025),
+        pairedLight,
+      });
+      idx++;
+    });
+  }
+
+  private createLantern(
+    x: number,
+    ceilingY: number,
+    z: number,
+    char: string,
+    castShadow: boolean,
+    phase: number,
+    speed: number,
+    amplitude: number,
+    brassMat: THREE.Material
+  ): void {
+    const pivot = new THREE.Group();
+    pivot.position.set(x, ceilingY, z);
+
+    // Hanging cord
+    const cord = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.012, 0.012, 0.65, 6),
+      new THREE.MeshBasicMaterial({ color: 0x161210 })
+    );
+    cord.position.y = -0.325;
+    pivot.add(cord);
+
+    const lanternY = -0.85;
+
+    // Slightly lopsided hanging lantern body (like an old frayed cord slipping off-kilter!)
+    const cageGroup = new THREE.Group();
+    cageGroup.position.y = lanternY;
+    cageGroup.rotation.set(-0.05, 0, (phase % 2 > 1 ? -1 : 1) * 0.11);
+
+    // Top & bottom caps
+    const capMat = new THREE.MeshStandardMaterial({
+      color: 0x1b0b09,
+      roughness: 0.6,
+      metalness: 0.3,
+    });
+    const topCap = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 0.06, 12), capMat);
+    topCap.position.y = 0.22;
+    const botCap = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.13, 0.06, 12), capMat);
+    botCap.position.y = -0.22;
+    cageGroup.add(topCap, botCap);
+
+    // Glowing paper lantern globe (stretched sphere/barrel)
+    const paperTex = createLanternPaperTexture(char);
+    const lanternMat = new THREE.MeshStandardMaterial({
+      map: paperTex,
+      emissive: new THREE.Color(0xd61e12),
+      emissiveMap: paperTex,
+      emissiveIntensity: 1.55,
+      roughness: 0.75,
+    });
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 12), lanternMat);
+    body.scale.set(1.0, 1.05, 1.0);
+    cageGroup.add(body);
+
+    // Gold tassel collar & crimson silk tassel underneath
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 0.05, 8), brassMat);
+    collar.position.y = -0.27;
+    const tassel = new THREE.Mesh(
+      new THREE.ConeGeometry(0.045, 0.26, 8),
+      new THREE.MeshStandardMaterial({
+        color: 0x8f1111,
+        emissive: 0x260404,
+        roughness: 0.9,
+      })
+    );
+    tassel.position.y = -0.4;
+    tassel.rotation.z = -0.08;
+    cageGroup.add(collar, tassel);
+    pivot.add(cageGroup);
+
+    // Warm amber-red lantern PointLight (strictly max 1 shadow-casting light)
+    const baseIntensity = castShadow ? 7.4 : 6.8;
+    const light = new THREE.PointLight(0xff522e, baseIntensity, 16.0, 1.38);
+    light.position.set(0, lanternY, 0);
+    if (castShadow) {
+      light.castShadow = true;
+      light.shadow.mapSize.set(512, 512);
+      light.shadow.bias = -0.0025;
+      light.shadow.camera.near = 0.25;
+      light.shadow.camera.far = 11.5;
+    }
+    pivot.add(light);
+
+    this.scene.add(pivot);
+    this.lanterns.push({
+      pivot,
+      light,
+      glowMat: lanternMat,
+      baseEmissive: 1.55,
+      baseIntensity,
+      phase,
+      speed,
+      amplitude,
+      biasZ: (phase % 2 > 1 ? -1 : 1) * 0.075,
+      biasX: 0.045 * Math.cos(phase + 0.6),
+    });
+  }
+
+  /**
+   * Builds a hideable antique wooden wardrobe against the right corridor wall.
+   * Features slatted double doors so the player can peer out into the corridor while hidden!
+   */
+  private buildHideableWardrobe(
+    darkWoodMat: THREE.Material,
+    redLacquerMat: THREE.Material,
+    brassMat: THREE.Material
+  ): void {
+    void darkWoodMat;
+    void redLacquerMat;
+    void brassMat;
+    const cx = 1.32;
+    const cz = -5.2;
+    const depthX = 0.92; // protrudes from right wall (1.85 -> 0.86)
+    const widthZ = 1.36;
+
+    const { group, doorPivotLeft, doorPivotRight } = buildVisibleWardrobeMesh();
+    group.position.set(cx, 0, cz);
+    this.scene.add(group);
+
+    // Wardrobe AABB collider
+    this.colliders.push({
+      id: 'wardrobe',
+      minX: cx - depthX / 2,
+      maxX: cx + depthX / 2,
+      minZ: cz - widthZ / 2,
+      maxZ: cz + widthZ / 2,
+    });
+
+    this.interactables.push({
+      id: 'wardrobe',
+      type: 'hide',
+      hideSpotId: 'wardrobe',
+      label: '躲进木衣柜',
+      position: new THREE.Vector3(cx - depthX / 2 - 0.1, 1.35, cz),
+      radius: 2.1,
+      object: group,
+    });
+
+    this.hidingSpots.push({
+      id: 'wardrobe',
+      name: '老木衣柜',
+      insidePos: new THREE.Vector3(cx + 0.05, 1.48, cz),
+      outsidePos: new THREE.Vector3(cx - depthX / 2 - 0.58, 1.62, cz),
+      lookYaw: Math.PI / 2,
+      maxYawDelta: 0.62,
+      isInside: false,
+      peekHint: '你躲进了老木衣柜！鬼新娘停在柜门外时，请务必按住【屏息】。',
+      doorPivotLeft,
+      doorPivotRight,
+      doorOpenAmount: 0,
+    });
+  }
+
+  /**
+   * Builds a traditional draped Chinese wedding red silk festoon with center
+   * pleated silk ball (大红绣球) and dangling gold-tipped tassels.
+   */
+  private createSilkFestoon(spanWidth: number, brassMat: THREE.Material): THREE.Group {
+    const group = new THREE.Group();
+    const silkMat = new THREE.MeshStandardMaterial({
+      color: 0xa61217,
+      roughness: 0.72,
+      metalness: 0.05,
+      side: THREE.DoubleSide,
+    });
+
+    const half = spanWidth / 2;
+    const segments = 2;
+    for (const side of [-1, 1]) {
+      const curve = new THREE.QuadraticBezierCurve3(
+        new THREE.Vector3(0, -0.05, 0),
+        new THREE.Vector3(side * half * 0.5, -0.44, 0.04),
+        new THREE.Vector3(side * half, 0.02, 0)
+      );
+      const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 10, 0.042, 6, false), silkMat);
+      group.add(tube);
+    }
+
+    // Center red wedding silk rosette ball (大红绣球)
+    const rosette = new THREE.Mesh(new THREE.IcosahedronGeometry(0.145, 1), silkMat);
+    rosette.position.set(0, -0.1, 0.03);
+    group.add(rosette);
+
+    // Two hanging silk ribbons + gold beads below the rosette
+    for (const sx of [-0.055, 0.055]) {
+      const ribbon = new THREE.Mesh(new THREE.PlaneGeometry(0.065, 0.42), silkMat);
+      ribbon.position.set(sx, -0.35, 0.03);
+      ribbon.rotation.z = sx > 0 ? -0.12 : 0.12;
+      const bead = new THREE.Mesh(new THREE.SphereGeometry(0.022, 6, 6), brassMat);
+      bead.position.set(sx * 1.4, -0.56, 0.03);
+      group.add(ribbon, bead);
+    }
+
+    // Avoid unused warning while keeping crisp geometry
+    void segments;
+    return group;
+  }
+
+  /**
+   * Adds Chinese wedding dowry chests (嫁妆箱), embroidered bridal shoes (绣花鞋),
+   * wedding procession placard (迎亲牌), and floating spirit-layer confetti.
+   */
+  private buildWeddingProps(
+    darkWoodMat: THREE.Material,
+    redLacquerMat: THREE.Material,
+    brassMat: THREE.Material
+  ): void {
+    void brassMat;
+    const chestTex = createDowryChestTexture();
+    const chestFrontMat = new THREE.MeshStandardMaterial({
+      map: chestTex,
+      roughness: 0.62,
+      metalness: 0.12,
+    });
+    const chestSideMat = redLacquerMat;
+    const chestMats = [
+      chestFrontMat, // +X (facing corridor when against left wall)
+      chestSideMat,
+      chestSideMat,
+      chestSideMat,
+      chestSideMat,
+      chestSideMat,
+    ];
+
+    // 1. Stacked red wedding dowry chests against the left corridor wall (z = -3.4)
+    const chestBase = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.56, 0.96), chestMats);
+    chestBase.position.set(-1.5, 0.28, -3.45);
+    chestBase.receiveShadow = true;
+    this.scene.add(chestBase);
+
+    const chestTop = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.42, 0.74), chestMats);
+    chestTop.position.set(-1.52, 0.77, -3.48);
+    chestTop.rotation.y = 0.06;
+    this.scene.add(chestTop);
+
+    this.colliders.push({
+      id: 'dowry-left',
+      minX: -1.85,
+      maxX: -1.16,
+      minZ: -3.96,
+      maxZ: -2.94,
+    });
+
+    this.interactables.push({
+      id: 'dowry-shoes',
+      type: 'clue',
+      label: '查看旧嫁妆箱',
+      position: new THREE.Vector3(-1.42, 0.86, -3.45),
+      radius: 1.85,
+      message: '一口积满灰尘的朱漆嫁妆箱，盖面上隐隐透出一缕阴寒金气……披上红盖头看看吧。',
+    });
+
+    // 2. Wedding dowry chest & "迎亲" ceremonial wooden placard against the right wall (z = -10.8)
+    const chestRightMats = [
+      chestSideMat,
+      chestFrontMat, // -X facing corridor
+      chestSideMat,
+      chestSideMat,
+      chestSideMat,
+      chestSideMat,
+    ];
+    const chestRight = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.54, 0.92), chestRightMats);
+    chestRight.position.set(1.52, 0.27, -10.65);
+    this.scene.add(chestRight);
+
+    // Ceremonial red wedding procession placard ("迎 亲") leaning near the right pillar
+    const placardGroup = new THREE.Group();
+    placardGroup.position.set(1.62, 0, -9.85);
+    placardGroup.rotation.y = -Math.PI / 2 - 0.18;
+    placardGroup.rotation.x = -0.14;
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.024, 1.95, 8), darkWoodMat);
+    pole.position.y = 0.98;
+    const boardMat = new THREE.MeshStandardMaterial({
+      map: createCoupletTexture('迎亲'),
+      roughness: 0.72,
+    });
+    const board = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.68, 0.045), boardMat);
+    board.position.y = 1.62;
+    placardGroup.add(pole, board);
+    this.scene.add(placardGroup);
+
+    this.colliders.push({
+      id: 'dowry-right',
+      minX: 1.18,
+      maxX: 1.85,
+      minZ: -11.15,
+      maxZ: -10.15,
+    });
+
+    this.interactables.push({
+      id: 'wedding-placard',
+      type: 'clue',
+      label: '查看迎亲执事牌',
+      position: new THREE.Vector3(1.52, 1.45, -9.88),
+      radius: 1.95,
+      message: '红漆「迎亲」木牌沾满灰尘，却透着一股刚从阴雾里抬进院子的寒气。',
+    });
+
+    // 3. Eerie floating crimson paper-cut "囍" spirits along corridor (ONLY visible on LAYER_SPIRIT!)
+    const spiritXiMat = new THREE.MeshBasicMaterial({
+      map: createDoubleHappinessTexture(),
+      transparent: true,
+      opacity: 0.72,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const floaterCoords = [
+      [-0.85, 2.25, -1.8],
+      [0.9, 1.95, -7.2],
+      [-0.75, 2.35, -12.4],
+      [0.82, 2.15, -14.6],
+    ];
+    floaterCoords.forEach(([fx, fy, fz], i) => {
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.38, 0.38), spiritXiMat);
+      mesh.position.set(fx, fy, fz);
+      mesh.layers.set(LAYER_SPIRIT);
+      this.scene.add(mesh);
+      this.spiritFloaters.push({ obj: mesh, baseY: fy, phase: i * 1.6 });
+    });
+  }
+
+  private buildEndBridalDoor(
+    redLacquerMat: THREE.Material,
+    darkWoodMat: THREE.Material,
+    brickMat: THREE.Material,
+    plasterMat: THREE.Material,
+    brassMat: THREE.Material
+  ): void {
+    const endZ = -16.15;
+
+    // Back bridal shrine wall: +Z (index 4) is unified interior wall behind altar; -Z (index 5) is exterior bluestone brick facing Backyard!
+    const endWallDualMats = [brickMat, brickMat, brickMat, brickMat, plasterMat, brickMat];
+    this.addBox(4.0, 3.6, 0.3, endWallDualMats, 0, 1.8, endZ - 0.12, {
+      colliderId: 'corridor-wall-end',
+      occluder: true,
+    });
+    void redLacquerMat;
+
+    // Bridal hall wedding couplets flanking the center altar shrine wall
+    const innerCoupletL = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.28, 1.65),
+      new THREE.MeshStandardMaterial({
+        map: createCoupletTexture('一拜天地入沈门'),
+        roughness: 0.82,
+      })
+    );
+    innerCoupletL.position.set(-1.18, 1.56, endZ + 0.045);
+
+    const innerCoupletR = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.28, 1.65),
+      new THREE.MeshStandardMaterial({
+        map: createCoupletTexture('二拜高堂永不离'),
+        roughness: 0.82,
+      })
+    );
+    innerCoupletR.position.set(1.18, 1.56, endZ + 0.045);
+    this.scene.add(innerCoupletL, innerCoupletR);
+
+    // Red silk rosette festoon draped above the bridal shrine wall
+    const endFestoon = this.createSilkFestoon(2.45, brassMat);
+    endFestoon.position.set(0, 2.66, endZ + 0.12);
+    this.scene.add(endFestoon);
+
+    // Large gold-bordered red "囍" paper-cut centered on the dark carved shrine wall
+    const xiMat = new THREE.MeshStandardMaterial({
+      map: createDoubleHappinessTexture(),
+      transparent: true,
+      roughness: 0.82,
+      depthWrite: false,
+    });
+    const xiPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.84, 0.84), xiMat);
+    xiPlane.position.set(0, 1.88, endZ + 0.045);
+    this.scene.add(xiPlane);
+
+    // Wooden wedding altar table (拜堂喜桌) in front of the bridal door
+    const tableZ = endZ + 0.62;
+    this.addBox(1.56, 0.08, 0.58, darkWoodMat, 0, 0.88, tableZ, {
+      colliderId: 'end-altar-table',
+    });
+
+    // Embroidered crimson silk altar cloth (大红绣金「囍」字桌围) draped over the front
+    const altarCloth = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.52, 0.84),
+      new THREE.MeshStandardMaterial({
+        map: createAltarClothTexture(),
+        roughness: 0.78,
+      })
+    );
+    altarCloth.position.set(0, 0.44, tableZ + 0.295);
+    this.scene.add(altarCloth);
+
+    const legGeo = new THREE.BoxGeometry(0.08, 0.86, 0.08);
+    const legCoords = [
+      [-0.68, 0.43, tableZ - 0.22],
+      [0.68, 0.43, tableZ - 0.22],
+      [-0.68, 0.43, tableZ + 0.22],
+      [0.68, 0.43, tableZ + 0.22],
+    ];
+    for (const [lx, ly, lz] of legCoords) {
+      const leg = new THREE.Mesh(legGeo, darkWoodMat);
+      leg.position.set(lx, ly, lz);
+      this.scene.add(leg);
+    }
+
+    // 04. Ornate Turned-Bronze Dragon-Phoenix Candlesticks, 3-Legged Bronze Censer & Nuptial Goblets (拜天地烛台与供桌!)
+    const altarProps = createCeremonialAltarProps(0.92, tableZ);
+    this.scene.add(altarProps.group);
+
+    // Warm ceremonial altar glow (non-shadow) illuminating candlesticks, censer & couplets
+    const altarLight = new THREE.PointLight(0xff6030, 4.4, 8.2, 1.4);
+    altarLight.position.set(0, 1.82, tableZ + 0.78);
+    this.scene.add(altarLight);
+    this.extraRedLights.push({
+      light: altarLight,
+      baseColor: new THREE.Color(0xff6030),
+      baseIntensity: 4.4,
+    });
+
+    // Subtle breathing flicker on the ceremonial dragon-phoenix candle flames
+    this.spiritPulseMeshes.push(altarProps.flameL, altarProps.flameR);
+
+    this.interactables.push({
+      id: 'bridal-door',
+      type: 'door',
+      label: '检查拜堂喜桌与香案',
+      position: new THREE.Vector3(0, 1.35, tableZ + 0.25),
+      radius: 2.35,
+      message: '喜桌上龙凤红烛燃着幽火，三足香炉里清香未烬……按 [F] 披上红盖头看看四周吧。',
+    });
+  }
+
+  /**
+   * Hidden blood-character clues placed strictly on LAYER_SPIRIT (Camera Layer 1).
+   * Invisible normally; revealed only when wearing the Red Bridal Veil!
+   */
+  private buildHiddenBloodClues(): void {
+    const placeClue = (
+      id: string,
+      lines: string[],
+      pos: THREE.Vector3,
+      rotY: number,
+      width: number,
+      height: number,
+      message: string,
+      withHandprint = false,
+      seed = 777
+    ) => {
+      const tex = createBloodClueTexture(lines, { withHandprint, seed });
+      const mat = new THREE.MeshBasicMaterial({
+        map: tex,
+        transparent: true,
+        opacity: 0.94,
+        depthWrite: false,
+      });
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), mat);
+      mesh.position.copy(pos);
+      mesh.rotation.y = rotY;
+      // CRITICAL: Only render on LAYER_SPIRIT (Camera Layer 1)
+      mesh.layers.set(LAYER_SPIRIT);
+      this.scene.add(mesh);
+      this.spiritPulseMeshes.push(mesh);
+
+      this.interactables.push({
+        id,
+        type: 'clue',
+        label: '辨认阴界血字',
+        position: pos.clone(),
+        radius: 2.35,
+        requiresVeil: true,
+        object: mesh,
+        message,
+      });
+    };
+
+    // Clue 1: Right hall wall just past the red threshold (since left wall is merged open with Zone A!)
+    placeClue(
+      'clue-1',
+      ['跨过红槛', '莫要回头'],
+      new THREE.Vector3(1.81, 1.78, 1.45),
+      -Math.PI / 2,
+      1.85,
+      0.95,
+      '血字线索：「跨过红槛，莫要回头」——笔迹湿润，像是刚用指尖划出来的。',
+      false,
+      701
+    );
+
+    // Clue 2: West outer hall wall looking across the open hall toward the wooden wardrobe (with bloody handprint!)
+    placeClue(
+      'clue-2',
+      ['闻轿入柜', '屏息勿动'],
+      new THREE.Vector3(-8.04, 1.72, -5.2),
+      Math.PI / 2,
+      2.05,
+      1.05,
+      '血字线索：「闻轿入柜，屏息勿动」——大厅东侧那座木衣柜，或许是最近的藏身处。',
+      true,
+      702
+    );
+
+    // Clue 3: Right corridor wall deeper in the corridor
+    placeClue(
+      'clue-3',
+      ['盖头遮眼', '勿视太久'],
+      new THREE.Vector3(1.81, 1.75, -11.4),
+      -Math.PI / 2,
+      1.95,
+      1.0,
+      '血字线索：「盖头遮眼，勿视太久」——披戴红盖头过久，会被阴气彻底同化……',
+      false,
+      703
+    );
+
+    // Clue 4: Above the sealed bridal chamber door at the far end
+    placeClue(
+      'clue-4',
+      ['吉时已至', '掀盖见她'],
+      new THREE.Vector3(0, 2.68, -16.02),
+      0,
+      2.1,
+      1.05,
+      '血字线索：「吉时已至，掀盖见她」——喜房深处似乎有什么正在注视着你。',
+      true,
+      704
+    );
+  }
+
+  /**
+   * V1.3 Functional Key Item: 红绳铜钥匙 (LAYER_SPIRIT on left dowry chest).
+   * Unlocks the West Wing door & raises the Red Threshold seal barrier!
+   */
+  private buildBrassKeyItem(): void {
+    const keyGroup = createRedStringCopperKeyModel();
+    keyGroup.position.set(-1.46, 1.15, -3.46);
+    keyGroup.layers.set(LAYER_SPIRIT);
+    keyGroup.traverse((c) => c.layers.set(LAYER_SPIRIT));
+
+    this.brassKeyVisual = keyGroup;
+    this.scene.add(keyGroup);
+    this.spiritRelicVisuals.push({ obj: keyGroup, baseY: 1.15, phase: 0.2 });
+
+    this.interactables.push({
+      id: 'item-brass-key',
+      type: 'key-item',
+      label: '拾取道具：红绳铜钥匙',
+      position: new THREE.Vector3(-1.46, 1.15, -3.46),
+      radius: 2.3,
+      requiresVeil: true,
+      object: keyGroup,
+      collected: false,
+      message: '获得【红绳铜钥匙】！身后红色门槛骤然升起暗红结界——阴风锁门，破阵前不得出宅！',
+    });
+  }
+
+  /**
+   * V1.2 Evacuation Spirit Path: glowing dark-crimson silk thread + directional
+   * blood footprints along the ground from loopResetAnchor (z = -12.0) straight
+   * through the opened exit gate (z = +9.4). Strictly on LAYER_SPIRIT (Layer 1)!
+   */
+  private buildEvacuationRedThread(): void {
+    this.redThreadGroup = new THREE.Group();
+    this.redThreadGroup.visible = false;
+
+    const startZ = -12.0;
+    const endZ = 9.4;
+    const length = endZ - startZ;
+    const midZ = (startZ + endZ) * 0.5;
+
+    // Glowing dark-red silk guiding line on floor
+    this.redThreadMat = new THREE.MeshBasicMaterial({
+      color: 0xff1e2d,
+      transparent: true,
+      opacity: 0.92,
+      depthWrite: false,
+    });
+
+    const mainThread = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.012, length), this.redThreadMat);
+    mainThread.position.set(0, 0.028, midZ);
+    this.redThreadGroup.add(mainThread);
+
+    // Subtle wider crimson glow halo strip under the thread
+    const glowMat = new THREE.MeshBasicMaterial({
+      color: 0xb80814,
+      transparent: true,
+      opacity: 0.42,
+      depthWrite: false,
+    });
+    const glowStrip = new THREE.Mesh(new THREE.PlaneGeometry(0.32, length), glowMat);
+    glowStrip.rotation.x = -Math.PI / 2;
+    glowStrip.position.set(0, 0.022, midZ);
+    this.redThreadGroup.add(glowStrip);
+
+    // Alternating directional blood footprints pointing toward the exit (+Z)
+    const fpCanvas = document.createElement('canvas');
+    fpCanvas.width = 64;
+    fpCanvas.height = 128;
+    const fctx = fpCanvas.getContext('2d')!;
+    fctx.clearRect(0, 0, 64, 128);
+    fctx.fillStyle = 'rgba(220, 16, 26, 0.88)';
+    // Heel
+    fctx.beginPath();
+    fctx.ellipse(32, 92, 13, 18, 0, 0, Math.PI * 2);
+    fctx.fill();
+    // Forefoot pointing toward +Y (mapped to +Z)
+    fctx.beginPath();
+    fctx.ellipse(32, 42, 17, 26, 0, 0, Math.PI * 2);
+    fctx.fill();
+    // Tiny toes at top edge
+    for (let t = -2; t <= 2; t++) {
+      fctx.beginPath();
+      fctx.arc(32 + t * 7.5, 13 + Math.abs(t) * 2.5, 3.4, 0, Math.PI * 2);
+      fctx.fill();
+    }
+    const fpTex = new THREE.CanvasTexture(fpCanvas);
+    fpTex.colorSpace = THREE.SRGBColorSpace;
+    const fpMat = new THREE.MeshBasicMaterial({
+      map: fpTex,
+      transparent: true,
+      opacity: 0.85,
+      depthWrite: false,
+    });
+    const fpGeo = new THREE.PlaneGeometry(0.18, 0.34);
+
+    let stepIndex = 0;
+    for (let z = startZ + 0.5; z <= endZ - 0.4; z += 0.92) {
+      const side = stepIndex % 2 === 0 ? -0.17 : 0.17;
+      const fp = new THREE.Mesh(fpGeo, fpMat);
+      fp.rotation.x = -Math.PI / 2;
+      fp.rotation.z = Math.PI; // Toe end points strictly toward +Z (the exit gate!)
+      fp.position.set(side, 0.024, z);
+      this.redThreadGroup.add(fp);
+      stepIndex++;
+    }
+
+    // Strictly LAYER_SPIRIT (Camera Layer 1) — invisible without Red Bridal Veil!
+    this.redThreadGroup.layers.set(LAYER_SPIRIT);
+    this.redThreadGroup.traverse((child) => child.layers.set(LAYER_SPIRIT));
+    this.scene.add(this.redThreadGroup);
+  }
+
+  public setThresholdSealed(sealed: boolean): void {
+    this.thresholdSealed = sealed;
+    this.redThresholdBarrierMesh.visible = sealed;
+    this.redThresholdBarrierCollider.disabled = !sealed;
+    const threshold = this.interactables.find((i) => i.id === 'red-threshold');
+    if (threshold) {
+      threshold.message = sealed
+        ? '阴风锁门，破阵前不得出宅！请先前往西厢房、东厢房与后院集齐三件信物。'
+        : '朱漆门槛冰冷刺骨，上面似乎残留着几道干涸的暗红划痕……';
+    }
+  }
+
+  public isThresholdSealed(): boolean {
+    return this.thresholdSealed;
+  }
+
+  public getHidingSpot(id: string): HidingSpot | undefined {
+    return this.hidingSpots.find((s) => s.id === id);
+  }
+
+  public getActiveHidingSpot(): HidingSpot | null {
+    return this.hidingSpots.find((s) => s.isInside) ?? null;
+  }
+
+  private syncWingDoorCollider(door: WingDoorState): void {
+    door.pivot.updateMatrixWorld(true);
+    this.doorBoundsTemp.setFromObject(door.leafMesh);
+    door.collider.minX = this.doorBoundsTemp.min.x;
+    door.collider.maxX = this.doorBoundsTemp.max.x;
+    door.collider.minZ = this.doorBoundsTemp.min.z;
+    door.collider.maxZ = this.doorBoundsTemp.max.z;
+    door.collider.disabled = false;
+  }
+
+  public unlockAndOpenWingDoor(doorId: DoorId): void {
+    const door = this.wingDoors.get(doorId);
+    if (!door) return;
+    door.isLocked = false;
+    door.isOpen = true;
+    const interact = this.interactables.find((i) => i.doorId === doorId);
+    if (interact) {
+      interact.label = '关上木门';
+    }
+  }
+
+  public toggleWingDoor(doorId: DoorId): boolean {
+    const door = this.wingDoors.get(doorId);
+    if (!door || door.isLocked) return false;
+    door.isOpen = !door.isOpen;
+    const interact = this.interactables.find((i) => i.doorId === doorId);
+    if (interact) {
+      interact.label = door.isOpen ? '关上木门' : '推开木门';
+    }
+    return true;
+  }
+
+  public vanishFakeShoe(index: number): void {
+    const shoe = this.v13.shoes[index];
+    if (!shoe) return;
+    shoe.shoeGroup.visible = false;
+    shoe.smokePuff.visible = true;
+    shoe.smokePuff.scale.setScalar(0.5);
+    (shoe.smokePuff.material as THREE.MeshBasicMaterial).opacity = 0.9;
+    shoe.smokeTimer = 0.75;
+    const interact = this.interactables.find((i) => i.id === `west-shoe-${index}`);
+    if (interact) interact.disabled = true;
+  }
+
+  public collectTrueShoe(): void {
+    this.v13.shoes.forEach((s, idx) => {
+      s.shoeGroup.visible = false;
+      const interact = this.interactables.find((i) => i.id === `west-shoe-${idx}`);
+      if (interact) {
+        interact.collected = true;
+        interact.disabled = true;
+      }
+    });
+  }
+
+  public setCandleLit(slot: CandleSlot, lit: boolean): void {
+    this.v13.candleFlames[slot].visible = lit;
+  }
+
+  public resetAllCandles(): void {
+    this.v13.candleFlames.left.visible = false;
+    this.v13.candleFlames.center.visible = false;
+    this.v13.candleFlames.right.visible = false;
+  }
+
+  public revealEastScroll(): void {
+    this.v13.eastAltarGlow.visible = true;
+    this.v13.eastScrollGroup.visible = true;
+    this.v13.eastScrollInteractable.disabled = false;
+    this.v13.eastScrollInteractable.collected = false;
+  }
+
+  public randomizeV13Puzzles(): void {
+    const trueIdx = Math.floor(Math.random() * 3);
+    this.v13.trueShoeIndex = trueIdx;
+    this.v13.shoes.forEach((s, idx) => {
+      s.shoeGroup.visible = true;
+      s.bloodAura.visible = idx === trueIdx;
+      s.smokePuff.visible = false;
+      s.smokeTimer = 0;
+      const interact = this.interactables.find((i) => i.id === `west-shoe-${idx}`);
+      if (interact) {
+        interact.collected = false;
+        interact.disabled = false;
+      }
+    });
+
+    const pick = CANDLE_MNEMONICS[Math.floor(Math.random() * CANDLE_MNEMONICS.length)];
+    this.v13.candleSequence = [...pick.order];
+    const mat = this.v13.candleMnemonicMesh.material as THREE.MeshBasicMaterial;
+    if (mat.map) mat.map.dispose();
+    mat.map = createBloodClueTexture(pick.lines, { seed: 731 + Math.floor(Math.random() * 50), fontSize: 92 });
+    mat.needsUpdate = true;
+
+    this.resetAllCandles();
+    this.v13.eastAltarGlow.visible = false;
+    this.v13.eastScrollGroup.visible = false;
+    this.v13.eastScrollInteractable.disabled = true;
+    this.v13.eastScrollInteractable.collected = false;
+  }
+
+  public unlockAllForExplore(): void {
+    this.setThresholdSealed(false);
+    for (const [id, door] of this.wingDoors) {
+      this.unlockAndOpenWingDoor(id);
+      door.pivot.rotation.y = door.openAngle;
+      this.syncWingDoorCollider(door);
+    }
+    this.revealEastScroll();
+  }
+
+  public setEvacuationMode(active: boolean): void {
+    this.isEvacuationActive = active;
+    this.outerGateBlocker.disabled = active;
+    this.redThreadGroup.visible = active;
+
+    if (active) {
+      this.setThresholdSealed(false);
+    }
+
+    if (!active) {
+      this.outerGateLeftPivot.rotation.y = 0;
+      this.outerGateRightPivot.rotation.y = 0;
+      this.hemiLight.color.copy(this.normalHemiSky);
+      this.hemiLight.groundColor.copy(this.normalHemiGround);
+      this.moonDirLight.color.copy(this.normalDirColor);
+      for (const lantern of this.lanterns) {
+        lantern.light.color.copy(this.normalLanternColor);
+      }
+      for (const extra of this.extraRedLights) {
+        extra.light.color.copy(extra.baseColor);
+        extra.light.intensity = extra.baseIntensity;
+      }
+    }
+  }
+
+  public resetRelics(): void {
+    this.setEvacuationMode(false);
+    this.setThresholdSealed(false);
+
+    for (const spot of this.hidingSpots) {
+      spot.isInside = false;
+      spot.doorOpenAmount = 0;
+    }
+
+    const initiallyLockedDoors = new Set<DoorId>([
+      'west-door',
+      'west-back-door',
+      'east-back-door',
+    ]);
+    for (const [id, door] of this.wingDoors) {
+      door.isOpen = false;
+      door.isLocked = initiallyLockedDoors.has(id);
+      door.pivot.rotation.y = 0;
+      this.syncWingDoorCollider(door);
+      const interact = this.interactables.find((i) => i.doorId === id);
+      if (interact) {
+        const labelMap: Record<DoorId, string> = {
+          'west-door': '开启西厢房木门',
+          'east-door': '推开东厢房木门',
+          'west-back-door': '推开西厢房后侧门',
+          'east-back-door': '推开东厢房后门',
+          'kitchen-door': '推开老灶房木门',
+          'kitchen-east-door': '推开通往东厢房的木门',
+        };
+        interact.label = labelMap[id];
+      }
+    }
+
+    this.brassKeyVisual.visible = true;
+    for (const item of this.interactables) {
+      if (item.type === 'relic' || item.type === 'key-item') {
+        item.collected = false;
+        item.disabled = item.id === 'relic-scroll';
+        if (item.object) {
+          item.object.visible = item.id !== 'relic-scroll';
+        }
+      }
+      if (item.id === 'dowry-shoes') {
+        item.message = '一口积满灰尘的朱漆嫁妆箱，盖面上隐隐透出一缕阴寒金气……披上红盖头看看吧。';
+      }
+      if (item.id === 'bridal-door') {
+        item.label = '检查拜堂喜桌与香案';
+      }
+      if (item.id === 'outer-gate') {
+        item.label = '检查院外大门';
+      }
+    }
+
+    this.randomizeV13Puzzles();
+  }
+
+  public update(
+    elapsed: number,
+    dt: number,
+    veilBlend: number,
+    lanternTurbulence = 0,
+    evacElapsed = -1
+  ): void {
+    const inEvac = evacElapsed >= 0;
+
+    // 0. Smoothly open outer courtyard exit gates during EVACUATION
+    const targetGateAngle = this.isEvacuationActive ? 1.55 : 0;
+    const gateLerp = Math.min(1, dt * 4.5);
+    this.outerGateLeftPivot.rotation.y = THREE.MathUtils.lerp(
+      this.outerGateLeftPivot.rotation.y,
+      targetGateAngle,
+      gateLerp
+    );
+    this.outerGateRightPivot.rotation.y = THREE.MathUtils.lerp(
+      this.outerGateRightPivot.rotation.y,
+      -targetGateAngle,
+      gateLerp
+    );
+
+    // 1. V1.2 Blood-Sky 2.5s Smooth Atmosphere Transition & Lantern Behavior
+    //    0.0s ~ 0.35s: 3 rapid flickers
+    //    0.35s ~ 0.60s: 0.25s total blackout
+    //    0.60s ~ 2.50s: smooth lerp to blood fog (#260306), dense visibility (~50%), #ff1a1a heartbeat lanterns
+    let bloodLerp = 0;
+    let blackoutFactor = 1.0;
+    let heartbeatPulse = 0;
+
+    if (inEvac) {
+      if (evacElapsed < 0.35) {
+        // 3 rapid flickers within 0.35s
+        const flickerWave = Math.sin((evacElapsed / 0.35) * Math.PI * 6);
+        blackoutFactor = flickerWave > 0 ? 1.35 : 0.12;
+        bloodLerp = 0;
+      } else if (evacElapsed < 0.6) {
+        // 0.25s brief total blackout
+        blackoutFactor = 0.0;
+        bloodLerp = 0;
+      } else {
+        // Smooth 0.6s -> 2.5s lerp into full Blood-Night atmosphere
+        bloodLerp = THREE.MathUtils.clamp((evacElapsed - 0.6) / 1.9, 0, 1);
+        const smoothT = bloodLerp * bloodLerp * (3 - 2 * bloodLerp);
+        bloodLerp = smoothT;
+
+        // Subtle heartbeat-cadence double-thump pulse (~78 BPM)
+        const beatPhase = (elapsed * 1.3) % 1;
+        const lub = Math.exp(-Math.pow((beatPhase - 0.12) / 0.06, 2));
+        const dub = Math.exp(-Math.pow((beatPhase - 0.3) / 0.07, 2)) * 0.65;
+        heartbeatPulse = (lub + dub) * bloodLerp;
+        blackoutFactor = THREE.MathUtils.lerp(0.15, 1.0, Math.min(1, bloodLerp * 1.4));
+      }
+    }
+
+    // Animate precariously swaying corridor lanterns & sputtering candlelight
+    const turbAmp = 1 + lanternTurbulence * 1.9 + bloodLerp * 0.9;
+    const turbSpeed = 1 + lanternTurbulence * 0.9 + bloodLerp * 0.45;
+    for (const lantern of this.lanterns) {
+      // Rolling wind-gust envelope + occasional creaking rope shudder jolt!
+      const gustEnv = 0.62 + 0.38 * Math.sin(elapsed * 0.48 + lantern.phase * 1.9);
+      const joltWave = Math.pow(Math.max(0, Math.sin(elapsed * 0.72 + lantern.phase * 2.4)), 10);
+      const jolt = joltWave * Math.sin(elapsed * 17.5 + lantern.phase) * 0.085;
+
+      const swayZ =
+        lantern.biasZ +
+        Math.sin(elapsed * lantern.speed * turbSpeed + lantern.phase) *
+          lantern.amplitude *
+          gustEnv *
+          turbAmp +
+        jolt;
+      const swayX =
+        lantern.biasX +
+        Math.cos(elapsed * lantern.speed * 0.71 * turbSpeed + lantern.phase * 1.3) *
+          lantern.amplitude *
+          0.62 *
+          gustEnv *
+          turbAmp;
+      const twistY = Math.sin(elapsed * 0.64 + lantern.phase * 1.1) * 0.28;
+
+      lantern.pivot.rotation.z = swayZ;
+      lantern.pivot.rotation.x = swayX;
+      lantern.pivot.rotation.y = twistY;
+
+      // Erratic dying-flame sputter & intermittent brief dimming
+      const sputterGate = Math.pow(
+        Math.max(0, Math.sin(elapsed * 0.58 + lantern.phase * 3.1) * Math.sin(elapsed * 4.9 + lantern.phase)),
+        6
+      );
+      const sputterDip = 1 - sputterGate * 0.72;
+      const microFlicker =
+        1 +
+        Math.sin(elapsed * (8.5 + lanternTurbulence * 12) + lantern.phase) *
+          (0.08 + lanternTurbulence * 0.16) +
+        Math.sin(elapsed * 19.3 + lantern.phase * 2.1) * (0.05 + lanternTurbulence * 0.1);
+
+      lantern.light.color.lerpColors(this.normalLanternColor, this.bloodLanternColor, bloodLerp);
+      const finalMult = Math.max(0.14, sputterDip * microFlicker) * blackoutFactor * (1 + heartbeatPulse * 0.42);
+      lantern.light.intensity = lantern.baseIntensity * finalMult;
+      lantern.glowMat.emissiveIntensity = lantern.baseEmissive * Math.max(0.18, finalMult);
+    }
+
+    for (const extra of this.extraRedLights) {
+      extra.light.color.lerpColors(extra.baseColor, this.bloodLanternColor, bloodLerp);
+      extra.light.intensity =
+        extra.baseIntensity *
+        (inEvac ? blackoutFactor * (0.72 + heartbeatPulse * 0.38) : 1.0);
+    }
+
+    // Animate ALL room hanging palace lanterns & wall sconce brackets so every lamp feels precariously loose!
+    for (const lamp of this.precariousLamps) {
+      const gustEnv = 0.58 + 0.42 * Math.sin(elapsed * 0.44 + lamp.phase * 1.6);
+      const joltWave = Math.pow(Math.max(0, Math.sin(elapsed * 0.65 + lamp.phase * 2.7)), 10);
+      const jolt = joltWave * Math.sin(elapsed * 16.2 + lamp.phase) * (lamp.isSconce ? 0.065 : 0.09);
+
+      const swingZ =
+        lamp.biasZ +
+        Math.sin(elapsed * lamp.speed * turbSpeed + lamp.phase) *
+          lamp.amplitude *
+          gustEnv *
+          turbAmp +
+        jolt;
+      const swingX =
+        lamp.biasX +
+        Math.cos(elapsed * lamp.speed * 0.68 * turbSpeed + lamp.phase * 1.4) *
+          lamp.amplitude *
+          0.58 *
+          gustEnv *
+          turbAmp;
+
+      lamp.pivot.rotation.z = swingZ;
+      lamp.pivot.rotation.x = swingX;
+      lamp.pivot.rotation.y = Math.sin(elapsed * 0.55 + lamp.phase) * (lamp.isSconce ? 0.14 : 0.24);
+
+      // Sync unstable sputtering flicker onto both the glowing silk shade & its swinging PointLight!
+      const sputterGate = Math.pow(
+        Math.max(0, Math.sin(elapsed * 0.52 + lamp.phase * 2.9) * Math.sin(elapsed * 5.4 + lamp.phase)),
+        6
+      );
+      const sputterDip = 1 - sputterGate * 0.74;
+      const microFlicker =
+        1 +
+        Math.sin(elapsed * 9.2 + lamp.phase) * 0.07 +
+        Math.sin(elapsed * 21.1 + lamp.phase * 1.7) * 0.05;
+      const lampFactor =
+        Math.max(0.16, sputterDip * microFlicker) *
+        (inEvac ? blackoutFactor * (0.72 + heartbeatPulse * 0.38) : 1.0);
+
+      lamp.glowMat.emissiveIntensity = lamp.baseEmissive * lampFactor;
+
+      if (lamp.pairedLight) {
+        const pl = lamp.pairedLight;
+        pl.light.intensity = pl.baseIntensity * lampFactor;
+        // Move the room PointLight smoothly along the swinging lantern's pendulum arc!
+        pl.light.position.set(
+          pl.basePos.x + Math.sin(swingZ) * lamp.cordLen,
+          pl.basePos.y + (1 - Math.cos(swingZ)) * lamp.cordLen * 0.45,
+          pl.basePos.z - Math.sin(swingX) * lamp.cordLen
+        );
+      }
+    }
+
+    // 2. Smooth fog & ambient blood-night transition (zero heavy post-processing!)
+    this.tempColor.lerpColors(this.normalFogColor, this.veilFogColor, veilBlend * 0.85);
+    if (inEvac) {
+      this.fog.color.lerpColors(this.tempColor, this.evacFogColor, bloodLerp);
+      // Reduce effective visibility distance to ~48% via FogExp2 density ramp
+      const baseEvacDensity = THREE.MathUtils.lerp(0.082, 0.168, bloodLerp);
+      this.fog.density = baseEvacDensity + veilBlend * 0.014;
+
+      this.hemiLight.color.lerpColors(this.normalHemiSky, this.evacHemiSky, bloodLerp);
+      this.hemiLight.groundColor.lerpColors(this.normalHemiGround, this.evacHemiGround, bloodLerp);
+      this.hemiLight.intensity = THREE.MathUtils.lerp(0.88, 0.56, bloodLerp) * Math.max(0.18, blackoutFactor);
+      this.moonDirLight.color.lerpColors(this.normalDirColor, this.evacDirColor, bloodLerp);
+      this.moonDirLight.intensity = THREE.MathUtils.lerp(0.58, 0.35, bloodLerp) * Math.max(0.15, blackoutFactor);
+    } else if (this.inspectLightMode) {
+      // Bright studio-like inspection lighting & light fog for inspecting every room/model clearly
+      this.fog.color.set(0x282d32);
+      this.fog.density = 0.018;
+      this.hemiLight.color.set(0xfff4e4);
+      this.hemiLight.groundColor.set(0x6b5a4e);
+      this.hemiLight.intensity = 2.6;
+      this.moonDirLight.color.set(0xfff5ea);
+      this.moonDirLight.intensity = 1.65;
+    } else {
+      this.fog.color.copy(this.tempColor);
+      this.fog.density = 0.082 + veilBlend * 0.022;
+      this.hemiLight.color.copy(this.normalHemiSky);
+      this.hemiLight.groundColor.copy(this.normalHemiGround);
+      this.hemiLight.intensity = 0.88;
+      this.moonDirLight.color.copy(this.normalDirColor);
+      this.moonDirLight.intensity = 0.58;
+    }
+    (this.scene.background as THREE.Color).copy(this.fog.color);
+
+    // 3. Subtle breathing opacity pulse on spirit-layer blood clues, red thread & floating relics
+    const pulse = 0.82 + Math.sin(elapsed * 2.4) * 0.14;
+    for (const mesh of this.spiritPulseMeshes) {
+      const mat = mesh.material as THREE.MeshBasicMaterial;
+      mat.opacity = pulse;
+    }
+    if (this.redThreadGroup.visible) {
+      this.redThreadMat.opacity = 0.72 + Math.sin(elapsed * 4.5) * 0.24;
+    }
+
+    for (const silk of this.swayingSilks) {
+      silk.obj.rotation.x =
+        Math.sin(elapsed * (1.1 + lanternTurbulence * 1.8) + silk.phase) *
+        (0.055 + lanternTurbulence * 0.1);
+    }
+
+    for (const f of this.spiritFloaters) {
+      f.obj.position.y = f.baseY + Math.sin(elapsed * 1.2 + f.phase) * 0.16;
+      f.obj.rotation.y = elapsed * 0.45 + f.phase;
+    }
+
+    for (const r of this.spiritRelicVisuals) {
+      if (!r.obj.visible) continue;
+      r.obj.position.y = r.baseY + Math.sin(elapsed * 2.4 + r.phase) * 0.055;
+      r.obj.rotation.y = elapsed * 1.25 + r.phase;
+    }
+
+    // 4. Animate hiding-spot doors (wardrobe), wing doors, red barrier pulse & V1.3 puzzle effects
+    const lerpRate = Math.min(1, dt * 6.5);
+    for (const spot of this.hidingSpots) {
+      if (spot.doorPivotLeft && spot.doorPivotRight) {
+        const targetOpen = spot.doorOpenAmount;
+        spot.doorPivotLeft.rotation.y = THREE.MathUtils.lerp(
+          spot.doorPivotLeft.rotation.y,
+          targetOpen * -1.15,
+          lerpRate
+        );
+        spot.doorPivotRight.rotation.y = THREE.MathUtils.lerp(
+          spot.doorPivotRight.rotation.y,
+          targetOpen * 1.15,
+          lerpRate
+        );
+        if (spot.doorOpenAmount > 0) {
+          spot.doorOpenAmount = Math.max(0, spot.doorOpenAmount - dt * 1.35);
+        }
+      }
+    }
+
+    for (const door of this.wingDoors.values()) {
+      const targetAngle = door.isOpen ? door.openAngle : 0;
+      const prevAngle = door.pivot.rotation.y;
+      if (Math.abs(targetAngle - prevAngle) > 0.0005) {
+        door.pivot.rotation.y = THREE.MathUtils.lerp(prevAngle, targetAngle, Math.min(1, dt * 6));
+        if (Math.abs(targetAngle - door.pivot.rotation.y) <= 0.002) {
+          door.pivot.rotation.y = targetAngle;
+        }
+        this.syncWingDoorCollider(door);
+      }
+    }
+
+    if (this.redThresholdBarrierMesh.visible) {
+      const bMat = this.redThresholdBarrierMesh.material as THREE.MeshBasicMaterial;
+      bMat.opacity = 0.65 + Math.sin(elapsed * 3.8) * 0.22;
+    }
+
+    for (const shoe of this.v13.shoes) {
+      if (shoe.bloodAura.visible) {
+        shoe.bloodAura.rotation.y = elapsed * 1.6;
+      }
+      if (shoe.smokeTimer > 0) {
+        shoe.smokeTimer = Math.max(0, shoe.smokeTimer - dt);
+        const progress = 1 - shoe.smokeTimer / 0.75;
+        shoe.smokePuff.scale.setScalar(0.5 + progress * 2.2);
+        shoe.smokePuff.position.y += dt * 0.45;
+        (shoe.smokePuff.material as THREE.MeshBasicMaterial).opacity = (1 - progress) * 0.85;
+        if (shoe.smokeTimer <= 0) {
+          shoe.smokePuff.visible = false;
+        }
+      }
+    }
+
+    for (const flame of Object.values(this.v13.candleFlames)) {
+      if (flame.visible) {
+        const s = 0.92 + Math.sin(elapsed * 18 + flame.position.z * 5) * 0.14;
+        flame.scale.set(s, 0.9 + Math.cos(elapsed * 14) * 0.18, s);
+      }
+    }
+  }
+}

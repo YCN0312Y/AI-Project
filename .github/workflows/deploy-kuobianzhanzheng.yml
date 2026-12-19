@@ -27,11 +27,14 @@ jobs:
       - name: Build static site
         run: node KuoBianZhanZheng/tools/build-web.cjs
 
-      - name: Include Cat web app
+      - name: Include Cat and GuiXinNiang web apps
         run: |
           mkdir -p KuoBianZhanZheng/site/Cat
           cp Cat/Source/index.html KuoBianZhanZheng/site/Cat/
           cp -r Cat/Source/css Cat/Source/js Cat/Source/assets KuoBianZhanZheng/site/Cat/
+          cd GuiXinNiang && npm ci && npm run build && cd ..
+          mkdir -p KuoBianZhanZheng/site/GuiXinNiang
+          cp -r GuiXinNiang/dist/. KuoBianZhanZheng/site/GuiXinNiang/
 
       - name: Configure Pages
         uses: actions/configure-pages@v5

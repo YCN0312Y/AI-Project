@@ -1,0 +1,955 @@
+import * as THREE from 'three';
+import { AABB, HidingSpot, LAYER_WORLD } from '../types';
+import { BrideNavigation } from './BrideNavigation';
+import { createBridePalette } from '../textures/brideTextures';
+import { buildCostume } from './bride/costume';
+import { buildArm } from './bride/arm';
+import { BrideExpression } from './bride/expression';
+import { buildPortrait, eyeY, pivotY } from './bride/portrait';
+
+export type BrideState =
+  | 'dormant'
+  | 'warning'
+  | 'patrolling'
+  | 'listening'
+  | 'returning'
+  | 'CHASE_EVACUATION';
+
+export interface BrideUpdateResult {
+  state: BrideState;
+  distanceToPlayer: number;
+  /** Null while patrolling, inspecting a hiding spot or following a lost target. */
+  pursuitDistance: number | null;
+  warningText: string | null;
+  lanternTurbulence: number;
+  caughtPlayer: boolean;
+  suspicion: number;
+}
+
+export interface BrideCallbacks {
+  onWarningStart: () => void;
+  onBrideStepChime: (volume: number) => void;
+  onSpotPlayer: () => void;
+}
+
+function createHoverShadow() {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 64;
+  const ctx = canvas.getContext('2d')!;
+  const shade = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+  shade.addColorStop(0, '#000');
+  shade.addColorStop(0.48, 'rgba(0,0,0,0.56)');
+  shade.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = shade;
+  ctx.fillRect(0, 0, 64, 64);
+  const shadow = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.04, 0.84),
+    new THREE.MeshBasicMaterial({
+      map: new THREE.CanvasTexture(canvas), transparent: true, depthWrite: false,
+    })
+  );
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.position.y = 0.012; // Above the corridor runner, below the raised threshold.
+  shadow.visible = false;
+  return shadow;
+}
+
+export class GhostBrideAI {
+  public readonly group: THREE.Group;
+  public readonly headGroup: THREE.Group;
+  public state: BrideState = 'dormant';
+  public suspicion = 0;
+
+  private readonly callbacks: BrideCallbacks;
+  private readonly navigation: BrideNavigation;
+  // The navigation root stays on the floor. Only the visible model floats.
+  private readonly model = new THREE.Group();
+  private readonly shadow = createHoverShadow();
+  private readonly costume: ReturnType<typeof buildCostume>;
+  private readonly leftArm: ReturnType<typeof buildArm>;
+  private readonly rightArm: ReturnType<typeof buildArm>;
+  private turn = 0;
+  private reach = 0;
+  private closeTime = -1;
+  private clothLag = 0;
+  private glide = 0;
+  private altitude = 0;
+  private readonly palette = createBridePalette();
+  public readonly texturesReady = this.palette.ready;
+  public readonly expression: BrideExpression;
+  private readonly localGaze = new THREE.Vector3();
+  private pursuing = false;
+  private readonly drape: THREE.Bone;
+  private readonly faceLight: THREE.PointLight;
+  private readonly tasselLeft: THREE.Group;
+  private readonly tasselRight: THREE.Group;
+
+  private stateTimer = 11.0;
+  private chimeTimer = 0;
+  private spotCooldown = 0;
+  private twitchTimer = 0;
+  private twitchAngle = 0;
+  private hasPeekedThisPatrol = false;
+  private activeRoute: { x: number; z: number }[] = [];
+  private routeIdx = 0;
+  private routeCycle = 0;
+  private peekTargetPos = new THREE.Vector3();
+  private peekStandPos = new THREE.Vector3();
+  private lastSeenPos = new THREE.Vector3();
+  private chaseMemoryTimer = 0;
+  private alertBoost = 1.0;
+  private readonly startZ = -15.0;
+
+  // Human-like 120° vision cone + rear awareness raycaster (reused, zero GC)
+  private readonly losRaycaster = new THREE.Raycaster();
+  private readonly losOrigin = new THREE.Vector3();
+  private readonly losTarget = new THREE.Vector3();
+  private readonly losDir = new THREE.Vector3();
+
+  // 5 full-map search routes covering ALL 7 zones (Main Corridor, West Wing, East Wing,
+  // Guest Parlor A, Old Kitchen B, Backyard AND Front Courtyard!) cleanly aligned with doorways.
+  private readonly patrolRoutes: { x: number; z: number }[][] = [
+    // Route 0: West Wing -> Guest Parlor (Zone A) -> Front Courtyard -> Return
+    [
+      { x: 0, z: -14.6 },
+      { x: 0, z: -11.2 },
+      { x: -4.4, z: -11.2 },
+      { x: -5.8, z: -13.6 },
+      { x: -4.4, z: -11.2 },
+      { x: 0, z: -11.2 },
+      { x: 0, z: -5.2 },
+      { x: -3.0, z: -4.8 },
+      { x: -6.1, z: -6.8 },
+      { x: -6.6, z: -2.5 },
+      { x: -3.0, z: 0.2 },
+      { x: 0, z: 2.8 },
+      { x: 0, z: 5.6 },
+      { x: -2.4, z: 6.6 },
+      { x: 2.4, z: 6.6 },
+      { x: 0, z: 5.2 },
+      { x: 0, z: 2.6 },
+      { x: 0, z: -14.8 },
+    ],
+    // Route 1: East Wing -> Backyard full loop (around Well & Backyard Wardrobe) -> West Wing -> Return
+    [
+      { x: 0, z: -14.6 },
+      { x: 0, z: -8.0 },
+      { x: 3.6, z: -8.0 },
+      { x: 5.7, z: -8.4 },
+      { x: 6.0, z: -11.4 },
+      { x: 5.0, z: -14.6 },
+      { x: 5.0, z: -17.0 },
+      { x: 3.4, z: -20.5 },
+      { x: -3.0, z: -20.1 },
+      { x: -5.0, z: -17.0 },
+      { x: -5.0, z: -14.4 },
+      { x: -4.8, z: -11.4 },
+      { x: 0, z: -11.2 },
+      { x: 0, z: -14.8 },
+    ],
+    // Route 2: East Wing -> Old Kitchen (Zone B) -> Front Courtyard -> Return
+    [
+      { x: 0, z: -14.6 },
+      { x: 0, z: -8.0 },
+      { x: 3.4, z: -8.0 },
+      { x: 3.4, z: -6.4 },
+      { x: 3.4, z: -3.5 },
+      { x: 5.6, z: -3.8 },
+      { x: 3.4, z: -1.6 },
+      { x: 3.4, z: 1.8 },
+      { x: 5.0, z: 2.0 },
+      { x: 3.4, z: 1.6 },
+      { x: 3.4, z: -1.6 },
+      { x: 0, z: -1.6 },
+      { x: 0, z: 3.0 },
+      { x: 0, z: 6.2 },
+      { x: 2.5, z: 6.4 },
+      { x: -2.5, z: 6.4 },
+      { x: 0, z: 4.8 },
+      { x: 0, z: 2.4 },
+      { x: 0, z: -14.8 },
+    ],
+    // Route 3: Direct Corridor Sweep -> Front Courtyard -> Deep Guest Parlor (Zone A) -> Return
+    [
+      { x: 0, z: -14.6 },
+      { x: 0, z: -5.2 },
+      { x: 0, z: 3.0 },
+      { x: 0, z: 6.6 },
+      { x: -2.6, z: 6.2 },
+      { x: 0, z: 4.5 },
+      { x: 0, z: 1.5 },
+      { x: -3.2, z: 1.2 },
+      { x: -6.4, z: 0.2 },
+      { x: -6.4, z: -4.8 },
+      { x: -5.6, z: -7.0 },
+      { x: -2.8, z: -5.4 },
+      { x: 0, z: -5.2 },
+      { x: 0, z: -14.8 },
+    ],
+    // Route 4: Corridor -> Old Kitchen (Zone B) -> East Wing -> Backyard -> Return
+    [
+      { x: 0, z: -14.6 },
+      { x: 0, z: -1.6 },
+      { x: 3.4, z: -1.6 },
+      { x: 5.0, z: 1.9 },
+      { x: 3.4, z: 1.4 },
+      { x: 3.4, z: -6.4 },
+      { x: 3.6, z: -8.6 },
+      { x: 6.0, z: -11.4 },
+      { x: 5.0, z: -14.8 },
+      { x: 5.0, z: -17.2 },
+      { x: 0, z: -17.1 },
+      { x: -3.0, z: -20.0 },
+      { x: 0, z: -17.1 },
+      { x: 5.0, z: -17.2 },
+      { x: 5.0, z: -14.8 },
+      { x: 3.6, z: -8.0 },
+      { x: 0, z: -8.0 },
+      { x: 0, z: -14.8 },
+    ],
+  ];
+
+  constructor(scene: THREE.Scene, callbacks: BrideCallbacks, obstacles: AABB[] = []) {
+    this.callbacks = callbacks;
+    this.navigation = new BrideNavigation(obstacles);
+    this.group = new THREE.Group();
+    this.group.layers.set(LAYER_WORLD);
+
+    this.group.add(this.model, this.shadow);
+    this.costume = buildCostume(this.model, this.palette);
+    this.leftArm = buildArm(this.model, this.palette, -1);
+    this.rightArm = buildArm(this.model, this.palette, 1);
+    const portrait = buildPortrait(this.model, this.palette);
+    this.expression = new BrideExpression(portrait.face);
+    this.headGroup = portrait.joint;
+    this.drape = portrait.drape;
+    this.tasselLeft = portrait.left;
+    this.tasselRight = portrait.right;
+
+    this.faceLight = new THREE.PointLight(0xc4d4e0, 0.34, 2.3, 1.8);
+    this.faceLight.position.set(0, 0.14, 0.56);
+    this.headGroup.add(this.faceLight);
+
+    const auraLight = new THREE.PointLight(0xa81218, 0.68, 4.2, 1.7);
+    auraLight.position.set(0, 0.86, -0.45);
+    this.model.add(auraLight);
+
+    this.group.visible = false;
+    this.group.position.set(0, 0.0, this.startZ);
+    scene.add(this.group);
+  }
+
+  public hasClearSight(target: THREE.Vector3): boolean {
+    return this.navigation.hasSight(this.group.position, target);
+  }
+
+  // Stop exactly at the next visible corner, even when the frame step is
+  // longer. The next frame can then safely turn through the doorway.
+  private glideToward(target: { x: number; z: number }, speed: number, dt: number, facePath = true): void {
+    const pos = this.group.position;
+    const next = this.navigation.next(pos, target);
+    if (!next) return;
+    const dx = next.x - pos.x, dz = next.z - pos.z;
+    const length = Math.hypot(dx, dz);
+    if (length < 1e-6) return;
+    if (facePath) this.turnToward(dx, dz, dt);
+    const step = Math.min(1, speed * dt / length);
+    pos.x += dx * step;
+    pos.z += dz * step;
+  }
+
+  private turnToward(dx: number, dz: number, dt: number): void {
+    if (dx * dx + dz * dz < 1e-6) return;
+    const error = Math.atan2(dx, dz) - this.group.rotation.y;
+    const angle = Math.atan2(Math.sin(error), Math.cos(error));
+    const response = this.state === 'CHASE_EVACUATION' ? 12 : 6;
+    this.group.rotation.y += angle * (1 - Math.exp(-response * dt));
+    this.turn = THREE.MathUtils.damp(this.turn, THREE.MathUtils.clamp(angle, -1, 1), 9, dt);
+  }
+
+  private updateHover(
+    dt: number,
+    elapsed: number,
+    pursuing: boolean,
+    targetAltitude = 0,
+    elevPitch = 0
+  ): void {
+    const { damp, smoothstep } = THREE.MathUtils;
+    const listening = this.state === 'listening';
+    this.glide = damp(this.glide, listening ? 0 : pursuing ? 1 : 0.43, 4.8, dt);
+    // Ordinary pursuit stays in 'patrolling', including the search at the last sighting.
+    this.reach = damp(this.reach, pursuing ? 1 : 0, pursuing ? 8 : 4.6, dt);
+    this.clothLag = damp(this.clothLag, this.glide, 3.1, dt);
+    this.turn = damp(this.turn, 0, 2.1, dt);
+    this.altitude = damp(this.altitude, targetAltitude, pursuing ? 4.4 : 3.2, dt);
+
+    // Long, uneven suspensions interrupted by a brief forward dip. Keep the
+    // player detection radius and the evacuation speed on the floor root.
+    const t = elapsed;
+    const surge = Math.max(0, Math.sin(2.24 * t + 0.84 * Math.sin(t * 1.37))) ** 3;
+    const drift = Math.sin(t * 0.83 + 0.7 * Math.sin(t * 1.41));
+    const lift = 0.033 * Math.sin(1.14 * t + Math.sin(t * 0.76))
+      + 0.018 * Math.sin(2.06 * t + 1.2) - 0.043 * surge * this.glide;
+    const attack = smoothstep(this.reach, 0, 1);
+    const lean = this.glide * (0.1 + surge * 0.055) + 0.225 * attack;
+    const advance = this.glide * surge * (0.12 + 0.055 * attack);
+    const roll = 0.027 * drift - 0.086 * this.turn;
+    const waist = this.costume.train.position.y;
+    const height = 0.29 + this.altitude + lift - 0.046 * attack;
+    this.model.rotation.set(lean, 0, roll);
+    this.model.position.set(
+      0.057 * drift + waist * Math.sin(roll),
+      height + waist * (1 - Math.cos(lean)),
+      advance - waist * Math.sin(lean)
+    );
+
+    // Lead turns with the gaze. Keep the face level (and lock onto elevated players while rising).
+    this.headGroup.rotation.y = 0.52 * this.turn;
+    const pitch = (listening ? 0.22 : pursuing ? 0.08 : 0.016) + elevPitch;
+    this.headGroup.rotation.x = damp(this.headGroup.rotation.x, pitch - lean, 10, dt);
+    const { train, ankles, hems } = this.costume;
+    train.rotation.x = damp(train.rotation.x, 0.075 * this.clothLag + 0.017 * attack - 0.05 * surge, 3.5, dt);
+    train.rotation.y = damp(train.rotation.y, -this.turn * 0.56 + 0.045 * drift, 4.2, dt);
+    train.rotation.z = damp(train.rotation.z, 0.13 * this.turn - 0.052 * drift, 3, dt);
+    const wave = t * 2.48 + this.clothLag * 0.92;
+    const billow = this.clothLag * (0.63 + 0.37 * Math.sin(wave - 0.6));
+    for (const hem of hems) {
+      hem.morphTargetInfluences![0] = Math.cos(wave) * (0.4 + this.clothLag * 0.6);
+      hem.morphTargetInfluences![1] = Math.sin(wave) * (0.4 + this.clothLag * 0.6);
+      hem.morphTargetInfluences![2] = billow;
+    }
+    ankles.position.z = -billow * 0.086;
+    ankles.rotation.x = 0.44 + 0.066 * Math.sin(t * 1.32 - 0.68);
+    ankles.rotation.z = -0.04 * drift;
+    const trail = this.clothLag * 0.22 + 0.042 * Math.sin(t * 1.59 - 0.9);
+    const curl = (delay: number) => {
+      const phase = 3.06 * t + 0.66 * Math.sin(1.8 * t) - delay;
+      return 0.14 + 0.76 * smoothstep(Math.sin(phase) + 0.24 * surge, -0.67, 1);
+    };
+    this.leftArm.pose(attack, curl(0.1), lean, trail + 0.04 * drift, Math.sin(2.07 * t) - 0.35);
+    this.rightArm.pose(attack, curl(1.42), lean, trail - 0.04 * drift, Math.sin(1.86 * t + 1.2) + 0.35);
+
+    this.shadow.visible = true;
+    this.shadow.position.x = 0.057 * drift;
+    this.shadow.position.z = advance - 0.6 * Math.sin(lean + train.rotation.x);
+    this.shadow.scale.setScalar(Math.max(0.52, 1 + lift * 1.4 - this.altitude * 0.32));
+    this.shadow.material.opacity = Math.max(0.14, 0.61 - lift * 1.8 - this.altitude * 0.34);
+    this.faceLight.position.set(0, 0.14 + 0.028 * attack, 0.56 + 0.3 * attack);
+  }
+
+  private poseGrab(): void {
+    const squeeze = THREE.MathUtils.smoothstep(this.closeTime, 0.05, 0.45);
+    this.leftArm.pose(1, 0.13 + 0.8 * squeeze, 0, 0, -0.32, 1);
+    this.rightArm.pose(1, 0.19 + 0.77 * squeeze, 0, 0, 0.36, 1);
+  }
+
+  // Both jumpscares bring her down to the player's face for the locked camera.
+  public prepareCloseUp(): void {
+    this.group.visible = true;
+    this.model.position.set(0, 0.055, 0);
+    this.model.rotation.set(0, 0, 0);
+    this.shadow.visible = false;
+    this.glide = 0;
+    this.altitude = 0;
+    this.turn = 0;
+    this.closeTime = 0;
+    this.faceLight.position.set(0, 0.14, 0.56);
+    this.faceLight.intensity = 0.56;
+    this.poseGrab();
+  }
+
+  // Also runs during scripted close-ups, when patrol AI is suspended.
+  public animateSilk(elapsed: number, dt = 0): void {
+    if (!this.group.visible) return;
+    if (this.closeTime >= 0) {
+      this.closeTime += dt;
+      this.poseGrab();
+    }
+    this.drape.rotation.x = this.clothLag * 0.115 + Math.sin(elapsed * 2.4) * 0.03;
+    this.drape.rotation.z = -this.turn * 0.16;
+    const swing = Math.sin(elapsed * 3.2) * 0.045;
+    this.tasselLeft.rotation.z = -this.headGroup.rotation.z * 0.82 + swing;
+    this.tasselRight.rotation.z = -this.headGroup.rotation.z * 0.82 - swing;
+  }
+
+  public getFaceWorldPosition(target = new THREE.Vector3()): THREE.Vector3 {
+    this.group.updateMatrixWorld(true);
+    return target.set(0, eyeY - pivotY, 0.096).applyMatrix4(this.headGroup.matrixWorld);
+  }
+
+  public getChestWorldPosition(target = new THREE.Vector3()): THREE.Vector3 {
+    this.group.updateMatrixWorld(true);
+    return target.set(0, 1.26, 0.05).applyMatrix4(this.model.matrixWorld);
+  }
+
+  public get isPatrolling(): boolean {
+    return this.group.visible && this.state === 'patrolling' && !this.pursuing && this.closeTime < 0;
+  }
+
+  public animateExpression(dt: number, player: THREE.Vector3, voice: number): void {
+    if (!this.group.visible) return;
+    const close = this.closeTime >= 0;
+    const escape = this.state === 'CHASE_EVACUATION';
+    const listening = this.state === 'listening';
+    const mood = close ? 'caught' : escape ? 'chase' : listening ? 'listen' : this.pursuing ? 'hunt' : 'idle';
+    let x = 7 * this.turn, y = 0;
+    if (mood !== 'idle') {
+      // Don't betray a hidden player's position. Use the same target as the AI.
+      const target = close || escape ? player : listening ? this.peekTargetPos : this.lastSeenPos;
+      const local = this.headGroup.worldToLocal(this.localGaze.copy(target));
+      const depth = Math.max(0.25, local.z - 0.09);
+      x = THREE.MathUtils.clamp(68 * local.x / depth, -24, 24);
+      y = THREE.MathUtils.clamp(52 * (eyeY - pivotY - local.y) / depth, -7, 8);
+    }
+    this.expression.update(dt, mood, x, y, voice, this.closeTime);
+  }
+
+  public enterEvacuationChase(
+    playerPos: THREE.Vector3,
+    behindDist = 12.0,
+    minZ = -20.95
+  ): void {
+    this.closeTime = -1;
+    this.turn = 0;
+    this.altitude = 0;
+    this.state = 'CHASE_EVACUATION';
+    this.suspicion = 0;
+    this.chimeTimer = 0.2;
+    this.group.visible = true;
+    this.reach = Math.max(this.reach, 0.28);
+    this.updateHover(0, 0, true);
+
+    const spawn = this.navigation.pointAlong(playerPos, { x: 0, z: minZ }, behindDist);
+    this.group.position.set(spawn.x, 0, spawn.z);
+    const approach = this.navigation.next(spawn, playerPos) ?? playerPos;
+    this.group.rotation.y = Math.atan2(approach.x - spawn.x, approach.z - spawn.z);
+    this.headGroup.rotation.set(-0.04, 0, 0.16);
+  }
+
+  public reset(): void {
+    this.state = 'dormant';
+    this.pursuing = false;
+    this.expression.still(false);
+    this.stateTimer = 12.0;
+    this.suspicion = 0;
+    this.chimeTimer = 0;
+    this.turn = this.reach = this.clothLag = this.glide = this.altitude = 0;
+    this.closeTime = -1;
+    this.costume.train.rotation.set(0, 0, 0);
+    this.updateHover(0, 0, false);
+    this.shadow.visible = false;
+    this.spotCooldown = 0;
+    this.twitchTimer = 0;
+    this.twitchAngle = 0;
+    this.hasPeekedThisPatrol = false;
+    this.activeRoute = [];
+    this.routeIdx = 0;
+    this.routeCycle = 0;
+    this.chaseMemoryTimer = 0;
+    this.alertBoost = 1.0;
+    this.group.visible = false;
+    this.group.position.set(0, 0.0, this.startZ);
+    this.group.rotation.y = 0;
+    this.headGroup.rotation.set(0, 0, 0);
+  }
+
+  public alertToRoom(room: 'west' | 'east'): void {
+    if (this.state === 'CHASE_EVACUATION') return;
+    this.hasPeekedThisPatrol = false;
+    this.alertBoost = 1.28;
+
+    this.activeRoute =
+      room === 'west'
+        ? [
+            { x: 0, z: -11.2 },
+            { x: -4.6, z: -11.4 },
+            { x: -4.2, z: -13.6 },
+            { x: -4.8, z: -11.4 },
+            { x: 0, z: -11.2 },
+            { x: 0, z: -14.8 },
+          ]
+        : [
+            { x: 0, z: -8.0 },
+            { x: 4.6, z: -8.0 },
+            { x: 5.2, z: -11.5 },
+            { x: 4.5, z: -8.0 },
+            { x: 0, z: -8.0 },
+            { x: 0, z: -14.8 },
+          ];
+    this.routeIdx = 0;
+
+    if (!this.group.visible) {
+      this.group.visible = true;
+      this.chimeTimer = 0.35;
+      this.updateHover(0, 0, false);
+      this.group.position.set(0, 0.0, this.startZ);
+      this.group.rotation.y = 0;
+      this.callbacks.onWarningStart();
+    }
+    this.state = 'patrolling';
+  }
+
+  // Let the clapper settle between sways. Only decide the cadence once sensing has run.
+  private updateChime(dt: number, distance: number, evacSpeedMultiplier: number): void {
+    const evacuating = this.state === 'CHASE_EVACUATION';
+    this.chimeTimer -= dt * (evacuating ? evacSpeedMultiplier : 1);
+    if (this.chimeTimer > 0) return;
+
+    const listening = this.state === 'listening';
+    if (distance >= (listening ? 10 : evacuating ? 17.5 : 16.5)) return;
+
+    const sway = Math.random();
+    if (listening) {
+      this.chimeTimer = 2.9 + sway * 0.8;
+      this.callbacks.onBrideStepChime(0.4);
+    } else if (evacuating) {
+      this.chimeTimer = 1.15 + sway * 0.37;
+      this.callbacks.onBrideStepChime(0.88);
+    } else if (this.pursuing) {
+      this.chimeTimer = 1.35 + sway * 0.48;
+      this.callbacks.onBrideStepChime(0.9);
+    } else {
+      this.chimeTimer = 1.85 + sway * 0.85;
+      this.callbacks.onBrideStepChime(this.state === 'returning' ? 0.57 : 0.72);
+    }
+  }
+
+  private pickSearchRoute(playerPos: THREE.Vector3): { x: number; z: number }[] {
+    // Bias search toward the player's current zone (~65% of the time) so no room or courtyard is ever a safe camp!
+    if (Math.random() < 0.65) {
+      if (playerPos.z > 3.2) {
+        // Player is in Front Courtyard
+        const courtyardRoutes = [0, 2, 3];
+        return this.patrolRoutes[courtyardRoutes[this.routeCycle % courtyardRoutes.length]];
+      }
+      if (playerPos.z < -15.8) {
+        // Player is in Backyard
+        const backRoutes = [1, 4];
+        return this.patrolRoutes[backRoutes[this.routeCycle % backRoutes.length]];
+      }
+      if (playerPos.x < -1.8 && playerPos.z > -8.8) {
+        // Player is in Guest Parlor (Zone A)
+        const parlorRoutes = [0, 3];
+        return this.patrolRoutes[parlorRoutes[this.routeCycle % parlorRoutes.length]];
+      }
+      if (playerPos.x > 1.8 && playerPos.z > -6.4) {
+        // Player is in Old Kitchen (Zone B)
+        const kitchenRoutes = [2, 4];
+        return this.patrolRoutes[kitchenRoutes[this.routeCycle % kitchenRoutes.length]];
+      }
+    }
+    return this.patrolRoutes[this.routeCycle % this.patrolRoutes.length];
+  }
+
+  public triggerSoon(delaySec = 3.5): void {
+    if (this.state === 'dormant' && this.stateTimer > delaySec) {
+      this.stateTimer = delaySec;
+    }
+  }
+
+  /**
+   * Checks real 3D line-of-sight between Ghost Bride's eyes and the player against all solid walls.
+   */
+  private hasLineOfSight(playerPos: THREE.Vector3, wallOccluders: THREE.Object3D[]): boolean {
+    if (!this.hasClearSight(playerPos)) return false;
+    if (wallOccluders.length === 0) return true;
+    this.losOrigin.set(this.group.position.x, 1.56 + this.altitude, this.group.position.z);
+    this.losTarget.set(playerPos.x, Math.max(0.5, playerPos.y - 0.1), playerPos.z);
+    this.losDir.subVectors(this.losTarget, this.losOrigin);
+    const len = this.losDir.length();
+    if (len < 0.35) return true;
+    this.losDir.divideScalar(len);
+
+    this.losRaycaster.set(this.losOrigin, this.losDir);
+    this.losRaycaster.near = 0.15;
+    this.losRaycaster.far = Math.max(0.2, len - 0.25);
+    const hits = this.losRaycaster.intersectObjects(wallOccluders, false);
+    return hits.length === 0;
+  }
+
+  /**
+   * Human-like 120° FOV long-range vision (±60°, up to 26m, wall-occluded) +
+   * peripheral glance (±60°~±95°, 4.5m/5.8m) + behind-the-back awareness (2.2m instant / 3.8m footsteps / 4.2m red veil).
+   */
+  private sensePlayer(
+    playerPos: THREE.Vector3,
+    isInsideHide: boolean,
+    isHoldingBreath: boolean,
+    isWearingVeil: boolean,
+    playerMoveRatio: number,
+    wallOccluders: THREE.Object3D[]
+  ): 'vision' | 'peripheral' | 'rear' | null {
+    if (isInsideHide || !this.group.visible) return null;
+
+    const dx = playerPos.x - this.group.position.x;
+    const dz = playerPos.z - this.group.position.z;
+    const horizDist = Math.hypot(dx, dz);
+
+    // Beyond maximum human corridor sightline (26m)
+    if (horizDist > 26.0) return null;
+
+    // Must not be blocked by a solid wall
+    if (!this.hasLineOfSight(playerPos, wallOccluders)) {
+      return null;
+    }
+
+    // Immediate touch range regardless of angle
+    if (horizDist < 1.35) return 'rear';
+
+    // Ghost Bride faces local +Z -> world forward = (sin(yaw), cos(yaw))
+    const yaw = this.group.rotation.y;
+    const fwdX = Math.sin(yaw);
+    const fwdZ = Math.cos(yaw);
+    const dot = (fwdX * dx + fwdZ * dz) / horizDist;
+
+    // 1) Main Human Binocular FOV: 120° (±60°, cos(60°) = 0.50), full sightline up to 26m!
+    if (dot >= 0.5) {
+      return 'vision';
+    }
+
+    // 2) Peripheral Vision (±60° ~ ±95°, cos(95°) ≈ -0.087): 4.5m normal / 5.8m with red veil
+    if (dot >= -0.087) {
+      const peripheralRange = isWearingVeil ? 5.8 : 4.5;
+      if (horizDist <= peripheralRange) {
+        return 'peripheral';
+      }
+      return null;
+    }
+
+    // 3) Directly Behind Her Back (rear 170° blind sector, dot < -0.087):
+    //    - <= 2.2m: Instant sixth-sense / presence detection even if still
+    //    - <= 3.8m: Hears footsteps if player is moving without holding breath
+    //    - <= 4.2m: Senses crimson bridal veil yin-resonance behind her
+    if (horizDist <= 2.2) return 'rear';
+    if (isWearingVeil && horizDist <= 4.2) return 'rear';
+    if (playerMoveRatio > 0.12 && !isHoldingBreath && horizDist <= 3.8) return 'rear';
+
+    return null;
+  }
+
+  public update(
+    dt: number,
+    elapsed: number,
+    playerPos: THREE.Vector3,
+    activeHidingSpot: HidingSpot | null,
+    isHoldingBreath: boolean,
+    isWearingVeil: boolean,
+    relicsCollected: number,
+    evacSpeedMultiplier = 1.0,
+    wallOccluders: THREE.Object3D[] = [],
+    playerMoveRatio = 0
+  ): BrideUpdateResult {
+    let warningText: string | null = null;
+    let lanternTurbulence = 0;
+    let caughtPlayer = false;
+    let pursuing = this.state === 'CHASE_EVACUATION';
+    let pursuitDistance: number | null = null;
+
+    const isInsideHide = Boolean(activeHidingSpot && activeHidingSpot.isInside);
+
+    if (this.spotCooldown > 0) this.spotCooldown -= dt;
+
+    // Use horizontal XZ distance (group.position.y is floor 0 while playerPos.y is eye height 1.62m!)
+    const dist = this.group.visible
+      ? Math.hypot(playerPos.x - this.group.position.x, playerPos.z - this.group.position.z)
+      : 999;
+
+    if (this.group.visible) {
+      this.twitchTimer -= dt;
+      if (this.twitchTimer <= 0) {
+        this.twitchTimer = 1.6 + Math.random() * 2.4;
+        this.twitchAngle = (Math.random() > 0.5 ? 1 : -1) * (0.14 + Math.random() * 0.14);
+      }
+      this.twitchAngle = THREE.MathUtils.lerp(this.twitchAngle, 0, Math.min(1, dt * 8));
+
+      const baseTilt = this.state === 'listening' ? 0.2 : 0.045 * Math.sin(elapsed * 1.3) + this.reach * 0.1;
+      this.headGroup.rotation.z = baseTilt + this.twitchAngle;
+
+      const closeFactor = dist < 5 ? 1 : 0;
+      this.faceLight.intensity =
+        0.49 + this.reach * 0.77 + closeFactor * (Math.sin(elapsed * 24) > 0.7 ? 0.16 : 0.04);
+    }
+
+    const glideSpeed = 1.68 * Math.pow(1.08, relicsCollected) * this.alertBoost;
+    const nextCooldown = 19.0 * Math.pow(0.85, relicsCollected);
+
+    switch (this.state) {
+      case 'dormant': {
+        this.suspicion = Math.max(0, this.suspicion - dt * 0.8);
+        this.alertBoost = 1.0;
+        // Full-map countdown: even camping in the Front Courtyard will eventually draw her out!
+        this.stateTimer -= dt;
+        if (this.stateTimer <= 0) {
+          this.state = 'warning';
+          this.stateTimer = 5.0;
+          this.hasPeekedThisPatrol = false;
+          this.activeRoute = this.pickSearchRoute(playerPos);
+          this.routeCycle += 1;
+          this.routeIdx = 0;
+          this.callbacks.onWarningStart();
+        }
+        break;
+      }
+
+      case 'warning': {
+        lanternTurbulence = 1.0;
+        warningText = '阴乐骤起……沈红绫正在大宅巡游，快寻找木衣柜或床底躲藏！';
+        this.stateTimer -= dt;
+        if (this.stateTimer <= 0) {
+          this.state = 'patrolling';
+          this.group.visible = true;
+          this.group.position.set(0, 0.0, this.startZ);
+          this.group.rotation.y = 0;
+          this.chimeTimer = 0.35;
+        }
+        break;
+      }
+
+      case 'patrolling': {
+        lanternTurbulence = 0.88;
+        warningText = isInsideHide
+          ? '沈红绫正在附近游荡……'
+          : '沈红绫正在大宅巡逻！快躲进木衣柜或床底！';
+
+        if (
+          isInsideHide &&
+          activeHidingSpot &&
+          !this.hasPeekedThisPatrol &&
+          Math.hypot(
+            activeHidingSpot.outsidePos.x - this.group.position.x,
+            activeHidingSpot.outsidePos.z - this.group.position.z
+          ) < 3.4 && this.hasClearSight(activeHidingSpot.outsidePos)
+        ) {
+          this.hasPeekedThisPatrol = true;
+          this.state = 'listening';
+          this.stateTimer = 3.5;
+          this.peekTargetPos.copy(activeHidingSpot.insidePos);
+          this.peekStandPos.copy(activeHidingSpot.outsidePos);
+          break;
+        }
+
+        // Human-like 120° long-range LOS vision + peripheral glance + rear awareness
+        const senseMode = this.sensePlayer(
+          playerPos,
+          isInsideHide,
+          isHoldingBreath,
+          isWearingVeil,
+          playerMoveRatio,
+          wallOccluders
+        );
+
+        if (senseMode !== null) {
+          pursuitDistance = dist;
+          this.lastSeenPos.copy(playerPos);
+          this.chaseMemoryTimer = 2.4;
+        } else if (this.chaseMemoryTimer > 0) {
+          this.chaseMemoryTimer = Math.max(0, this.chaseMemoryTimer - dt);
+        }
+
+        if (senseMode !== null || (this.chaseMemoryTimer > 0 && !isInsideHide)) {
+          pursuing = true;
+          if (senseMode !== null && this.spotCooldown <= 0) {
+            this.spotCooldown = 4.0;
+            this.callbacks.onSpotPlayer();
+          }
+
+          const target = senseMode !== null ? playerPos : this.lastSeenPos;
+          if (Math.hypot(target.x - this.group.position.x, target.z - this.group.position.z) > 0.25) {
+            const chaseSpeed = glideSpeed * (senseMode !== null ? 1.2 : 1.08);
+            this.glideToward(target, chaseSpeed, dt);
+          } else {
+            this.chaseMemoryTimer = 0;
+          }
+
+          warningText =
+            senseMode === 'rear'
+              ? '她察觉到你在身后了！猛然回头向你扑来——快跑！'
+              : senseMode !== null
+                ? '她看见你了！血泪双目已锁死你——快跑！'
+                : '她正循着你最后的身影追来，快寻找掩体或衣柜！';
+
+          const postDist = Math.hypot(
+            playerPos.x - this.group.position.x,
+            playerPos.z - this.group.position.z
+          );
+          if (!isInsideHide && postDist < 1.28 && this.hasLineOfSight(playerPos, wallOccluders)) {
+            caughtPlayer = true;
+          }
+          break;
+        }
+
+        // Catch player if they physically walk right into the Ghost Bride without a wall between them
+        if (
+          !isInsideHide &&
+          dist < 1.18 &&
+          this.hasLineOfSight(playerPos, wallOccluders)
+        ) {
+          caughtPlayer = true;
+          break;
+        }
+
+        if (this.activeRoute.length === 0) {
+          this.activeRoute = this.patrolRoutes[0];
+          this.routeIdx = 0;
+        }
+        const wp = this.activeRoute[this.routeIdx];
+        const dx = wp.x - this.group.position.x;
+        const dz = wp.z - this.group.position.z;
+        const wpDist = Math.hypot(dx, dz);
+
+        if (wpDist < 0.35) {
+          this.routeIdx += 1;
+          if (this.routeIdx >= this.activeRoute.length) {
+            this.state = 'returning';
+          }
+        } else {
+          // Ease across a waypoint, then sweep away without a footfall.
+          const pace = (1.0 + 0.2 * Math.sin(elapsed * 1.74 + Math.sin(elapsed * 0.91)))
+            * (0.63 + 0.37 * THREE.MathUtils.smoothstep(wpDist, 0.35, 1.15));
+          this.glideToward(wp, glideSpeed * pace, dt);
+        }
+        break;
+      }
+
+      case 'listening': {
+        lanternTurbulence = 1.0;
+        const standDist = Math.hypot(
+          this.peekStandPos.x - this.group.position.x, this.peekStandPos.z - this.group.position.z
+        );
+        this.glideToward(this.peekStandPos, standDist * 2.5, dt, false);
+        const lookDx = this.peekTargetPos.x - this.group.position.x;
+        const lookDz = this.peekTargetPos.z - this.group.position.z;
+        this.turnToward(lookDx, lookDz, dt);
+
+        if (
+          this.sensePlayer(
+            playerPos,
+            isInsideHide,
+            isHoldingBreath,
+            isWearingVeil,
+            playerMoveRatio,
+            wallOccluders
+          ) !== null
+        ) {
+          this.lastSeenPos.copy(playerPos);
+          this.chaseMemoryTimer = 2.4;
+          this.state = 'patrolling';
+          break;
+        }
+
+        if (isInsideHide && activeHidingSpot && dist < 3.6 &&
+            this.peekStandPos.equals(activeHidingSpot.outsidePos) && this.hasClearSight(this.peekStandPos)) {
+          if (!isHoldingBreath) {
+            this.suspicion = Math.min(1, this.suspicion + dt * (isWearingVeil ? 0.45 : 0.34));
+            warningText = `她惨白的脸正贴在${activeHidingSpot.name}外！快按住【屏息】切勿出声！`;
+            if (this.suspicion >= 1) {
+              caughtPlayer = true;
+            }
+          } else {
+            this.suspicion = Math.max(0, this.suspicion - dt * 0.65);
+            warningText = `屏息中……她歪着头盯着${activeHidingSpot.name}，千万别松手！`;
+          }
+        } else {
+          warningText = '沈红绫悬在附近，正倾听动静……';
+        }
+
+        this.stateTimer -= dt;
+        if (this.stateTimer <= 0) {
+          this.state = 'patrolling';
+        }
+        break;
+      }
+
+      case 'returning': {
+        lanternTurbulence = 0.5;
+        this.suspicion = Math.max(0, this.suspicion - dt * 0.7);
+        this.alertBoost = 1.0;
+        warningText = '沈红绫缓缓退回深宅阴影……';
+
+        if (
+          !isInsideHide &&
+          dist < 1.22 &&
+          this.hasLineOfSight(playerPos, wallOccluders)
+        ) {
+          caughtPlayer = true;
+          break;
+        }
+
+        // Even while returning, if she spots/senses the player directly, break off return and chase!
+        if (
+          this.sensePlayer(
+            playerPos,
+            isInsideHide,
+            isHoldingBreath,
+            isWearingVeil,
+            playerMoveRatio,
+            wallOccluders
+          ) !== null
+        ) {
+          this.lastSeenPos.copy(playerPos);
+          this.chaseMemoryTimer = 2.4;
+          this.state = 'patrolling';
+          break;
+        }
+
+        const dx = 0 - this.group.position.x;
+        const dz = this.startZ - this.group.position.z;
+        const dRet = Math.hypot(dx, dz);
+        if (dRet < 0.4) {
+          this.group.visible = false;
+          this.state = 'dormant';
+          this.stateTimer = Math.max(8.5, nextCooldown);
+          this.suspicion = 0;
+        } else {
+          this.glideToward({ x: 0, z: this.startZ }, glideSpeed * 1.15, dt);
+        }
+        break;
+      }
+
+      case 'CHASE_EVACUATION': {
+        lanternTurbulence = 1.25;
+        this.group.visible = true;
+
+        const baseChaseSpeed = 2.18;
+        const speed = baseChaseSpeed * evacSpeedMultiplier;
+
+        this.glideToward(playerPos, speed, dt);
+        if (!isInsideHide && this.hasLineOfSight(playerPos, wallOccluders)) {
+          pursuitDistance = dist;
+          caughtPlayer = dist < 1.28;
+        }
+        break;
+      }
+    }
+
+    this.pursuing = pursuing;
+    if (this.group.visible) {
+      if (!caughtPlayer) this.updateChime(dt, dist, evacSpeedMultiplier);
+      // When pursuing an elevated player (standing on tables, benches, stove, chests, etc.),
+      // smoothly levitate upward to match the player's eye height (capped safely below 3.5m ceiling)!
+      const targetEyeY =
+        this.state === 'CHASE_EVACUATION'
+          ? playerPos.y
+          : pursuing
+            ? this.lastSeenPos.y
+            : 1.62;
+      const targetAltitude = pursuing
+        ? THREE.MathUtils.clamp(targetEyeY - 1.62, 0, 1.18)
+        : 0;
+      const elevDelta = pursuing ? targetEyeY - (1.62 + this.altitude) : 0;
+      const elevPitch = pursuing
+        ? THREE.MathUtils.clamp(-Math.atan2(elevDelta, Math.max(1.2, dist)), -0.42, 0.25)
+        : 0;
+      this.updateHover(dt, elapsed, pursuing, targetAltitude, elevPitch);
+    }
+    return {
+      state: this.state,
+      distanceToPlayer: dist,
+      pursuitDistance,
+      warningText,
+      lanternTurbulence,
+      caughtPlayer,
+      suspicion: this.suspicion,
+    };
+  }
+}

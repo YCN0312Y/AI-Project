@@ -1,0 +1,487 @@
+import { GameOverReason, GamePhase, Interactable, RelicId } from '../types';
+
+export interface UICallbacks {
+  onStart: () => void;
+  onStartExplore: () => void;
+  onResume: () => void;
+  onRestart: () => void;
+  onToggleVeil: () => void;
+  onInteract: () => void;
+  onJump: () => void;
+  onHoldBreathChange: (holding: boolean) => void;
+  onToggleMute: () => boolean;
+  onDebugEvacuation: () => void;
+  onToggleExploreMode: () => void;
+  onToggleInspectLight: () => void;
+}
+
+export class UIManager {
+  public readonly joystickBase: HTMLElement;
+  public readonly joystickKnob: HTMLElement;
+
+  private isTouchDevice: boolean;
+  private readonly redVeilOverlay: HTMLElement;
+  private readonly assimilationVignette: HTMLElement;
+  private readonly hud: HTMLElement;
+  private readonly mobileControls: HTMLElement;
+  private readonly pcHint: HTMLElement;
+
+  private readonly startScreen: HTMLElement;
+  private readonly pauseScreen: HTMLElement;
+  private readonly gameoverScreen: HTMLElement;
+  private readonly victoryScreen: HTMLElement;
+  private readonly rotatePrompt: HTMLElement;
+
+  private readonly gameoverSeal: HTMLElement;
+  private readonly gameoverTitle: HTMLElement;
+  private readonly gameoverDesc: HTMLElement;
+  private readonly gameoverCountdown: HTMLElement;
+  private readonly victoryStats: HTMLElement;
+
+  private readonly objectiveText: HTMLElement;
+  private readonly warningBanner: HTMLElement;
+  private readonly lookbackWarning: HTMLElement;
+  private readonly glitchFlash: HTMLElement;
+  private readonly pillKeyItem: HTMLElement;
+  private readonly pillShoe: HTMLElement;
+  private readonly pillScroll: HTMLElement;
+  private readonly pillSeal: HTMLElement;
+
+  private readonly visionBadge: HTMLElement;
+  private readonly assimilationValue: HTMLElement;
+  private readonly assimilationBar: HTMLElement;
+  private readonly breathValue: HTMLElement;
+  private readonly breathBar: HTMLElement;
+  private readonly breathMeterBlock: HTMLElement;
+
+  private readonly crosshair: HTMLElement;
+  private readonly interactPrompt: HTMLElement;
+  private readonly messageToast: HTMLElement;
+  private readonly muteBtn: HTMLButtonElement;
+  private readonly debugExploreBtn: HTMLButtonElement | null;
+  private readonly debugLightBtn: HTMLButtonElement | null;
+
+  private readonly touchVeilBtn: HTMLButtonElement;
+  private readonly touchInteractBtn: HTMLButtonElement;
+  private readonly touchBreathBtn: HTMLButtonElement;
+  private readonly touchJumpBtn: HTMLButtonElement;
+
+  private toastTimer: number | null = null;
+  private rotateDismissed = false;
+
+  constructor(isTouchDevice: boolean, callbacks: UICallbacks) {
+    this.isTouchDevice = isTouchDevice;
+
+    this.joystickBase = document.getElementById('joystick-base')!;
+    this.joystickKnob = document.getElementById('joystick-knob')!;
+    this.redVeilOverlay = document.getElementById('red-veil-overlay')!;
+    this.assimilationVignette = document.getElementById('assimilation-vignette')!;
+    this.hud = document.getElementById('hud')!;
+    this.mobileControls = document.getElementById('mobile-controls')!;
+    this.pcHint = document.getElementById('pc-hint')!;
+
+    this.startScreen = document.getElementById('start-screen')!;
+    this.pauseScreen = document.getElementById('pause-screen')!;
+    this.gameoverScreen = document.getElementById('gameover-screen')!;
+    this.victoryScreen = document.getElementById('victory-screen')!;
+    this.rotatePrompt = document.getElementById('rotate-prompt')!;
+
+    this.gameoverSeal = document.getElementById('gameover-seal')!;
+    this.gameoverTitle = document.getElementById('gameover-title')!;
+    this.gameoverDesc = document.getElementById('gameover-desc')!;
+    this.gameoverCountdown = document.getElementById('gameover-countdown')!;
+    this.victoryStats = document.getElementById('victory-stats')!;
+
+    this.objectiveText = document.getElementById('objective-text')!;
+    this.warningBanner = document.getElementById('warning-banner')!;
+    this.lookbackWarning = document.getElementById('lookback-warning')!;
+    this.glitchFlash = document.getElementById('glitch-flash')!;
+    this.pillKeyItem = document.getElementById('pill-key-item')!;
+    this.pillShoe = document.getElementById('pill-shoe')!;
+    this.pillScroll = document.getElementById('pill-scroll')!;
+    this.pillSeal = document.getElementById('pill-seal')!;
+
+    this.visionBadge = document.getElementById('vision-badge')!;
+    this.assimilationValue = document.getElementById('assimilation-value')!;
+    this.assimilationBar = document.getElementById('assimilation-bar')!;
+    this.breathValue = document.getElementById('breath-value')!;
+    this.breathBar = document.getElementById('breath-bar')!;
+    this.breathMeterBlock = document.getElementById('breath-meter-block')!;
+
+    this.crosshair = document.getElementById('crosshair')!;
+    this.interactPrompt = document.getElementById('interact-prompt')!;
+    this.messageToast = document.getElementById('message-toast')!;
+    this.muteBtn = document.getElementById('btn-mute') as HTMLButtonElement;
+    this.debugExploreBtn = document.getElementById('btn-debug-explore') as HTMLButtonElement | null;
+    this.debugLightBtn = document.getElementById('btn-debug-light') as HTMLButtonElement | null;
+
+    this.touchVeilBtn = document.getElementById('btn-touch-veil') as HTMLButtonElement;
+    this.touchInteractBtn = document.getElementById('btn-touch-interact') as HTMLButtonElement;
+    this.touchBreathBtn = document.getElementById('btn-touch-breath') as HTMLButtonElement;
+    this.touchJumpBtn = document.getElementById('btn-touch-jump') as HTMLButtonElement;
+
+    if (this.isTouchDevice) {
+      document.body.classList.add('touch-mode');
+      this.pcHint.classList.add('hidden');
+    }
+
+    this.populateVeilTassels();
+    this.bindButtons(callbacks);
+    this.checkOrientation();
+
+    window.addEventListener('resize', () => this.checkOrientation());
+    window.addEventListener('orientationchange', () => this.checkOrientation());
+  }
+
+  private populateVeilTassels(): void {
+    const container = document.getElementById('veil-tassels');
+    if (!container) return;
+    container.innerHTML = '';
+    const count = 24;
+    for (let i = 0; i < count; i++) {
+      const el = document.createElement('div');
+      el.className = 'veil-tassel';
+      el.style.setProperty('--sway-dur', `${(2.3 + (i % 5) * 0.28).toFixed(2)}s`);
+      el.style.setProperty('--sway-delay', `${(-(i % 7) * 0.35).toFixed(2)}s`);
+      container.appendChild(el);
+    }
+  }
+
+  private bindButtons(callbacks: UICallbacks): void {
+    const btnStart = document.getElementById('btn-start')!;
+    const btnStartExplore = document.getElementById('btn-start-explore');
+    const btnResume = document.getElementById('btn-resume')!;
+    const btnPauseRestart = document.getElementById('btn-pause-restart')!;
+    const btnRestart = document.getElementById('btn-restart')!;
+    const btnVictoryRestart = document.getElementById('btn-victory-restart')!;
+    const btnDismissRotate = document.getElementById('btn-dismiss-rotate')!;
+    const btnDebugEvac = document.getElementById('btn-debug-evac');
+
+    btnStart.addEventListener('click', () => callbacks.onStart());
+    btnStartExplore?.addEventListener('click', () => callbacks.onStartExplore());
+    btnResume.addEventListener('click', () => callbacks.onResume());
+    btnPauseRestart.addEventListener('click', () => callbacks.onRestart());
+    btnRestart.addEventListener('click', () => callbacks.onRestart());
+    btnVictoryRestart.addEventListener('click', () => callbacks.onRestart());
+
+    btnDebugEvac?.addEventListener('touchstart', (e) => {
+      e.stopPropagation();
+    });
+    btnDebugEvac?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      callbacks.onDebugEvacuation();
+    });
+
+    this.debugExploreBtn?.addEventListener('touchstart', (e) => e.stopPropagation());
+    this.debugExploreBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      callbacks.onToggleExploreMode();
+    });
+
+    this.debugLightBtn?.addEventListener('touchstart', (e) => e.stopPropagation());
+    this.debugLightBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      callbacks.onToggleInspectLight();
+    });
+
+    btnDismissRotate.addEventListener('click', () => {
+      this.rotateDismissed = true;
+      this.rotatePrompt.classList.add('hidden');
+    });
+
+    this.muteBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const muted = callbacks.onToggleMute();
+      this.muteBtn.textContent = muted ? '音效：关' : '音效：开';
+    });
+
+    // Touch action buttons (prevent canvas touch look/joystick interference)
+    const stopAndRun = (el: HTMLElement, fn: () => void) => {
+      el.addEventListener(
+        'touchstart',
+        (e) => {
+          e.stopPropagation();
+          e.preventDefault();
+          el.classList.add('pressed');
+          fn();
+        },
+        { passive: false }
+      );
+      el.addEventListener('touchend', (e) => {
+        e.stopPropagation();
+        el.classList.remove('pressed');
+      });
+      el.addEventListener('touchcancel', () => el.classList.remove('pressed'));
+      el.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (!this.isTouchDevice) fn();
+      });
+    };
+
+    stopAndRun(this.touchVeilBtn, () => callbacks.onToggleVeil());
+    stopAndRun(this.touchInteractBtn, () => callbacks.onInteract());
+    stopAndRun(this.touchJumpBtn, () => callbacks.onJump());
+
+    // Hold Breath button (press & hold)
+    const startHold = (e: Event) => {
+      e.stopPropagation();
+      if (e.cancelable) e.preventDefault();
+      this.touchBreathBtn.classList.add('pressed', 'active');
+      callbacks.onHoldBreathChange(true);
+    };
+    const endHold = (e: Event) => {
+      e.stopPropagation();
+      this.touchBreathBtn.classList.remove('pressed', 'active');
+      callbacks.onHoldBreathChange(false);
+    };
+
+    this.touchBreathBtn.addEventListener('touchstart', startHold, { passive: false });
+    this.touchBreathBtn.addEventListener('touchend', endHold);
+    this.touchBreathBtn.addEventListener('touchcancel', endHold);
+    this.touchBreathBtn.addEventListener('mousedown', startHold);
+    window.addEventListener('mouseup', () => {
+      if (this.touchBreathBtn.classList.contains('pressed')) {
+        this.touchBreathBtn.classList.remove('pressed', 'active');
+        callbacks.onHoldBreathChange(false);
+      }
+    });
+  }
+
+  private checkOrientation(): void {
+    if (!this.isTouchDevice || this.rotateDismissed) {
+      this.rotatePrompt.classList.add('hidden');
+      return;
+    }
+    const isPortrait = window.innerHeight > window.innerWidth;
+    this.rotatePrompt.classList.toggle('hidden', !isPortrait);
+  }
+
+  public setExploreModeState(explore: boolean, brightLight: boolean): void {
+    if (this.debugExploreBtn) {
+      this.debugExploreBtn.textContent = explore ? '[退出浏览]' : '[浏览地图]';
+    }
+    if (this.debugLightBtn) {
+      this.debugLightBtn.textContent = brightLight ? '[补光:开]' : '[补光:关]';
+    }
+  }
+
+  public enableTouchMode(): void {
+    if (this.isTouchDevice) return;
+    this.isTouchDevice = true;
+    document.body.classList.add('touch-mode');
+    this.pcHint.classList.add('hidden');
+    this.mobileControls.classList.remove('hidden');
+    this.checkOrientation();
+  }
+
+  public setPhase(phase: GamePhase): void {
+    this.hud.classList.remove('bride-closeup');
+    this.startScreen.classList.toggle('hidden', phase !== 'title');
+    this.pauseScreen.classList.toggle('hidden', phase !== 'paused');
+    this.gameoverScreen.classList.toggle('hidden', phase !== 'gameover');
+    this.victoryScreen.classList.toggle('hidden', phase !== 'victory');
+
+    const isActivePlay = phase === 'playing' || phase === 'EVACUATION';
+    const showHud = isActivePlay || phase === 'paused';
+    this.hud.classList.toggle('hidden', !showHud);
+
+    const showTouch = this.isTouchDevice && isActivePlay;
+    this.mobileControls.classList.toggle('hidden', !showTouch);
+
+    if (!isActivePlay) {
+      this.warningBanner.classList.add('hidden');
+      this.lookbackWarning.classList.add('hidden');
+      document.documentElement.style.setProperty('--lookback-fx', '0');
+    }
+    if (phase !== 'EVACUATION') {
+      document.documentElement.style.setProperty('--fade-alpha', '0');
+    }
+  }
+
+  public setGameOverReason(reason: GameOverReason): void {
+    if (reason === 'lookback') {
+      this.gameoverSeal.textContent = '犯忌回头';
+      this.gameoverTitle.textContent = '莫 望 鬼 轿';
+      this.gameoverDesc.innerHTML =
+        '你终究还是回过了头，撞进沈红绫渗血的双目之中。<br />血夜生门彻底合拢，再无出路……';
+    } else if (reason === 'caught') {
+      this.gameoverSeal.textContent = '被鬼抓住';
+      this.gameoverTitle.textContent = '游 戏 失 败';
+      this.gameoverDesc.innerHTML =
+        '你被鬼新娘沈红绫抓住了，冥婚已成！<br />即将为你自动重置沈宅，重新开始游戏……';
+    } else {
+      this.gameoverSeal.textContent = '同化 100%';
+      this.gameoverTitle.textContent = '红 盖 已 落';
+      this.gameoverDesc.innerHTML =
+        '阴寒丝绸贴紧眉眼，心跳声与老宅长廊彻底融为一体。<br />你已被沈宅同化，沦为新的鬼新娘……';
+    }
+  }
+
+  public setGameOverCountdown(secondsRemaining: number | null): void {
+    if (secondsRemaining === null || secondsRemaining <= 0) {
+      this.gameoverCountdown.classList.add('hidden');
+      return;
+    }
+    this.gameoverCountdown.textContent = `${secondsRemaining} 秒后自动重新开始游戏……`;
+    this.gameoverCountdown.classList.remove('hidden');
+  }
+
+  public setVictoryStats(elapsedSeconds: number): void {
+    const mins = Math.floor(elapsedSeconds / 60)
+      .toString()
+      .padStart(2, '0');
+    const secs = Math.floor(elapsedSeconds % 60)
+      .toString()
+      .padStart(2, '0');
+    this.victoryStats.textContent = `逃离青槐村耗时：${mins}:${secs}`;
+  }
+
+  public updateObjectives(params: {
+    hasKey: boolean;
+    westUnlocked: boolean;
+    collected: Set<RelicId>;
+    ritualBroken: boolean;
+    isEvac: boolean;
+    ghostWallSeen: boolean;
+  }): void {
+    const { hasKey, westUnlocked, collected, ritualBroken, isEvac, ghostWallSeen } = params;
+    this.pillKeyItem.classList.toggle('collected', hasKey);
+    this.pillShoe.classList.toggle('collected', collected.has('shoe'));
+    this.pillScroll.classList.toggle('collected', collected.has('scroll'));
+    this.pillSeal.classList.toggle('collected', collected.has('seal'));
+
+    if (isEvac || ritualBroken) {
+      this.objectiveText.textContent = ghostWallSeen
+        ? '破除鬼打墙：披红盖头循地上红线冲出大门！'
+        : '血夜撤离：冲出前院大门（切莫回头）';
+    } else if (collected.size >= 3) {
+      this.objectiveText.textContent = '返回主廊尽头拜堂喜桌提交三信物 (3/3)';
+    } else if (!hasKey) {
+      this.objectiveText.textContent = '披红盖头在主廊嫁妆箱寻【红绳铜钥匙】';
+    } else if (!westUnlocked) {
+      this.objectiveText.textContent = '用铜钥匙开启主廊左侧【西厢房】木门';
+    } else if (!collected.has('shoe')) {
+      this.objectiveText.textContent = `西厢房辨认沾血真绣鞋 · 信物 (${collected.size}/3)`;
+    } else if (!collected.has('scroll')) {
+      this.objectiveText.textContent = `东厢房按血字敬三红烛 · 信物 (${collected.size}/3)`;
+    } else {
+      this.objectiveText.textContent = `进后院暗廊枯井石台取喜印 · 信物 (${collected.size}/3)`;
+    }
+  }
+
+  public setWarningBanner(text: string | null, bloodMode = false): void {
+    this.warningBanner.classList.toggle('blood-mode', bloodMode);
+    if (text) {
+      this.warningBanner.textContent = text;
+      this.warningBanner.classList.remove('hidden');
+    } else {
+      this.warningBanner.classList.add('hidden');
+    }
+  }
+
+  public showBrideCloseUp(): void {
+    this.hud.classList.add('bride-closeup');
+  }
+
+  public setLookBackVisuals(ratio: number, showText: boolean): void {
+    document.documentElement.style.setProperty('--lookback-fx', ratio.toFixed(3));
+    this.lookbackWarning.classList.toggle('hidden', !showText);
+  }
+
+  public triggerGlitchFlash(): void {
+    this.glitchFlash.classList.remove('active');
+    // Force reflow so rapid consecutive triggers replay the 0.25s glitch cleanly
+    void this.glitchFlash.offsetWidth;
+    this.glitchFlash.classList.add('active');
+  }
+
+  public setFadeAlpha(alpha: number): void {
+    document.documentElement.style.setProperty('--fade-alpha', alpha.toFixed(3));
+  }
+
+  public updateHUD(params: {
+    isWearingVeil: boolean;
+    assimilation: number;
+    breathStamina: number;
+    isHoldingBreath: boolean;
+    hidingSpotName: string | null;
+    target: Interactable | null;
+  }): void {
+    const {
+      isWearingVeil,
+      assimilation,
+      breathStamina,
+      isHoldingBreath,
+      hidingSpotName,
+      target,
+    } = params;
+
+    // Red Veil Silk & Tassel CSS overlay
+    this.redVeilOverlay.classList.toggle('wearing', isWearingVeil);
+    this.touchVeilBtn.classList.toggle('active', isWearingVeil);
+
+    // Assimilation meter & creeping crimson vignette
+    const pct = Math.round(assimilation);
+    this.assimilationValue.textContent = `${pct}%`;
+    this.assimilationBar.style.width = `${assimilation.toFixed(1)}%`;
+
+    const norm = assimilation / 100;
+    document.documentElement.style.setProperty('--assimilation', norm.toFixed(3));
+    this.assimilationVignette.classList.toggle('danger', assimilation >= 68);
+
+    // Breath meter & subtle focus vignette
+    this.breathValue.textContent = `${Math.round(breathStamina)}%`;
+    this.breathBar.style.width = `${breathStamina.toFixed(1)}%`;
+    this.breathMeterBlock.style.opacity = isHoldingBreath || breathStamina < 99 ? '1' : '0.45';
+    document.documentElement.style.setProperty('--breath-fx', isHoldingBreath ? '1' : '0');
+
+    // Vision / Hiding status badge
+    const isHiding = Boolean(hidingSpotName);
+    this.visionBadge.classList.toggle('veil-on', isWearingVeil);
+    this.visionBadge.classList.toggle('hiding', isHiding && !isWearingVeil);
+    if (isHiding && isWearingVeil) {
+      this.visionBadge.textContent = `${hidingSpotName}躲藏 · 阴界视界`;
+    } else if (isHiding) {
+      this.visionBadge.textContent = `${hidingSpotName}躲藏中`;
+    } else if (isWearingVeil) {
+      this.visionBadge.textContent = '红盖头 · 阴界视界';
+    } else {
+      this.visionBadge.textContent = '常世视界';
+    }
+
+    // Crosshair & interaction prompt
+    const hasTarget = Boolean(target);
+    this.crosshair.classList.toggle('targeted', hasTarget);
+    this.touchInteractBtn.classList.toggle('highlight', hasTarget);
+
+    if (target) {
+      this.interactPrompt.classList.remove('hidden');
+      this.interactPrompt.textContent = this.isTouchDevice
+        ? `点击【交互】${target.label}`
+        : `[E] ${target.label}`;
+    } else {
+      this.interactPrompt.classList.add('hidden');
+    }
+  }
+
+  public showMessage(text: string, durationMs = 4200): void {
+    this.messageToast.textContent = text;
+    this.messageToast.classList.remove('hidden');
+
+    if (this.toastTimer !== null) {
+      window.clearTimeout(this.toastTimer);
+    }
+    this.toastTimer = window.setTimeout(() => {
+      this.messageToast.classList.add('hidden');
+      this.toastTimer = null;
+    }, durationMs);
+  }
+
+  public clearMessage(): void {
+    if (this.toastTimer !== null) {
+      window.clearTimeout(this.toastTimer);
+      this.toastTimer = null;
+    }
+    this.messageToast.classList.add('hidden');
+  }
+}

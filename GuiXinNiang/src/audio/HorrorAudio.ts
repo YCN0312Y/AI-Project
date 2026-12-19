@@ -1,0 +1,1192 @@
+type PlayingVoice = { source: AudioBufferSourceNode; gain: GainNode; startedAt: number };
+
+// Follow the voice clip itself, before room attenuation, bells and heartbeat.
+// A small look-ahead compensates for the time it takes the jaw to open.
+export function voiceEnergy(buffer: AudioBuffer, seconds: number): number {
+  const samples = buffer.getChannelData(0);
+  const from = Math.floor((seconds + 0.012) * buffer.sampleRate);
+  if (from < 0 || from >= samples.length) return 0;
+  const end = Math.min(samples.length, from + Math.round(buffer.sampleRate * 0.046));
+  let power = 0;
+  for (let i = from; i < end; i += 8) power += samples[i] ** 2;
+  return Math.min(1, Math.sqrt(power * 8 / (end - from)) * 3.6);
+}
+
+/**
+ * Procedural Web Audio API synthesizer for GhostBride (鬼新娘).
+ * - Designed for iOS Safari compatibility: call unlock() synchronously inside
+ *   the "开始游戏" user gesture handler.
+ * - Synthesizes continuous eerie low wind, accelerating heartbeat under the veil,
+ *   silk rustle, footsteps, wardrobe wood creak, and game-over ominous drone.
+ */
+export class HorrorAudio {
+  private ctx: AudioContext | null = null;
+  private masterGain: GainNode | null = null;
+  private windFilter: BiquadFilterNode | null = null;
+  private windGain: GainNode | null = null;
+  private noiseBuffer: AudioBuffer | null = null;
+
+  private isUnlocked = false;
+  private isMuted = false;
+  private heartbeatTimer = 0.2;
+
+  // 3D HRTF spatial audio chain attached to the Ghost Bride's live world position
+  private brideBellPanner: PannerNode | null = null;
+  private brideBellFilter: BiquadFilterNode | null = null;
+  private softBell: AudioBuffer | null = null;
+  private swingBell: AudioBuffer | null = null;
+  private readonly ringingBells = new Map<AudioBufferSourceNode, GainNode>();
+  private patrolPanner: PannerNode | null = null;
+  private patrolBuffer: AudioBuffer | null = null;
+  private patrolVoice: PlayingVoice | null = null;
+  private nextPatrolAt = 0;
+
+  // External Ghost Bride arrival audio (GuiLai.mp3)
+  private guiLaiBuffer: AudioBuffer | null = null;
+  private guiLaiSource: AudioBufferSourceNode | null = null;
+  private guiLaiGain: GainNode | null = null;
+  private guiLaiFallbackEl: HTMLAudioElement | null = null;
+  private guiLaiLoading = false;
+
+  // V1.2 Evacuation sustained suona loop (/audio/suona_evac.mp3 or Web Audio detuned drone fallback)
+  private evacLoopActive = false;
+  private evacAudioBuffer: AudioBuffer | null = null;
+  private evacAudioChecked = false;
+  private evacBufferSource: AudioBufferSourceNode | null = null;
+  private evacSynthNodes: AudioNode[] = [];
+  private evacSynthOscs: OscillatorNode[] = [];
+  private evacGainNode: GainNode | null = null;
+  private laughBuffer: AudioBuffer | null = null;
+  private laugh: PlayingVoice | null = null;
+  private nextLaughAt = 0;
+
+  /**
+   * Must be invoked synchronously inside a click/touchend handler to unlock
+   * AudioContext on iOS Safari & mobile browsers.
+   */
+  public unlock(): void {
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+
+    if (!AudioCtx) return;
+
+    if (!this.ctx) {
+      this.ctx = new AudioCtx();
+      this.masterGain = this.ctx.createGain();
+      this.masterGain.gain.value = this.isMuted ? 0 : 0.85;
+      this.masterGain.connect(this.ctx.destination);
+
+      this.noiseBuffer = this.createNoiseBuffer(this.ctx, 4.0);
+      this.setupBrideSpatialAudio(this.ctx);
+      void this.loadBrideClip(this.ctx, new URL('./bride-bell-soft.mp3', import.meta.url), 'softBell');
+      void this.loadBrideClip(this.ctx, new URL('./bride-bell-swing.mp3', import.meta.url), 'swingBell');
+      void this.loadBrideClip(this.ctx, new URL('./bride-patrol.mp3', import.meta.url), 'patrolBuffer');
+      void this.loadBrideClip(this.ctx, new URL('./bride-laugh.mp3', import.meta.url), 'laughBuffer');
+      this.startAmbientWind(this.ctx);
+      void this.preloadGuiLai();
+    }
+
+    if (this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {
+        // Ignore
+      });
+    }
+
+    // Play a 1-sample silent buffer to guarantee unlock on iOS Safari
+    if (!this.isUnlocked) {
+      try {
+        const silent = this.ctx.createBuffer(1, 1, 22050);
+        const src = this.ctx.createBufferSource();
+        src.buffer = silent;
+        src.connect(this.ctx.destination);
+        src.start(0);
+      } catch {
+        // Ignore
+      }
+      this.isUnlocked = true;
+    }
+  }
+
+  public setMuted(muted: boolean): void {
+    this.isMuted = muted;
+    if (muted && this.ctx) {
+      this.fadeBells(this.ctx.currentTime);
+      this.stopPatrolVoice();
+    }
+    if (this.masterGain && this.ctx) {
+      this.masterGain.gain.setTargetAtTime(muted ? 0 : 0.85, this.ctx.currentTime, 0.08);
+    }
+    if (this.guiLaiFallbackEl) {
+      this.guiLaiFallbackEl.muted = muted;
+    }
+  }
+
+  public getMuted(): boolean {
+    return this.isMuted;
+  }
+
+  private createNoiseBuffer(ctx: AudioContext, durationSec: number): AudioBuffer {
+    const sampleRate = ctx.sampleRate;
+    const length = Math.floor(sampleRate * durationSec);
+    const buffer = ctx.createBuffer(1, length, sampleRate);
+    const data = buffer.getChannelData(0);
+
+    // Pink-ish / brown-ish smoothed noise for deep eerie atmosphere
+    let b0 = 0;
+    let b1 = 0;
+    let b2 = 0;
+    for (let i = 0; i < length; i++) {
+      const white = Math.random() * 2 - 1;
+      b0 = 0.997 * b0 + white * 0.029;
+      b1 = 0.985 * b1 + white * 0.032;
+      b2 = 0.95 * b2 + white * 0.048;
+      data[i] = (b0 + b1 + b2 + white * 0.015) * 1.6;
+    }
+    return buffer;
+  }
+
+  private startAmbientWind(ctx: AudioContext): void {
+    if (!this.noiseBuffer || !this.masterGain) return;
+
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    src.loop = true;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = 185;
+    filter.Q.value = 1.6;
+
+    // Slow LFO modulating wind filter cutoff for howling corridor drafts
+    const lfo = ctx.createOscillator();
+    lfo.type = 'sine';
+    lfo.frequency.value = 0.13;
+    const lfoGain = ctx.createGain();
+    lfoGain.gain.value = 75;
+    lfo.connect(lfoGain);
+    lfoGain.connect(filter.frequency);
+    lfo.start();
+
+    // Secondary deep sub-rumble layer
+    const subOsc = ctx.createOscillator();
+    subOsc.type = 'sine';
+    subOsc.frequency.value = 46;
+    const subGain = ctx.createGain();
+    subGain.gain.value = 0.045;
+    subOsc.connect(subGain);
+    subGain.connect(this.masterGain);
+    subOsc.start();
+
+    const windGain = ctx.createGain();
+    windGain.gain.value = 0.28;
+
+    src.connect(filter);
+    filter.connect(windGain);
+    windGain.connect(this.masterGain);
+    src.start();
+
+    this.windFilter = filter;
+    this.windGain = windGain;
+  }
+
+  private setupBrideSpatialAudio(ctx: AudioContext): void {
+    if (!this.masterGain) return;
+    const panner = ctx.createPanner();
+    panner.panningModel = 'HRTF';
+    panner.distanceModel = 'inverse';
+    panner.refDistance = 1.65;
+    panner.maxDistance = 18;
+    panner.rolloffFactor = 1.85;
+    panner.coneInnerAngle = 360;
+    panner.coneOuterAngle = 360;
+    panner.coneOuterGain = 1;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 6400;
+    filter.Q.value = 0.7;
+
+    filter.connect(panner);
+    panner.connect(this.masterGain);
+
+    this.brideBellFilter = filter;
+    this.brideBellPanner = panner;
+
+    // Speech carries farther than the small bell. Keep consonants clear across the hall.
+    this.patrolPanner = ctx.createPanner();
+    this.patrolPanner.panningModel = 'HRTF';
+    this.patrolPanner.distanceModel = 'inverse';
+    this.patrolPanner.refDistance = 3.6;
+    this.patrolPanner.rolloffFactor = 0.58;
+    this.patrolPanner.connect(this.masterGain);
+  }
+
+  private positionSound(panner: PannerNode, x: number, y: number, z: number, now: number): void {
+    if (panner.positionX) {
+      panner.positionX.setTargetAtTime(x, now, 0.03);
+      panner.positionY.setTargetAtTime(y, now, 0.03);
+      panner.positionZ.setTargetAtTime(z, now, 0.03);
+    } else {
+      panner.setPosition(x, y, z);
+    }
+  }
+
+  public updateSpatialAudio(
+    listenerPos: { x: number; y: number; z: number },
+    listenerForward: { x: number; y: number; z: number },
+    listenerUp: { x: number; y: number; z: number },
+    bridePos: { x: number; y: number; z: number },
+    brideActive: boolean,
+    patrolling = false
+  ): void {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    const now = this.ctx.currentTime;
+    const listener = this.ctx.listener;
+
+    if (listener.positionX) {
+      listener.positionX.setTargetAtTime(listenerPos.x, now, 0.02);
+      listener.positionY.setTargetAtTime(listenerPos.y, now, 0.02);
+      listener.positionZ.setTargetAtTime(listenerPos.z, now, 0.02);
+      listener.forwardX.setTargetAtTime(listenerForward.x, now, 0.02);
+      listener.forwardY.setTargetAtTime(listenerForward.y, now, 0.02);
+      listener.forwardZ.setTargetAtTime(listenerForward.z, now, 0.02);
+      listener.upX.setTargetAtTime(listenerUp.x, now, 0.02);
+      listener.upY.setTargetAtTime(listenerUp.y, now, 0.02);
+      listener.upZ.setTargetAtTime(listenerUp.z, now, 0.02);
+    } else {
+      // Legacy WebKit / Safari fallback
+      listener.setPosition(listenerPos.x, listenerPos.y, listenerPos.z);
+      listener.setOrientation(
+        listenerForward.x,
+        listenerForward.y,
+        listenerForward.z,
+        listenerUp.x,
+        listenerUp.y,
+        listenerUp.z
+      );
+    }
+
+    this.updatePatrolVoice(brideActive && patrolling);
+    if (!brideActive) {
+      if (this.ringingBells.size) this.fadeBells(now);
+      return;
+    }
+    if (this.patrolVoice && this.patrolPanner) {
+      this.positionSound(this.patrolPanner, bridePos.x, bridePos.y + 1.78, bridePos.z, now);
+    }
+    if (this.brideBellPanner && this.brideBellFilter) {
+      const bx = bridePos.x;
+      const by = bridePos.y + 1.45; // Bell source height at her phoenix crown / waist tassels
+      const bz = bridePos.z;
+      this.positionSound(this.brideBellPanner, bx, by, bz, now);
+
+      // Distance-based air/fog absorption: crisp bright metal up close, muffled eerie bell far away
+      const dist = Math.hypot(bx - listenerPos.x, by - listenerPos.y, bz - listenerPos.z);
+      const cutoff = Math.max(1250, 7400 - dist * 420);
+      this.brideBellFilter.frequency.setTargetAtTime(cutoff, now, 0.06);
+    }
+  }
+
+  /**
+   * Call every frame to drive dynamic heartbeat tempo & muffled wind state.
+   */
+  public update(
+    dt: number,
+    isWearingVeil: boolean,
+    assimilation: number,
+    isMuffled: boolean
+  ): void {
+    if (!this.ctx || !this.masterGain || this.ctx.state !== 'running') return;
+
+    const now = this.ctx.currentTime;
+
+    // Adjust ambient wind color based on red veil & hiding/holding-breath muffle
+    if (this.windFilter && this.windGain) {
+      const targetFreq = isMuffled ? 115 : isWearingVeil ? 240 + assimilation * 1.1 : 185;
+      const targetVol = isMuffled ? 0.16 : isWearingVeil ? 0.34 : 0.26;
+      this.windFilter.frequency.setTargetAtTime(targetFreq, now, 0.25);
+      this.windGain.gain.setTargetAtTime(targetVol, now, 0.25);
+    }
+
+    // Dynamic heartbeat: active whenever wearing the red veil OR assimilation > 12%
+    const shouldBeat = isWearingVeil || assimilation > 12;
+    if (!shouldBeat) {
+      this.heartbeatTimer = 0.15;
+      return;
+    }
+
+    // BPM scales smoothly from ~64 BPM to ~160 BPM as assimilation rises 0 -> 100
+    const intensity = Math.max(isWearingVeil ? 0.22 : 0, assimilation / 100);
+    const bpm = 64 + intensity * 96;
+    const beatInterval = 60 / bpm;
+
+    this.heartbeatTimer -= dt;
+    if (this.heartbeatTimer <= 0) {
+      this.heartbeatTimer = beatInterval;
+      const vol = 0.24 + intensity * 0.62;
+      this.triggerHeartbeat(vol, beatInterval);
+    }
+  }
+
+  private triggerHeartbeat(volume: number, beatInterval: number): void {
+    if (!this.ctx || !this.masterGain) return;
+    const now = this.ctx.currentTime;
+    const secondDelay = Math.min(0.19, beatInterval * 0.28);
+
+    // "Lub" (primary ventricular beat)
+    this.playThump(now, 88, 34, 0.14, volume);
+    // "Dub" (secondary valve beat)
+    this.playThump(now + secondDelay, 72, 30, 0.11, volume * 0.72);
+  }
+
+  private playThump(
+    startTime: number,
+    startFreq: number,
+    endFreq: number,
+    duration: number,
+    volume: number
+  ): void {
+    if (!this.ctx || !this.masterGain) return;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    const filter = this.ctx.createBiquadFilter();
+
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(startFreq, startTime);
+    osc.frequency.exponentialRampToValueAtTime(endFreq, startTime + duration);
+
+    filter.type = 'lowpass';
+    filter.frequency.value = 140;
+
+    gain.gain.setValueAtTime(0.0001, startTime);
+    gain.gain.linearRampToValueAtTime(volume, startTime + 0.018);
+    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.masterGain);
+
+    osc.start(startTime);
+    osc.stop(startTime + duration + 0.02);
+  }
+
+  /**
+   * Silk cloth rustle when putting on or lifting the Red Bridal Veil.
+   */
+  public playVeilToggle(wearing: boolean): void {
+    if (!this.ctx || !this.masterGain || !this.noiseBuffer) return;
+    const now = this.ctx.currentTime;
+
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.Q.value = 1.1;
+    filter.frequency.setValueAtTime(wearing ? 950 : 620, now);
+    filter.frequency.exponentialRampToValueAtTime(wearing ? 420 : 1250, now + 0.28);
+
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.28, now + 0.06);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.masterGain);
+
+    src.start(now, Math.random() * 2.0, 0.36);
+  }
+
+  /**
+   * Soft footsteps on courtyard bluestone or corridor floorboards.
+   */
+  public playFootstep(onStone: boolean): void {
+    if (!this.ctx || !this.masterGain) return;
+    const now = this.ctx.currentTime;
+
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+
+    osc.type = 'triangle';
+    const baseFreq = onStone ? 135 : 95;
+    osc.frequency.setValueAtTime(baseFreq + Math.random() * 18, now);
+    osc.frequency.exponentialRampToValueAtTime(36, now + 0.085);
+
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(onStone ? 0.14 : 0.18, now + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.095);
+
+    osc.connect(gain);
+    gain.connect(this.masterGain);
+
+    osc.start(now);
+    osc.stop(now + 0.11);
+  }
+
+  /**
+   * Creaking wooden wardrobe doors.
+   */
+  public playWoodCreak(): void {
+    if (!this.ctx || !this.masterGain) return;
+    const now = this.ctx.currentTime;
+
+    const osc = this.ctx.createOscillator();
+    const filter = this.ctx.createBiquadFilter();
+    const gain = this.ctx.createGain();
+
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(145, now);
+    osc.frequency.linearRampToValueAtTime(210, now + 0.16);
+    osc.frequency.linearRampToValueAtTime(118, now + 0.42);
+
+    filter.type = 'bandpass';
+    filter.frequency.value = 460;
+    filter.Q.value = 5.5;
+
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.11, now + 0.07);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.46);
+
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.masterGain);
+
+    osc.start(now);
+    osc.stop(now + 0.48);
+  }
+
+  private async preloadGuiLai(): Promise<void> {
+    if (!this.ctx || this.guiLaiBuffer || this.guiLaiLoading) return;
+    this.guiLaiLoading = true;
+    try {
+      const res = await fetch('./audio/GuiLai.mp3');
+      if (!res.ok) return;
+      const arrayBuf = await res.arrayBuffer();
+      this.guiLaiBuffer = await this.ctx.decodeAudioData(arrayBuf);
+    } catch {
+      // Fallback HTMLAudioElement will be used if Web Audio fetch/decode fails
+    } finally {
+      this.guiLaiLoading = false;
+    }
+  }
+
+  public stopBrideWarningMusic(): void {
+    if (this.guiLaiSource) {
+      try {
+        this.guiLaiSource.stop();
+        this.guiLaiSource.disconnect();
+      } catch {
+        // Already ended
+      }
+      this.guiLaiSource = null;
+      this.guiLaiGain = null;
+    }
+    if (this.guiLaiFallbackEl) {
+      try {
+        this.guiLaiFallbackEl.pause();
+        this.guiLaiFallbackEl.currentTime = 0;
+      } catch {
+        // Ignore
+      }
+    }
+  }
+
+  /**
+   * Plays GuiLai.mp3 when the Ghost Bride approaches (replaces synthesized suona).
+   */
+  public playSuonaWarning(): void {
+    this.stopBrideWarningMusic();
+    this.nextPatrolAt = (this.ctx?.currentTime ?? 0) + 0.85;
+
+    if (this.ctx && this.masterGain && this.guiLaiBuffer) {
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.guiLaiBuffer;
+      const gain = this.ctx.createGain();
+      gain.gain.value = 0.9;
+      src.connect(gain);
+      gain.connect(this.masterGain);
+      src.onended = () => {
+        gain.disconnect();
+        if (this.guiLaiSource === src) {
+          this.guiLaiSource = null;
+          this.guiLaiGain = null;
+        }
+      };
+      src.start(0);
+      this.guiLaiSource = src;
+      this.guiLaiGain = gain;
+      return;
+    }
+
+    // Fallback: HTMLAudioElement if AudioBuffer is still decoding
+    if (!this.guiLaiFallbackEl) {
+      this.guiLaiFallbackEl = new Audio('./audio/GuiLai.mp3');
+      this.guiLaiFallbackEl.preload = 'auto';
+    }
+    this.guiLaiFallbackEl.muted = this.isMuted;
+    this.guiLaiFallbackEl.volume = 0.85;
+    this.guiLaiFallbackEl.currentTime = 0;
+    this.guiLaiFallbackEl.play().catch(() => {
+      // Ignore autoplay block
+    });
+  }
+
+  // The last few seconds of the arrival cue overlap the start of a patrol.
+  private duckWarning(speaking: boolean): void {
+    if (this.guiLaiGain && this.ctx) {
+      this.guiLaiGain.gain.setTargetAtTime(speaking ? 0.14 : 0.9, this.ctx.currentTime, speaking ? 0.09 : 0.35);
+    }
+    if (this.guiLaiFallbackEl) this.guiLaiFallbackEl.volume = speaking ? 0.14 : 0.85;
+  }
+
+  private async loadBrideClip(
+    ctx: AudioContext,
+    url: URL,
+    key: 'patrolBuffer' | 'laughBuffer' | 'softBell' | 'swingBell'
+  ): Promise<void> {
+    try {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      this[key] = await ctx.decodeAudioData(await response.arrayBuffer());
+    } catch (error) {
+      console.warn('鬼新娘音效加载失败', url.pathname, error);
+    }
+  }
+
+  private updatePatrolVoice(patrolling: boolean): void {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    if (!patrolling || this.isMuted || this.evacLoopActive) {
+      this.stopPatrolVoice();
+      // Wait for an uninterrupted stretch of searching before calling out.
+      this.nextPatrolAt = Math.max(this.nextPatrolAt, now + 0.85);
+      return;
+    }
+    if (this.patrolVoice || !this.patrolBuffer || !this.patrolPanner || now < this.nextPatrolAt) return;
+
+    const source = ctx.createBufferSource();
+    source.buffer = this.patrolBuffer;
+    source.playbackRate.value = 0.97 + Math.random() * 0.05;
+    const gain = ctx.createGain();
+    gain.gain.value = 0.76;
+    source.connect(gain).connect(this.patrolPanner);
+    this.patrolVoice = { source, gain, startedAt: now };
+    this.duckWarning(true);
+    this.nextPatrolAt = now + 21 + Math.random() * 7;
+    source.onended = () => {
+      source.disconnect();
+      gain.disconnect();
+      if (this.patrolVoice?.source === source) {
+        this.patrolVoice = null;
+        this.duckWarning(false);
+      }
+    };
+    source.start(now);
+  }
+
+  private stopPatrolVoice(): void {
+    if (!this.patrolVoice || !this.ctx) return;
+    const { source, gain } = this.patrolVoice;
+    const now = this.ctx.currentTime;
+    gain.gain.setTargetAtTime(0, now, 0.03);
+    source.stop(now + 0.15);
+    this.patrolVoice = null;
+    this.duckWarning(false);
+  }
+
+  // Only a live chase can start a voice. Decoding may finish after a pause or restart.
+  public updateChaseLaugh(distance: number | null): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.masterGain || !this.laughBuffer || !this.evacLoopActive) return;
+    if (distance === null || this.isMuted) {
+      this.stopChaseLaugh();
+      return;
+    }
+    const now = ctx.currentTime;
+    const proximity = Math.min(1, Math.max(0, (12 - distance) / 10));
+    const volume = 0.5 + 0.25 * proximity;
+    if (this.laugh) {
+      this.laugh.gain.gain.setTargetAtTime(volume, now, 0.12);
+      return;
+    }
+    if (now < this.nextLaughAt || ctx.state !== 'running') return;
+
+    const source = ctx.createBufferSource();
+    source.buffer = this.laughBuffer;
+    source.playbackRate.value = 0.94 + Math.random() * 0.12;
+    const gain = ctx.createGain();
+    gain.gain.value = volume;
+    source.connect(gain).connect(this.masterGain);
+    this.laugh = { source, gain, startedAt: now };
+    source.onended = () => {
+      source.disconnect();
+      gain.disconnect();
+      if (this.laugh?.source === source) {
+        this.laugh = null;
+        this.nextLaughAt = ctx.currentTime + 0.45 + Math.random() * 1.15;
+      }
+    };
+    source.start(now);
+  }
+
+  public getVoiceLevel(): number {
+    const voice = this.laugh ?? this.patrolVoice;
+    if (!voice || !this.ctx || this.ctx.state !== 'running' || this.isMuted) return 0;
+    const { source, startedAt } = voice;
+    const time = (this.ctx.currentTime - startedAt) * source.playbackRate.value;
+    return source.buffer ? voiceEnergy(source.buffer, time) : 0;
+  }
+
+  private stopChaseLaugh(): void {
+    if (!this.laugh || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    this.laugh.gain.gain.setTargetAtTime(0, now, 0.015);
+    this.laugh.source.stop(now + 0.08);
+    this.laugh = null;
+    this.nextLaughAt = now + 0.35;
+  }
+
+  /**
+   * V1.2 Evacuation loop: tries loading /audio/suona_evac.mp3 first; if unavailable,
+   * smoothly falls back to Web Audio API piercing detuned sustained suona drone + low heartbeat pulse.
+   */
+  public startEvacuationLoop(): void {
+    this.stopPatrolVoice();
+    this.stopBrideWarningMusic();
+    this.stopEvacuationLoop();
+    this.evacLoopActive = true;
+
+    if (!this.ctx || !this.masterGain) return;
+    this.nextLaughAt = this.ctx.currentTime + 0.35;
+
+    if (this.evacAudioBuffer) {
+      this.playEvacBufferLoop(this.evacAudioBuffer);
+      return;
+    }
+
+    if (this.evacAudioChecked) {
+      this.startEvacSynthFallback();
+      return;
+    }
+
+    // Attempt to fetch /audio/suona_evac.mp3 (relative ./audio/suona_evac.mp3 works on GitHub Pages too)
+    this.evacAudioChecked = true;
+    void (async () => {
+      try {
+        const res = await fetch('./audio/suona_evac.mp3');
+        const ct = res.headers.get('content-type') || '';
+        if (!res.ok || ct.includes('text/html')) {
+          throw new Error('suona_evac.mp3 not found');
+        }
+        const buf = await res.arrayBuffer();
+        if (!this.ctx) return;
+        const decoded = await this.ctx.decodeAudioData(buf);
+        this.evacAudioBuffer = decoded;
+        if (this.evacLoopActive) {
+          this.playEvacBufferLoop(decoded);
+        }
+      } catch {
+        if (this.evacLoopActive) {
+          this.startEvacSynthFallback();
+        }
+      }
+    })();
+  }
+
+  private playEvacBufferLoop(buffer: AudioBuffer): void {
+    if (!this.ctx || !this.masterGain) return;
+    const src = this.ctx.createBufferSource();
+    src.buffer = buffer;
+    src.loop = true;
+
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(0.001, this.ctx.currentTime);
+    gain.gain.linearRampToValueAtTime(0.75, this.ctx.currentTime + 1.2);
+
+    src.connect(gain);
+    gain.connect(this.masterGain);
+    src.start(0);
+
+    this.evacBufferSource = src;
+    this.evacGainNode = gain;
+  }
+
+  private startEvacSynthFallback(): void {
+    if (!this.ctx || !this.masterGain) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+
+    const bus = ctx.createGain();
+    bus.gain.setValueAtTime(0.0001, now);
+    bus.gain.linearRampToValueAtTime(0.24, now + 1.4);
+    bus.connect(this.masterGain);
+    this.evacGainNode = bus;
+
+    // Piercing detuned dual-reed sustained drone (slightly out-of-tune eerie suona long hold)
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = 1180;
+    filter.Q.value = 3.2;
+
+    const lfo = ctx.createOscillator();
+    lfo.type = 'sine';
+    lfo.frequency.value = 5.4;
+    const lfoGain = ctx.createGain();
+    lfoGain.gain.value = 14;
+    lfo.connect(lfoGain);
+
+    // Slow eerie pitch drift LFO for off-key dragging suona dread
+    const driftLfo = ctx.createOscillator();
+    driftLfo.type = 'sine';
+    driftLfo.frequency.value = 0.22;
+    const driftGain = ctx.createGain();
+    driftGain.gain.value = 22;
+    driftLfo.connect(driftGain);
+
+    const osc1 = ctx.createOscillator();
+    osc1.type = 'sawtooth';
+    osc1.frequency.value = 587.3; // D5
+    const osc2 = ctx.createOscillator();
+    osc2.type = 'sawtooth';
+    osc2.frequency.value = 602.0; // Intentionally sharp dissonant detune!
+
+    lfoGain.connect(osc1.frequency);
+    lfoGain.connect(osc2.frequency);
+    driftGain.connect(osc2.frequency);
+
+    const droneGain = ctx.createGain();
+    droneGain.gain.value = 0.38;
+
+    osc1.connect(filter);
+    osc2.connect(filter);
+    filter.connect(droneGain);
+    droneGain.connect(bus);
+
+    // Deep continuous ominous heartbeat sub-drone (55 Hz pulsed by 1.35 Hz LFO)
+    const subOsc = ctx.createOscillator();
+    subOsc.type = 'sine';
+    subOsc.frequency.value = 52;
+    const subPulseLfo = ctx.createOscillator();
+    subPulseLfo.type = 'sine';
+    subPulseLfo.frequency.value = 1.35;
+    const subPulseDepth = ctx.createGain();
+    subPulseDepth.gain.value = 0.28;
+    const subGain = ctx.createGain();
+    subGain.gain.value = 0.34;
+    subPulseLfo.connect(subPulseDepth);
+    subPulseDepth.connect(subGain.gain);
+    subOsc.connect(subGain);
+    subGain.connect(bus);
+
+    const oscs = [osc1, osc2, lfo, driftLfo, subOsc, subPulseLfo];
+    for (const o of oscs) o.start(now);
+
+    this.evacSynthOscs = oscs;
+    this.evacSynthNodes = [bus, filter, lfoGain, driftGain, droneGain, subPulseDepth, subGain];
+  }
+
+  public stopEvacuationLoop(): void {
+    this.evacLoopActive = false;
+    this.stopChaseLaugh();
+    if (this.evacBufferSource) {
+      try {
+        this.evacBufferSource.stop();
+        this.evacBufferSource.disconnect();
+      } catch {
+        // Ignore
+      }
+      this.evacBufferSource = null;
+    }
+    for (const o of this.evacSynthOscs) {
+      try {
+        o.stop();
+        o.disconnect();
+      } catch {
+        // Ignore
+      }
+    }
+    this.evacSynthOscs = [];
+    for (const n of this.evacSynthNodes) {
+      try {
+        n.disconnect();
+      } catch {
+        // Ignore
+      }
+    }
+    this.evacSynthNodes = [];
+    if (this.evacGainNode) {
+      try {
+        this.evacGainNode.disconnect();
+      } catch {
+        // Ignore
+      }
+      this.evacGainNode = null;
+    }
+  }
+
+  /**
+   * Ghost-Wall spatial loop trigger SFX: eerie Chinese bronze gong crash + sinister ghostly chuckle.
+   */
+  public playGhostWallLoop(): void {
+    if (!this.ctx || !this.masterGain) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+
+    // Heavy ominous downward-gliding bronze gong
+    for (const [f0, f1, g] of [
+      [320, 265, 0.34],
+      [485, 412, 0.22],
+      [760, 680, 0.14],
+    ]) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(f0, now);
+      osc.frequency.exponentialRampToValueAtTime(f1, now + 1.2);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(g, now + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.25);
+      osc.connect(gain);
+      gain.connect(this.masterGain);
+      osc.start(now);
+      osc.stop(now + 1.3);
+    }
+
+    // Eerie whispered ghostly laugh syllables ("he-he-he...") using formant-filtered noise + breathy pitch
+    if (this.noiseBuffer) {
+      const syllables = [0.12, 0.3, 0.48, 0.68];
+      syllables.forEach((offset, idx) => {
+        const t = now + offset;
+        const src = ctx.createBufferSource();
+        src.buffer = this.noiseBuffer!;
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(1050 - idx * 85, t);
+        bp.Q.value = 6.5;
+
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(0.28, t + 0.035);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
+
+        src.connect(bp);
+        bp.connect(g);
+        g.connect(this.masterGain!);
+        src.start(t, Math.random() * 2, 0.16);
+      });
+    }
+  }
+
+  /**
+   * Shrill eerie female ghost laugh when grabbing a fake bridal shoe in the West Wing.
+   */
+  public playFakeShoeLaugh(): void {
+    if (!this.ctx || !this.masterGain) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+
+    const syllables = [
+      { t: 0.0, f0: 980, f1: 720, d: 0.16 },
+      { t: 0.17, f0: 1120, f1: 780, d: 0.16 },
+      { t: 0.34, f0: 1240, f1: 820, d: 0.18 },
+      { t: 0.54, f0: 1080, f1: 580, d: 0.32 },
+    ];
+    for (const s of syllables) {
+      const osc = ctx.createOscillator();
+      const filter = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(s.f0, now + s.t);
+      osc.frequency.exponentialRampToValueAtTime(s.f1, now + s.t + s.d);
+
+      filter.type = 'bandpass';
+      filter.frequency.value = 1450;
+      filter.Q.value = 4.2;
+
+      gain.gain.setValueAtTime(0.0001, now + s.t);
+      gain.gain.linearRampToValueAtTime(0.14, now + s.t + 0.025);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + s.t + s.d);
+
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.masterGain);
+      osc.start(now + s.t);
+      osc.stop(now + s.t + s.d + 0.03);
+    }
+  }
+
+  /**
+   * Subtle flame whoosh when lighting one of the East Wing red candles.
+   */
+  public playCandleLight(): void {
+    if (!this.ctx || !this.masterGain || !this.noiseBuffer) return;
+    const now = this.ctx.currentTime;
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(1400, now);
+    bp.frequency.exponentialRampToValueAtTime(520, now + 0.22);
+    bp.Q.value = 1.6;
+
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.24, now + 0.03);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+
+    src.connect(bp);
+    bp.connect(gain);
+    gain.connect(this.masterGain);
+    src.start(now, Math.random() * 2, 0.28);
+  }
+
+  /**
+   * Metallic lock click + wooden door creak when unlocking a wing door.
+   */
+  public playDoorUnlock(): void {
+    if (!this.ctx || !this.masterGain) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(860, now);
+    osc.frequency.exponentialRampToValueAtTime(340, now + 0.09);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.18, now + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+    osc.connect(gain);
+    gain.connect(this.masterGain);
+    osc.start(now);
+    osc.stop(now + 0.14);
+
+    this.playWoodCreak();
+  }
+
+  /**
+   * Low ominous seal thrum when the Red Threshold barrier activates or blocks exit.
+   */
+  public playBarrierHum(): void {
+    if (!this.ctx || !this.masterGain) return;
+    const now = this.ctx.currentTime;
+    this.playThump(now, 96, 36, 0.45, 0.55);
+  }
+
+  // Each recording contains one whole movement of the clapper, including its rebound.
+  public playBrideStepChime(intensity = 0.7, delaySec = 0): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.brideBellFilter || this.isMuted) return;
+    const strong = intensity > 0.5 && Math.random() < (intensity > 0.8 ? 0.65 : 0.34);
+    const buffer = strong ? this.swingBell ?? this.softBell : this.softBell ?? this.swingBell;
+    if (!buffer) return;
+
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.playbackRate.value = 0.982 + Math.random() * 0.036;
+    const gain = ctx.createGain();
+    gain.gain.value = intensity * (0.61 + Math.random() * 0.1) * (this.patrolVoice ? 0.58 : 1);
+    source.connect(gain).connect(this.brideBellFilter);
+    this.ringingBells.set(source, gain);
+    source.onended = () => {
+      this.ringingBells.delete(source);
+      source.disconnect();
+      gain.disconnect();
+    };
+    source.start(ctx.currentTime + delaySec);
+  }
+
+  private fadeBells(now: number): void {
+    for (const [source, gain] of this.ringingBells) {
+      gain.gain.setTargetAtTime(0, now, 0.025);
+      source.stop(now + 0.14);
+    }
+    this.ringingBells.clear();
+  }
+
+  /**
+   * Mystical jade/brass chime when collecting a Spirit Wedding Relic.
+   */
+  public playRelicPickup(): void {
+    if (!this.ctx || !this.masterGain) return;
+    const now = this.ctx.currentTime;
+    const freqs = [523.25, 659.25, 783.99, 1046.5];
+
+    freqs.forEach((f, idx) => {
+      if (!this.ctx || !this.masterGain) return;
+      const t = now + idx * 0.075;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(f, t);
+
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(0.14, t + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.55);
+
+      osc.connect(gain);
+      gain.connect(this.masterGain);
+      osc.start(t);
+      osc.stop(t + 0.6);
+    });
+  }
+
+  /**
+   * Resonant gong + curse-breaking shimmer when breaking the wedding ritual at the altar.
+   */
+  public playRitualBreak(): void {
+    if (!this.ctx || !this.masterGain) return;
+    const now = this.ctx.currentTime;
+    const freqs = [110, 220, 329.6, 440, 659.25];
+    freqs.forEach((f, idx) => {
+      if (!this.ctx || !this.masterGain) return;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = idx === 0 ? 'sawtooth' : 'sine';
+      osc.frequency.setValueAtTime(f, now);
+
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = 900;
+
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(idx === 0 ? 0.16 : 0.09, now + 0.04);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 2.2);
+
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.masterGain);
+      osc.start(now);
+      osc.stop(now + 2.3);
+    });
+  }
+
+  /**
+   * Relieved dawn bell chord when escaping Shen Mansion.
+   */
+  public playVictory(): void {
+    if (!this.ctx || !this.masterGain) return;
+    const now = this.ctx.currentTime;
+    const notes = [392.0, 493.88, 587.33, 783.99];
+    notes.forEach((f, idx) => {
+      if (!this.ctx || !this.masterGain) return;
+      const t = now + idx * 0.14;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(f, t);
+
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(0.14, t + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 1.8);
+
+      osc.connect(gain);
+      gain.connect(this.masterGain);
+      osc.start(t);
+      osc.stop(t + 1.9);
+    });
+  }
+
+  /**
+   * Sharp dissonant horror string sting when Shen Hongling locks eyes on the player.
+   */
+  public playSpotSting(): void {
+    if (!this.ctx || !this.masterGain) return;
+    const now = this.ctx.currentTime;
+    for (const f of [830, 880, 1245]) {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      const filter = this.ctx.createBiquadFilter();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(f, now);
+      osc.frequency.exponentialRampToValueAtTime(f * 1.12, now + 0.55);
+
+      filter.type = 'bandpass';
+      filter.frequency.value = 1600;
+      filter.Q.value = 3.2;
+
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(0.11, now + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.72);
+
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.masterGain);
+      osc.start(now);
+      osc.stop(now + 0.78);
+    }
+  }
+
+  /**
+   * High-impact ghostly screech + sub-bass boom when caught by Shen Hongling.
+   */
+  public playCaughtScreech(): void {
+    if (!this.ctx || !this.masterGain) return;
+    const now = this.ctx.currentTime;
+
+    // Sub-bass impact slam
+    this.playThump(now, 120, 26, 0.55, 0.95);
+
+    // Dissonant metallic screech cluster
+    for (const [f0, f1] of [
+      [740, 1180],
+      [790, 1255],
+      [1480, 920],
+    ]) {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      const filter = this.ctx.createBiquadFilter();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(f0, now);
+      osc.frequency.exponentialRampToValueAtTime(f1, now + 0.7);
+
+      filter.type = 'bandpass';
+      filter.frequency.value = 1400;
+      filter.Q.value = 2.0;
+
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(0.15, now + 0.025);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.85);
+
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.masterGain);
+      osc.start(now);
+      osc.stop(now + 0.9);
+    }
+  }
+
+  /**
+   * Eerie low funeral gong / dissonant chord on assimilation Game Over.
+   */
+  public playGameOver(): void {
+    if (!this.ctx || !this.masterGain) return;
+    const now = this.ctx.currentTime;
+
+    const freqs = [55, 58.5, 112, 163];
+    for (const f of freqs) {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = f < 70 ? 'sawtooth' : 'sine';
+      osc.frequency.setValueAtTime(f, now);
+      osc.frequency.exponentialRampToValueAtTime(f * 0.88, now + 2.4);
+
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = 320;
+
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.14, now + 0.05);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 2.5);
+
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.masterGain);
+
+      osc.start(now);
+      osc.stop(now + 2.6);
+    }
+  }
+}

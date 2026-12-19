@@ -1,0 +1,97 @@
+body.bride-preview {
+  background: #1c1818;
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  touch-action: auto;
+  color: #33231e;
+}
+.bride-sheet {
+  width: min(98vw, 183vh, 2160px);
+  background: radial-gradient(ellipse, #f4efdf 30%, #dbcfb7 110%);
+  box-shadow: inset 0 0 0 1px #8d7f68, 0 10px 30px #0d0909;
+  outline: 1px solid #71554285;
+  outline-offset: -0.7vw;
+  padding: 2% 1% 2.8%;
+}
+.bride-sheet header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.bride-sheet header { margin: 0 1.6%; padding-bottom: 1%; border-bottom: 1px solid #9b826e85; }
+.bride-sheet h1 { font-size: clamp(14px, 1.75vw, 32px); letter-spacing: .08em; }
+.bride-sheet h1 span { color: #8c3228; margin-left: 0.6em; }
+.bride-sheet button {
+  background: transparent;
+  color: #57352a;
+  font: 600 clamp(11px, 1.02vw, 18px) serif;
+  padding: .5em 1em;
+  cursor: pointer;
+  border: 1px solid #8d6858;
+}
+.bride-sheet button[aria-pressed=true] { color: #f9edcc; background: #702c21; }
+.bride-sheet section { position: relative; }
+.bride-sheet canvas { width: 100%; height: auto; position: relative; display: block; z-index: 1; }
+.bride-sheet .guides {
+  position: absolute;
+  inset: 5% 0.8% 9%;
+  background: repeating-linear-gradient(#8a715e48 0 1px, transparent 1px 12.5%);
+  border-bottom: 1px solid #8a715e48;
+}
+.bride-sheet .angles { display: grid; }
+.bride-sheet .angles span {
+  text-align: center;
+  font: 600 clamp(9px, 1.04vw, 20px) serif;
+  flex: 1;
+  position: relative;
+}
+.bride-sheet .angles span::before {
+  content: '';
+  position: absolute;
+  width: 84%;
+  height: 1.4vw;
+  left: 8%;
+  bottom: calc(100% + 1.34vw);
+  background: radial-gradient(ellipse, #38231a6b, transparent 70%);
+}
+.bride-sheet .portraits .angles span::before { display: none; }
+.bride-sheet footer { text-align: center; }
+@media (max-width: 680px) {
+  body.bride-preview { display: block; }
+  .bride-sheet { width: 100%; padding: 0 1% 3%; outline: none; }
+  .bride-sheet header { background: #e7dec9; margin: 0; padding: 12px 1%; position: sticky; top: 0; z-index: 2; }
+  .bride-sheet .guides, .bride-sheet .angles span::before { display: none; }
+  .bride-sheet .angles { position: absolute; inset: 0; grid-template-rows: repeat(3, 1fr); }
+  .bride-sheet .angles span { align-self: end; font-size: 13px; padding: 4px; border-bottom: 1px solid #95796259; }
+}
+
+.bride-sheet .motion-bar, .bride-sheet .motion :is(.angles, .guides) { display: none; }
+.bride-sheet:has(.motion) { width: min(98vw, 108vh, 1152px); padding: 1%; }
+.bride-sheet .motion { margin-top: 1%; }
+.bride-sheet .motion .motion-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: absolute;
+  z-index: 2;
+  inset: auto 3% 4%;
+  color: #efd6ab;
+  letter-spacing: .35em;
+  font-size: clamp(13px, 1.2vw, 20px);
+}
+.bride-sheet #voice-preview {
+  color: #efd6ab;
+  border: 1px solid #be956576;
+  background: #200f0ba6;
+  font-size: clamp(11px, 1vw, 15px);
+}
+@media (max-width: 680px) {
+  .bride-sheet header { flex-wrap: wrap; gap: 8px; }
+  .bride-sheet nav button { padding-inline: .65em; }
+  .bride-sheet:has(.motion) { width: 100%; }
+}
+@media (max-width: 680px) and (orientation: portrait) {
+  body.bride-preview:has(.motion) { display: grid; }
+  .bride-sheet .motion canvas { height: min(116vw, 76svh); object-fit: cover; }
+}

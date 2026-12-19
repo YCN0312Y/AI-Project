@@ -6,6 +6,7 @@ on:
     paths:
       - 'ZhiLinQianXian/**'
       - 'Cat/**'
+      - 'GuiXinNiang/**'
       - '.github/workflows/deploy-zhilinqianxian.yml'
   workflow_dispatch:
 
@@ -33,6 +34,12 @@ jobs:
       - name: Run tests
         run: cd ZhiLinQianXian && npm test
 
+      - name: Build GuiXinNiang
+        run: |
+          cd GuiXinNiang
+          npm ci
+          npm run build
+
       - name: Prepare static site
         run: |
           mkdir -p site
@@ -42,6 +49,8 @@ jobs:
           mkdir -p site/Cat
           cp Cat/Source/index.html site/Cat/
           cp -r Cat/Source/css Cat/Source/js Cat/Source/assets site/Cat/
+          mkdir -p site/GuiXinNiang
+          cp -r GuiXinNiang/dist/. site/GuiXinNiang/
 
       - name: Configure Pages
         uses: actions/configure-pages@v5
