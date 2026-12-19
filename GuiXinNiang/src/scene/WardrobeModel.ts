@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGroupMeshesLocal } from './SceneOptimizer';
 
 /**
  * Rich warm reddish-walnut antique wood grain Canvas texture (老红木/花梨木纹).
@@ -655,6 +656,9 @@ export function createAntiqueWardrobeModel(): {
 
   const doorPivotLeft = makeOrnateDoor(-1);
   const doorPivotRight = makeOrnateDoor(1);
+  // Batch the ~35 tiny door trim/slat/brass meshes per door into ~5 merged meshes (zero visual change!)
+  mergeGroupMeshesLocal(doorPivotLeft);
+  mergeGroupMeshesLocal(doorPivotRight);
   group.add(doorPivotLeft, doorPivotRight);
 
   return { group, doorPivotLeft, doorPivotRight };

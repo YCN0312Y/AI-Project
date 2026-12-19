@@ -437,31 +437,21 @@ export function buildMansionWings(
   westLantern.position.set(-4.85, wallH, -12.0);
   ctx.scene.add(westLantern);
 
-  const westLight = new THREE.PointLight(0xff6b38, 6.4, 14.5, 1.32);
-  westLight.position.set(-4.85, 2.72, -12.0);
+  const westLight = new THREE.PointLight(0xff6b38, 7.6, 16.5, 1.28);
+  westLight.position.set(-4.85, 2.72, -11.6);
   westLight.castShadow = false;
   ctx.scene.add(westLight);
   ctx.extraLights.push({
     light: westLight,
     baseColor: new THREE.Color(0xff6b38),
-    baseIntensity: 6.4,
+    baseIntensity: 7.6,
   });
 
-  // Wall-mounted antique bracket lantern near West Wing vanity & south wall
+  // Wall-mounted antique bracket lantern near West Wing vanity & south wall (emissive glow, no redundant PointLight)
   const westSconce = createWallSconceLanternModel();
   westSconce.position.set(-2.95, 2.38, -8.94);
   westSconce.rotation.y = Math.PI; // Faces -Z into room
   ctx.scene.add(westSconce);
-
-  const westVanityGlow = new THREE.PointLight(0xff8442, 3.0, 7.5, 1.45);
-  westVanityGlow.position.set(-4.85, 1.65, -9.55);
-  westVanityGlow.castShadow = false;
-  ctx.scene.add(westVanityGlow);
-  ctx.extraLights.push({
-    light: westVanityGlow,
-    baseColor: new THREE.Color(0xff8442),
-    baseIntensity: 3.0,
-  });
 
   // 03. Carved Thousand-Craft Wedding Canopy Bed (喜房千工床 — Hiding Spot #2: west-bed!)
   const bedCX = -6.95;
@@ -727,31 +717,21 @@ export function buildMansionWings(
   eastLantern.position.set(5.1, wallH, -11.4);
   ctx.scene.add(eastLantern);
 
-  const eastLight = new THREE.PointLight(0xff6236, 6.4, 15.0, 1.32);
-  eastLight.position.set(5.1, 2.72, -11.4);
+  const eastLight = new THREE.PointLight(0xff6236, 7.8, 16.5, 1.28);
+  eastLight.position.set(5.1, 2.72, -11.0);
   eastLight.castShadow = false;
   ctx.scene.add(eastLight);
   ctx.extraLights.push({
     light: eastLight,
     baseColor: new THREE.Color(0xff6236),
-    baseIntensity: 6.4,
+    baseIntensity: 7.8,
   });
 
-  // Wall-mounted antique lantern near East Wing entrance & wardrobe so the south half of the hall is well-lit
+  // Wall-mounted antique lantern near East Wing entrance & wardrobe (emissive glow, no redundant PointLight)
   const eastSconce = createWallSconceLanternModel();
   eastSconce.position.set(8.05, 2.38, -8.1);
   eastSconce.rotation.y = -Math.PI / 2; // Faces -X into room
   ctx.scene.add(eastSconce);
-
-  const eastSideGlow = new THREE.PointLight(0xff783c, 3.2, 8.5, 1.45);
-  eastSideGlow.position.set(6.8, 2.15, -8.1);
-  eastSideGlow.castShadow = false;
-  ctx.scene.add(eastSideGlow);
-  ctx.extraLights.push({
-    light: eastSideGlow,
-    baseColor: new THREE.Color(0xff783c),
-    baseIntensity: 3.2,
-  });
 
   // 2 Realistic Traditional Paper-Mache Attendants (纸扎童男童女) flanking the East Wing altar
   const placePaperEffigy = (x: number, z: number, kind: 'girl' | 'boy', idSuffix: string) => {

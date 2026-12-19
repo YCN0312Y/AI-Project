@@ -45,21 +45,28 @@ class GhostBrideGame {
   private exploreMode = false;
   private readonly tempCamForward = new THREE.Vector3();
 
+  private readonly maxPixelRatio: number;
+
   constructor() {
     this.canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
 
-    // Mobile-optimized Three.js WebGLRenderer (pixelRatio <= 2, no heavy post-processing)
+    const isMobile =
+      /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
+      (window.matchMedia('(pointer: coarse)').matches && !window.matchMedia('(pointer: fine)').matches);
+    // Cap DPR to 1.5 desktop / 1.35 mobile (slashes fragment fillrate by ~45% on HiDPI screens with crisp visuals)
+    this.maxPixelRatio = isMobile ? 1.35 : 1.5;
+
+    // Performance-optimized WebGLRenderer: zero 6-pass cubemap shadow maps, no MSAA overhead on mobile
     this.renderer = new THREE.WebGLRenderer({
       canvas: this.canvas,
-      antialias: true,
+      antialias: !isMobile,
       powerPreference: 'high-performance',
     });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.maxPixelRatio));
     this.renderer.setSize(window.innerWidth, window.innerHeight, false);
-    this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.enabled = false;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.05;
+    this.renderer.toneMappingExposure = 1.08;
 
     this.camera = new THREE.PerspectiveCamera(
       66,
@@ -758,7 +765,7 @@ class GhostBrideGame {
     const h = Math.max(1, window.innerHeight);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.maxPixelRatio));
     this.renderer.setSize(w, h, false);
   }
 

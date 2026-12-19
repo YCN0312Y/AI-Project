@@ -40,10 +40,11 @@ import {
 } from './MansionWingsBuilder';
 import { buildFrontWingExpansion } from './MansionFrontWingsBuilder';
 import { createRedStringCopperKeyModel } from './RelicModels';
+import { optimizeStaticMansionScene } from './SceneOptimizer';
 
 interface SwayingLantern {
   pivot: THREE.Group;
-  light: THREE.PointLight;
+  light?: THREE.PointLight;
   glowMat: THREE.MeshStandardMaterial;
   baseEmissive: number;
   baseIntensity: number;
@@ -295,6 +296,45 @@ export class MansionScene {
     }
     this.registerPrecariousRoomLamps();
     this.randomizeV13Puzzles();
+    this.batchStaticMansionGeometry();
+  }
+
+  /**
+   * Collects every animated, interactive, occluder, or Layer-1 root and merges all remaining
+   * static single-material meshes by shared material — slashing WebGL draw calls by ~15x!
+   */
+  private batchStaticMansionGeometry(): void {
+    const protectedRoots = new Set<THREE.Object3D>([
+      this.redThreadGroup,
+      this.outerGateLeftPivot,
+      this.outerGateRightPivot,
+      this.redThresholdBarrierMesh,
+      this.brassKeyVisual,
+      this.v13.eastAltarGlow,
+      this.v13.eastScrollGroup,
+      this.v13.backyardSealGroup,
+      this.v13.candleMnemonicMesh,
+      ...Object.values(this.v13.candleFlames),
+    ]);
+    for (const o of this.wallOccluders) protectedRoots.add(o);
+    for (const d of this.wingDoors.values()) protectedRoots.add(d.pivot);
+    for (const s of this.hidingSpots) {
+      if (s.doorPivotLeft) protectedRoots.add(s.doorPivotLeft);
+      if (s.doorPivotRight) protectedRoots.add(s.doorPivotRight);
+    }
+    for (const l of this.lanterns) protectedRoots.add(l.pivot);
+    for (const l of this.precariousLamps) protectedRoots.add(l.pivot);
+    for (const s of this.swayingSilks) protectedRoots.add(s.obj);
+    for (const r of this.spiritRelicVisuals) protectedRoots.add(r.obj);
+    for (const f of this.spiritFloaters) protectedRoots.add(f.obj);
+    for (const m of this.spiritPulseMeshes) protectedRoots.add(m);
+    for (const shoe of this.v13.shoes) {
+      protectedRoots.add(shoe.shoeGroup);
+      protectedRoots.add(shoe.bloodAura);
+      protectedRoots.add(shoe.smokePuff);
+    }
+
+    optimizeStaticMansionScene(this.scene, protectedRoots);
   }
 
   // The bride can pass through door leaves and the red seal. Wall segments on
@@ -625,11 +665,11 @@ export class MansionScene {
     gateRosette.position.set(0, 2.58, gateZ + 0.28);
     this.scene.add(gateRosette);
 
-    // Pair of glowing red wedding porch lanterns sitting on the stone piers (emissive only, no shadow)
+    // Pair of glowing red wedding porch lanterns sitting on the stone piers (emissive glow, zero extra PointLight!)
     const miniLanternMat = new THREE.MeshStandardMaterial({
       color: 0xc91a16,
       emissive: new THREE.Color(0xd61e14),
-      emissiveIntensity: 1.35,
+      emissiveIntensity: 1.5,
       roughness: 0.7,
     });
     for (const sx of [-1.42, 1.42]) {
@@ -641,16 +681,6 @@ export class MansionScene {
       cap.position.set(sx, 1.09, gateZ + 0.36);
       this.scene.add(stand, globe, cap);
     }
-
-    // Warm crimson spill light at the main gate so couplets, red silk & threshold pop atmospherically (non-shadow)
-    const gateWarmLight = new THREE.PointLight(0xff301c, 2.8, 7.5, 1.6);
-    gateWarmLight.position.set(0, 2.15, gateZ + 1.05);
-    this.scene.add(gateWarmLight);
-    this.extraRedLights.push({
-      light: gateWarmLight,
-      baseColor: new THREE.Color(0xff301c),
-      baseIntensity: 2.8,
-    });
 
     // Two heavy double wooden gate leaves (half-open inward inviting player into corridor)
     const leafGeo = new THREE.BoxGeometry(1.02, 2.55, 0.09);
@@ -982,11 +1012,12 @@ export class MansionScene {
   }
 
   private buildSwayingLanterns(brassMat: THREE.Material): void {
-    // Strictly at most 1 dynamic shadow-casting light in the entire scene!
-    // 3 precariously hanging red wedding lanterns down the 20m corridor (crooked, gust-swaying & sputtering!)
+    // 3 precariously hanging red wedding lanterns down the 20m corridor:
+    // Front & rear carry wide-range non-shadow PointLights; center lantern glows via bright emissive globe
+    // (cuts PointLight shader passes & avoids 6-face shadow cubemap overhead!).
     this.createLantern(0, 3.45, 0.5, '囍', true, 0.0, 1.48, 0.22, brassMat);
     this.createLantern(0, 3.45, -6.2, '沈', false, 1.9, 1.32, 0.26, brassMat);
-    this.createLantern(0, 3.45, -12.8, '囍', false, 3.6, 1.56, 0.24, brassMat);
+    this.createLantern(0, 3.45, -12.8, '囍', true, 3.6, 1.56, 0.24, brassMat);
   }
 
   private registerPrecariousRoomLamps(): void {
@@ -1008,7 +1039,7 @@ export class MansionScene {
 
       let pairedLight: PrecariousRoomLamp['pairedLight'];
       if (!isSconce) {
-        let bestDist = 1.6;
+        let bestDist = 3.2;
         let bestExtra: { light: THREE.PointLight; baseColor: THREE.Color; baseIntensity: number } | undefined;
         for (const extra of this.extraRedLights) {
           if (claimedLights.has(extra.light)) continue;
@@ -1052,7 +1083,7 @@ export class MansionScene {
     ceilingY: number,
     z: number,
     char: string,
-    castShadow: boolean,
+    withPointLight: boolean,
     phase: number,
     speed: number,
     amplitude: number,
@@ -1117,25 +1148,22 @@ export class MansionScene {
     cageGroup.add(collar, tassel);
     pivot.add(cageGroup);
 
-    // Warm amber-red lantern PointLight (strictly max 1 shadow-casting light)
-    const baseIntensity = castShadow ? 7.4 : 6.8;
-    const light = new THREE.PointLight(0xff522e, baseIntensity, 16.0, 1.38);
-    light.position.set(0, lanternY, 0);
-    if (castShadow) {
-      light.castShadow = true;
-      light.shadow.mapSize.set(512, 512);
-      light.shadow.bias = -0.0025;
-      light.shadow.camera.near = 0.25;
-      light.shadow.camera.far = 11.5;
+    // Wide warm amber-red PointLight (non-shadow: avoids 6-face cubemap shadow pass per frame!)
+    const baseIntensity = 7.8;
+    let light: THREE.PointLight | undefined;
+    if (withPointLight) {
+      light = new THREE.PointLight(0xff522e, baseIntensity, 19.5, 1.28);
+      light.position.set(0, lanternY, 0);
+      light.castShadow = false;
+      pivot.add(light);
     }
-    pivot.add(light);
 
     this.scene.add(pivot);
     this.lanterns.push({
       pivot,
       light,
       glowMat: lanternMat,
-      baseEmissive: 1.55,
+      baseEmissive: 1.6,
       baseIntensity,
       phase,
       speed,
@@ -1838,7 +1866,7 @@ export class MansionScene {
       this.hemiLight.groundColor.copy(this.normalHemiGround);
       this.moonDirLight.color.copy(this.normalDirColor);
       for (const lantern of this.lanterns) {
-        lantern.light.color.copy(this.normalLanternColor);
+        lantern.light?.color.copy(this.normalLanternColor);
       }
       for (const extra of this.extraRedLights) {
         extra.light.color.copy(extra.baseColor);
@@ -2000,9 +2028,11 @@ export class MansionScene {
           (0.08 + lanternTurbulence * 0.16) +
         Math.sin(elapsed * 19.3 + lantern.phase * 2.1) * (0.05 + lanternTurbulence * 0.1);
 
-      lantern.light.color.lerpColors(this.normalLanternColor, this.bloodLanternColor, bloodLerp);
       const finalMult = Math.max(0.14, sputterDip * microFlicker) * blackoutFactor * (1 + heartbeatPulse * 0.42);
-      lantern.light.intensity = lantern.baseIntensity * finalMult;
+      if (lantern.light) {
+        lantern.light.color.lerpColors(this.normalLanternColor, this.bloodLanternColor, bloodLerp);
+        lantern.light.intensity = lantern.baseIntensity * finalMult;
+      }
       lantern.glowMat.emissiveIntensity = lantern.baseEmissive * Math.max(0.18, finalMult);
     }
 

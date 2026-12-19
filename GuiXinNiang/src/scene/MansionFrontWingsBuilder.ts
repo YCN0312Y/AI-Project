@@ -677,22 +677,21 @@ export function buildFrontWingExpansion(
     occluder: true,
   });
 
-  // Two traditional hanging hexagonal palace lanterns illuminating the spacious merged West Parlor (non-shadow!)
+  // Two hanging hexagonal palace lanterns sharing 1 central warm PointLight (cuts PBR shader light count!)
   for (const lz of [-5.2, 0.4]) {
     const hallLantern = createPalaceLanternModel();
     hallLantern.position.set(-5.0, wallH, lz);
     ctx.scene.add(hallLantern);
-
-    const hallLight = new THREE.PointLight(0xff6b38, 5.8, 14.5, 1.35);
-    hallLight.position.set(-5.0, 2.72, lz);
-    hallLight.castShadow = false;
-    ctx.scene.add(hallLight);
-    ctx.extraLights.push({
-      light: hallLight,
-      baseColor: new THREE.Color(0xff6b38),
-      baseIntensity: 5.8,
-    });
   }
+  const hallLight = new THREE.PointLight(0xff6b38, 8.0, 18.5, 1.25);
+  hallLight.position.set(-5.0, 2.74, -2.4);
+  hallLight.castShadow = false;
+  ctx.scene.add(hallLight);
+  ctx.extraLights.push({
+    light: hallLight,
+    baseColor: new THREE.Color(0xff6b38),
+    baseIntensity: 8.0,
+  });
 
   // Furnish the open merged West Hall as a chaotic ransacked Chinese Wedding Guest Parlor (凌乱喜宴会客厅)!
   buildChaoticGuestParlor(ctx, mats);
@@ -773,30 +772,20 @@ export function buildFrontWingExpansion(
   kitLantern.position.set(5.1, wallH, -1.3);
   ctx.scene.add(kitLantern);
 
-  const kitLight = new THREE.PointLight(0xff743a, 6.4, 15.0, 1.32);
-  kitLight.position.set(5.1, 2.74, -1.3);
+  const kitLight = new THREE.PointLight(0xff743a, 7.6, 16.5, 1.28);
+  kitLight.position.set(5.35, 2.74, -1.3);
   kitLight.castShadow = false;
   ctx.scene.add(kitLight);
   ctx.extraLights.push({
     light: kitLight,
     baseColor: new THREE.Color(0xff743a),
-    baseIntensity: 6.4,
+    baseIntensity: 7.6,
   });
 
   const kitSconce = createWallSconceLanternModel();
   kitSconce.position.set(8.05, 2.4, 1.85);
   kitSconce.rotation.y = -Math.PI / 2;
   ctx.scene.add(kitSconce);
-
-  const stoveGlow = new THREE.PointLight(0xff5a22, 2.8, 6.5, 1.5);
-  stoveGlow.position.set(6.5, 0.85, -1.2);
-  stoveGlow.castShadow = false;
-  ctx.scene.add(stoveGlow);
-  ctx.extraLights.push({
-    light: stoveGlow,
-    baseColor: new THREE.Color(0xff5a22),
-    baseIntensity: 2.8,
-  });
 
   // 1. Centerpiece Brick Earth Stove with Twin Iron Woks (东墙大土灶台) at (7.48, 0, -1.2)
   const stove = createChineseEarthStoveModel(mats.brickMat, mats.darkWoodMat);

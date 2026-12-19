@@ -100,11 +100,13 @@ export class GhostBrideAI {
   private alertBoost = 1.0;
   private readonly startZ = -15.0;
 
-  // Human-like 120° vision cone + rear awareness raycaster (reused, zero GC)
+  // Human-like 120° vision cone + rear awareness raycaster (reused, zero GC, 10Hz cached)
   private readonly losRaycaster = new THREE.Raycaster();
   private readonly losOrigin = new THREE.Vector3();
   private readonly losTarget = new THREE.Vector3();
   private readonly losDir = new THREE.Vector3();
+  private losCacheTimer = 0;
+  private losCachedResult = false;
 
   // 5 full-map search routes covering ALL 7 zones (Main Corridor, West Wing, East Wing,
   // Guest Parlor A, Old Kitchen B, Backyard AND Front Courtyard!) cleanly aligned with doorways.
@@ -226,13 +228,9 @@ export class GhostBrideAI {
     this.tasselLeft = portrait.left;
     this.tasselRight = portrait.right;
 
-    this.faceLight = new THREE.PointLight(0xc4d4e0, 0.34, 2.3, 1.8);
+    this.faceLight = new THREE.PointLight(0xc4d4e0, 0.42, 2.8, 1.75);
     this.faceLight.position.set(0, 0.14, 0.56);
     this.headGroup.add(this.faceLight);
-
-    const auraLight = new THREE.PointLight(0xa81218, 0.68, 4.2, 1.7);
-    auraLight.position.set(0, 0.86, -0.45);
-    this.model.add(auraLight);
 
     this.group.visible = false;
     this.group.position.set(0, 0.0, this.startZ);
@@ -549,22 +547,37 @@ export class GhostBrideAI {
 
   /**
    * Checks real 3D line-of-sight between Ghost Bride's eyes and the player against all solid walls.
+   * Uses a 10Hz (0.10s) cache to avoid running ~50 mesh ray intersections every single frame.
    */
   private hasLineOfSight(playerPos: THREE.Vector3, wallOccluders: THREE.Object3D[]): boolean {
-    if (!this.hasClearSight(playerPos)) return false;
-    if (wallOccluders.length === 0) return true;
+    if (!this.hasClearSight(playerPos)) {
+      this.losCachedResult = false;
+      return false;
+    }
+    if (wallOccluders.length === 0) {
+      this.losCachedResult = true;
+      return true;
+    }
+    if (this.losCacheTimer > 0) {
+      return this.losCachedResult;
+    }
+    this.losCacheTimer = 0.1;
     this.losOrigin.set(this.group.position.x, 1.56 + this.altitude, this.group.position.z);
     this.losTarget.set(playerPos.x, Math.max(0.5, playerPos.y - 0.1), playerPos.z);
     this.losDir.subVectors(this.losTarget, this.losOrigin);
     const len = this.losDir.length();
-    if (len < 0.35) return true;
+    if (len < 0.35) {
+      this.losCachedResult = true;
+      return true;
+    }
     this.losDir.divideScalar(len);
 
     this.losRaycaster.set(this.losOrigin, this.losDir);
     this.losRaycaster.near = 0.15;
     this.losRaycaster.far = Math.max(0.2, len - 0.25);
     const hits = this.losRaycaster.intersectObjects(wallOccluders, false);
-    return hits.length === 0;
+    this.losCachedResult = hits.length === 0;
+    return this.losCachedResult;
   }
 
   /**
@@ -648,6 +661,7 @@ export class GhostBrideAI {
     const isInsideHide = Boolean(activeHidingSpot && activeHidingSpot.isInside);
 
     if (this.spotCooldown > 0) this.spotCooldown -= dt;
+    if (this.losCacheTimer > 0) this.losCacheTimer -= dt;
 
     // Use horizontal XZ distance (group.position.y is floor 0 while playerPos.y is eye height 1.62m!)
     const dist = this.group.visible
