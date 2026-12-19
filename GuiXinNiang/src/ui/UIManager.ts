@@ -127,10 +127,31 @@ export class UIManager {
 
     this.populateVeilTassels();
     this.bindButtons(callbacks);
+    this.setupWeChatHint();
     this.checkOrientation();
 
-    window.addEventListener('resize', () => this.checkOrientation());
-    window.addEventListener('orientationchange', () => this.checkOrientation());
+    const recheckOrientation = () => {
+      this.checkOrientation();
+      window.setTimeout(() => this.checkOrientation(), 150);
+      window.setTimeout(() => this.checkOrientation(), 400);
+    };
+    window.addEventListener('resize', recheckOrientation);
+    window.addEventListener('orientationchange', recheckOrientation);
+    window.screen?.orientation?.addEventListener?.('change', recheckOrientation);
+    window.visualViewport?.addEventListener('resize', recheckOrientation);
+    const landscapeMql = window.matchMedia('(orientation: landscape)');
+    landscapeMql.addEventListener?.('change', recheckOrientation);
+  }
+
+  private setupWeChatHint(): void {
+    const isInApp = /MicroMessenger|QQ\/|Weibo|DingTalk/i.test(navigator.userAgent);
+    const descEl = document.getElementById('rotate-desc');
+    const forceBtn = document.getElementById('btn-force-landscape');
+    if (isInApp && descEl) {
+      descEl.innerHTML =
+        '检测到<strong>微信 / 应用内浏览器</strong>默认锁定竖屏，旋转手机不会自动横屏。<br />请点右上角 <strong>···</strong> 选择「在浏览器打开」，或直接点下方继续竖屏游玩。';
+      if (forceBtn) forceBtn.classList.add('hidden');
+    }
   }
 
   private populateVeilTassels(): void {
@@ -155,6 +176,7 @@ export class UIManager {
     const btnRestart = document.getElementById('btn-restart')!;
     const btnVictoryRestart = document.getElementById('btn-victory-restart')!;
     const btnDismissRotate = document.getElementById('btn-dismiss-rotate')!;
+    const btnForceLandscape = document.getElementById('btn-force-landscape');
     const btnDebugEvac = document.getElementById('btn-debug-evac');
 
     btnStart.addEventListener('click', () => callbacks.onStart());
@@ -185,6 +207,29 @@ export class UIManager {
     });
 
     btnDismissRotate.addEventListener('click', () => {
+      this.rotateDismissed = true;
+      this.rotatePrompt.classList.add('hidden');
+    });
+
+    btnForceLandscape?.addEventListener('click', async () => {
+      try {
+        const docEl = document.documentElement as HTMLElement & {
+          webkitRequestFullscreen?: () => Promise<void>;
+        };
+        if (docEl.requestFullscreen) {
+          await docEl.requestFullscreen();
+        } else if (docEl.webkitRequestFullscreen) {
+          await docEl.webkitRequestFullscreen();
+        }
+        const orient = window.screen?.orientation as ScreenOrientation & {
+          lock?: (mode: string) => Promise<void>;
+        };
+        if (orient?.lock) {
+          await orient.lock('landscape');
+        }
+      } catch {
+        // Fallback: dismiss overlay cleanly if browser blocks orientation lock
+      }
       this.rotateDismissed = true;
       this.rotatePrompt.classList.add('hidden');
     });
@@ -252,8 +297,16 @@ export class UIManager {
       this.rotatePrompt.classList.add('hidden');
       return;
     }
-    const isPortrait = window.innerHeight > window.innerWidth;
-    this.rotatePrompt.classList.toggle('hidden', !isPortrait);
+    const screenOrientType = window.screen?.orientation?.type ?? '';
+    const legacyAngle = (window as Window & { orientation?: number }).orientation;
+    const vw = window.visualViewport?.width ?? window.innerWidth;
+    const vh = window.visualViewport?.height ?? window.innerHeight;
+    const isLandscape =
+      vw >= vh ||
+      screenOrientType.startsWith('landscape') ||
+      window.matchMedia('(orientation: landscape)').matches ||
+      (typeof legacyAngle === 'number' && Math.abs(legacyAngle) === 90);
+    this.rotatePrompt.classList.toggle('hidden', isLandscape);
   }
 
   public setExploreModeState(explore: boolean, brightLight: boolean): void {

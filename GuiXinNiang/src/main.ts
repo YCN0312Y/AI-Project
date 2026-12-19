@@ -146,7 +146,14 @@ class GhostBrideGame {
       }
     });
 
-    window.addEventListener('resize', () => this.handleResize());
+    const onViewportResize = () => {
+      this.handleResize();
+      window.setTimeout(() => this.handleResize(), 150);
+      window.setTimeout(() => this.handleResize(), 400);
+    };
+    window.addEventListener('resize', onViewportResize);
+    window.addEventListener('orientationchange', onViewportResize);
+    window.visualViewport?.addEventListener('resize', onViewportResize);
 
     this.ui.setPhase('title');
     if (import.meta.env.DEV && new URLSearchParams(window.location.search).get('explore') === '1') {

@@ -1082,3 +1082,28 @@ body.touch-mode #message-toast {
     height: 72px;
   }
 }
+
+/* Portrait phone layout: arrange 4 action buttons in a neat 2x2 cluster so they never crowd the joystick */
+@media (max-width: 520px) and (orientation: portrait) {
+  .touch-actions {
+    display: grid;
+    grid-template-columns: repeat(2, auto);
+    align-items: center;
+    justify-items: center;
+    gap: 10px;
+    right: max(12px, env(safe-area-inset-right));
+    bottom: max(18px, env(safe-area-inset-bottom));
+  }
+  .touch-btn {
+    width: 62px;
+    height: 62px;
+  }
+  .touch-btn-jump {
+    width: 58px;
+    height: 58px;
+  }
+  .touch-btn-veil {
+    width: 70px;
+    height: 70px;
+  }
+}
