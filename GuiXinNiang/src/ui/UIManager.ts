@@ -240,6 +240,44 @@ export class UIManager {
       this.muteBtn.textContent = muted ? '音效：关' : '音效：开';
     });
 
+    const btnFullscreen = document.getElementById('btn-fullscreen') as HTMLButtonElement | null;
+    if (btnFullscreen) {
+      const docEl = document.documentElement as HTMLElement & {
+        webkitRequestFullscreen?: () => Promise<void>;
+      };
+      const doc = document as Document & {
+        webkitExitFullscreen?: () => Promise<void>;
+        webkitFullscreenElement?: Element | null;
+      };
+      const canFullscreen = Boolean(docEl.requestFullscreen || docEl.webkitRequestFullscreen);
+      if (!canFullscreen) {
+        btnFullscreen.classList.add('hidden');
+      } else {
+        const syncFsLabel = () => {
+          const isFs = Boolean(document.fullscreenElement || doc.webkitFullscreenElement);
+          btnFullscreen.textContent = isFs ? '退出全屏' : '全屏';
+        };
+        document.addEventListener('fullscreenchange', syncFsLabel);
+        btnFullscreen.addEventListener('touchstart', (e) => e.stopPropagation());
+        btnFullscreen.addEventListener('click', async (e) => {
+          e.stopPropagation();
+          try {
+            const isFs = Boolean(document.fullscreenElement || doc.webkitFullscreenElement);
+            if (isFs) {
+              if (document.exitFullscreen) await document.exitFullscreen();
+              else if (doc.webkitExitFullscreen) await doc.webkitExitFullscreen();
+            } else {
+              if (docEl.requestFullscreen) await docEl.requestFullscreen();
+              else if (docEl.webkitRequestFullscreen) await docEl.webkitRequestFullscreen();
+            }
+          } catch {
+            // Ignore browser fullscreen denial
+          }
+          syncFsLabel();
+        });
+      }
+    }
+
     // Touch action buttons (prevent canvas touch look/joystick interference)
     const stopAndRun = (el: HTMLElement, fn: () => void) => {
       el.addEventListener(
