@@ -98,6 +98,7 @@ export class MansionScene {
   private redThresholdBarrierCollider!: AABB;
   private thresholdSealed = false;
   private brassKeyVisual!: THREE.Group;
+  private redVeilPickupVisual!: THREE.Group;
 
   private readonly lanterns: SwayingLantern[] = [];
   private readonly precariousLamps: PrecariousRoomLamp[] = [];
@@ -254,6 +255,7 @@ export class MansionScene {
     this.buildWeddingProps(darkWoodMat, redLacquerMat, brassMat);
     this.buildEndBridalDoor(redLacquerMat, darkWoodMat, courtyardBrickMat, plasterMat, brassMat);
     this.buildEvacuationRedThread();
+    this.buildEntranceRedVeilPickup(darkWoodMat, redLacquerMat, brassMat);
     this.buildBrassKeyItem();
     this.buildHiddenBloodClues();
 
@@ -330,6 +332,7 @@ export class MansionScene {
       this.outerGateLeftPivot,
       this.outerGateRightPivot,
       this.redThresholdBarrierMesh,
+      this.redVeilPickupVisual,
       this.brassKeyVisual,
       this.v13.eastAltarGlow,
       this.v13.eastScrollGroup,
@@ -1632,6 +1635,175 @@ export class MansionScene {
   }
 
   /**
+   * Builds a carved bridal offering stool right outside the Shen Mansion entrance doorway
+   * holding the pickable 3D Embroidered Red Bridal Veil (大红盖头), so players must pick it up first!
+   */
+  private buildEntranceRedVeilPickup(
+    darkWoodMat: THREE.Material,
+    redLacquerMat: THREE.Material,
+    brassMat: THREE.Material
+  ): void {
+    const sx = -1.52;
+    const sz = 4.48;
+
+    // 1. Small antique carved lacquer offering stool beside the left entrance jamb (jumpable!)
+    const stool = new THREE.Group();
+    stool.position.set(sx, 0, sz);
+    const topSlab = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.055, 0.58), redLacquerMat);
+    topSlab.position.y = 0.51;
+    stool.add(topSlab);
+    for (const lx of [-0.23, 0.23]) {
+      for (const lz of [-0.23, 0.23]) {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.5, 0.055), darkWoodMat);
+        leg.position.set(lx, 0.25, lz);
+        stool.add(leg);
+      }
+    }
+    for (const lz of [-0.23, 0.23]) {
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.036, 0.036), darkWoodMat);
+      bar.position.set(0, 0.14, lz);
+      stool.add(bar);
+    }
+    this.scene.add(stool);
+    this.colliders.push({
+      id: 'entrance-veil-stool',
+      minX: sx - 0.31,
+      maxX: sx + 0.31,
+      minZ: sz - 0.31,
+      maxZ: sz + 0.31,
+      maxY: 0.54,
+    });
+
+    // 2. Hand-painted embroidered crimson bridal silk square texture with golden border & "囍" motif!
+    const canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 256;
+    const ctx = canvas.getContext('2d')!;
+    const bg = ctx.createRadialGradient(128, 128, 18, 128, 128, 165);
+    bg.addColorStop(0, '#c4121b');
+    bg.addColorStop(0.7, '#940a11');
+    bg.addColorStop(1, '#580408');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, 256, 256);
+
+    ctx.strokeStyle = 'rgba(255, 180, 120, 0.08)';
+    ctx.lineWidth = 1;
+    for (let i = 0; i < 256; i += 6) {
+      ctx.beginPath();
+      ctx.moveTo(0, i);
+      ctx.lineTo(256, i);
+      ctx.stroke();
+    }
+
+    ctx.strokeStyle = '#e5be62';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(14, 14, 228, 228);
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(26, 26, 204, 204);
+
+    ctx.fillStyle = '#f2d27c';
+    for (const [cx, cy] of [
+      [34, 34],
+      [222, 34],
+      [34, 222],
+      [222, 222],
+    ]) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, 6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.strokeStyle = '#e5be62';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(128, 128, 56, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = '#f0cc72';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = 'bold 68px "STKaiti", "SimSun", serif';
+    ctx.fillText('囍', 128, 132);
+
+    const veilTex = new THREE.CanvasTexture(canvas);
+    veilTex.colorSpace = THREE.SRGBColorSpace;
+    const veilSilkMat = new THREE.MeshStandardMaterial({
+      map: veilTex,
+      emissive: new THREE.Color(0x5a060b),
+      emissiveMap: veilTex,
+      emissiveIntensity: 0.72,
+      roughness: 0.58,
+      metalness: 0.14,
+      side: THREE.DoubleSide,
+    });
+
+    // 3. Softly draped 3D Red Bridal Veil cloth with folded drape & 4 hanging golden-bead tassels!
+    const veilGroup = new THREE.Group();
+    veilGroup.position.set(sx, 0.56, sz);
+    veilGroup.rotation.y = 0.34;
+
+    const clothGeo = new THREE.PlaneGeometry(0.46, 0.46, 10, 10);
+    clothGeo.rotateX(-Math.PI / 2);
+    const pos = clothGeo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const vx = pos.getX(i);
+      const vz = pos.getZ(i);
+      const distEdge = Math.max(Math.abs(vx), Math.abs(vz));
+      const wave =
+        Math.sin(vx * 18) * 0.012 +
+        Math.cos(vz * 16) * 0.01 +
+        Math.max(0, 0.028 - distEdge * 0.11);
+      const drop = distEdge > 0.18 ? -(distEdge - 0.18) * 0.42 : 0;
+      pos.setY(i, wave + drop);
+    }
+    clothGeo.computeVertexNormals();
+    const clothMesh = new THREE.Mesh(clothGeo, veilSilkMat);
+    veilGroup.add(clothMesh);
+
+    const tasselMat = new THREE.MeshStandardMaterial({
+      color: 0xc9141d,
+      emissive: 0x3a0408,
+      emissiveIntensity: 0.45,
+      roughness: 0.7,
+    });
+    for (const cx of [-0.22, 0.22]) {
+      for (const cz of [-0.22, 0.22]) {
+        const bead = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 8), brassMat);
+        bead.position.set(cx, -0.025, cz);
+        const tassel = new THREE.Mesh(new THREE.ConeGeometry(0.016, 0.085, 8), tasselMat);
+        tassel.position.set(cx, -0.072, cz);
+        veilGroup.add(bead, tassel);
+      }
+    }
+
+    const auraRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.24, 0.28, 24),
+      new THREE.MeshBasicMaterial({
+        color: 0xff4038,
+        transparent: true,
+        opacity: 0.55,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      })
+    );
+    auraRing.rotation.x = -Math.PI / 2;
+    auraRing.position.y = -0.012;
+    veilGroup.add(auraRing);
+
+    this.scene.add(veilGroup);
+    this.redVeilPickupVisual = veilGroup;
+
+    this.interactables.push({
+      id: 'pickup-red-veil',
+      type: 'veil-item',
+      label: '拾取【大红盖头】',
+      position: new THREE.Vector3(sx, 0.65, sz),
+      radius: 2.35,
+      object: veilGroup,
+      message: '你拾起了大宅门口遗落的【大红盖头】！按 [F]（或点【红盖头】）即可披上，窥破虚妄幻境！',
+    });
+  }
+
+  /**
    * V1.3 Functional Key Item: 红绳铜钥匙 (LAYER_SPIRIT on left dowry chest).
    * Unlocks the West Wing door & raises the Red Threshold seal barrier!
    */
@@ -1962,8 +2134,9 @@ export class MansionScene {
     }
 
     this.brassKeyVisual.visible = true;
+    this.redVeilPickupVisual.visible = true;
     for (const item of this.interactables) {
-      if (item.type === 'relic' || item.type === 'key-item') {
+      if (item.type === 'relic' || item.type === 'key-item' || item.type === 'veil-item') {
         item.collected = false;
         item.disabled = item.id === 'relic-scroll';
         if (item.object) {
@@ -2246,6 +2419,10 @@ export class MansionScene {
     for (const f of this.spiritFloaters) {
       f.obj.position.y = f.baseY + Math.sin(elapsed * 1.2 + f.phase) * 0.16;
       f.obj.rotation.y = elapsed * 0.45 + f.phase;
+    }
+
+    if (this.redVeilPickupVisual?.visible) {
+      this.redVeilPickupVisual.position.y = 0.565 + Math.sin(elapsed * 2.2) * 0.016;
     }
 
     for (const r of this.spiritRelicVisuals) {

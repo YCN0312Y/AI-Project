@@ -35,6 +35,7 @@ class GhostBrideGame {
   private autoRestartRemaining = 0;
 
   // V1.3 Chain-Puzzle State
+  private hasRedVeil = false;
   private hasBrassKey = false;
   private westUnlocked = false;
   private readonly collectedRelics = new Set<RelicId>();
@@ -207,6 +208,13 @@ class GhostBrideGame {
 
     // Unlock all rooms & reveal altar scroll so the user can freely inspect every room and prop!
     this.mansion.unlockAllForExplore();
+    this.hasRedVeil = true;
+    const veilPickup = this.mansion.interactables.find((i) => i.type === 'veil-item');
+    if (veilPickup) {
+      veilPickup.collected = true;
+      veilPickup.disabled = true;
+      if (veilPickup.object) veilPickup.object.visible = false;
+    }
     this.mansion.inspectLightMode = true;
     this.ui.setExploreModeState(true, true);
 
@@ -227,6 +235,7 @@ class GhostBrideGame {
 
   private syncObjectives(): void {
     this.ui.updateObjectives({
+      hasRedVeil: this.hasRedVeil,
       hasKey: this.hasBrassKey,
       westUnlocked: this.westUnlocked,
       collected: this.collectedRelics,
@@ -249,12 +258,12 @@ class GhostBrideGame {
     if (!this.controller.isTouchDevice) {
       this.controller.requestPointerLock();
       this.ui.showMessage(
-        '踏过红门槛进入沈府主长廊！按 [F] 披红盖头在左侧嫁妆箱寻找【红绳铜钥匙】开启西厢房。',
+        '沈府大门口左侧木凳上落着一方【大红盖头】——先按 [E] 拾取，再踏入宅内探查真相！',
         6500
       );
     } else {
       this.ui.showMessage(
-        '踏入主长廊，点击【红盖头】在左侧嫁妆箱寻找【红绳铜钥匙】开启西厢房！',
+        '大宅门口左侧木凳上落着一方【大红盖头】——先走近点【交互】拾取，再进入宅内！',
         6500
       );
     }
@@ -287,6 +296,7 @@ class GhostBrideGame {
     this.exploreMode = false;
     this.mansion.inspectLightMode = false;
     this.ui.setExploreModeState(false, false);
+    this.hasRedVeil = false;
     this.hasBrassKey = false;
     this.westUnlocked = false;
     this.collectedRelics.clear();
@@ -311,7 +321,7 @@ class GhostBrideGame {
     if (!this.controller.isTouchDevice) {
       this.controller.requestPointerLock();
     }
-    this.ui.showMessage('你重新回到了沈府前院……披上红盖头，寻找铜钥匙与三件冥婚信物！', 4200);
+    this.ui.showMessage('你重新回到了沈府前院……先在大门口左侧木凳拾取【大红盖头】吧！', 4200);
   }
 
   /**
@@ -361,6 +371,7 @@ class GhostBrideGame {
     this.audio.stopBrideWarningMusic();
     this.audio.stopEvacuationLoop();
 
+    this.hasRedVeil = true;
     this.hasBrassKey = true;
     this.autoRestartRemaining = 0;
     this.ui.setGameOverCountdown(null);
@@ -371,7 +382,7 @@ class GhostBrideGame {
       this.collectedRelics.add(r);
     }
     for (const item of this.mansion.interactables) {
-      if (item.type === 'relic' || item.type === 'key-item' || item.type === 'shoe-puzzle') {
+      if (item.type === 'relic' || item.type === 'key-item' || item.type === 'shoe-puzzle' || item.type === 'veil-item') {
         item.collected = true;
         item.disabled = true;
         if (item.object) item.object.visible = false;
@@ -443,6 +454,10 @@ class GhostBrideGame {
       (this.phase !== 'playing' && this.phase !== 'EVACUATION') ||
       this.evacuation.isSequenceLocked()
     ) {
+      return;
+    }
+    if (!this.hasRedVeil) {
+      this.ui.showMessage('你还没有红盖头！请先在沈府大门口左侧木凳上拾取【大红盖头】。', 3000);
       return;
     }
     const wearing = this.veil.toggle();
@@ -540,12 +555,29 @@ class GhostBrideGame {
       return;
     }
 
+    // 2.5 Entrance Red Bridal Veil pickup (must pick up before player can use Red Veil!)
+    if (target.type === 'veil-item' && !target.collected) {
+      target.collected = true;
+      target.disabled = true;
+      if (target.object) target.object.visible = false;
+      this.hasRedVeil = true;
+      this.audio.playRelicPickup();
+      this.audio.playVeilToggle(false);
+      this.syncObjectives();
+      this.ui.showMessage(
+        target.message ?? '拾取了【大红盖头】！按 [F]（或点击【红盖头】）即可披上窥破幻境！',
+        5200
+      );
+      return;
+    }
+
     // 3. Functional Key Item: 红绳铜钥匙 (seals Red Threshold barrier immediately!)
     if (target.type === 'key-item' && !target.collected) {
       target.collected = true;
       target.disabled = true;
       if (target.object) target.object.visible = false;
-      this.hasBrassKey = true;
+      this.hasRedVeil = true;
+    this.hasBrassKey = true;
 
       const dowryClue = this.mansion.interactables.find((i) => i.id === 'dowry-shoes');
       if (dowryClue) {
@@ -941,6 +973,7 @@ class GhostBrideGame {
         );
 
         this.ui.updateHUD({
+          hasRedVeil: this.hasRedVeil,
           isWearingVeil: this.veil.isWearing,
           assimilation: this.veil.assimilation,
           breathStamina: this.veil.breathStamina,
@@ -983,6 +1016,7 @@ class GhostBrideGame {
 
       this.audio.update(dt, false, 0, false);
       this.ui.updateHUD({
+        hasRedVeil: this.hasRedVeil,
         isWearingVeil: this.veil.isWearing,
         assimilation: 0,
         breathStamina: 100,
@@ -1038,6 +1072,7 @@ class GhostBrideGame {
       );
 
       this.ui.updateHUD({
+        hasRedVeil: this.hasRedVeil,
         isWearingVeil: this.veil.isWearing,
         assimilation: Math.max(this.veil.assimilation, brideStatus.suspicion * 95),
         breathStamina: this.veil.breathStamina,

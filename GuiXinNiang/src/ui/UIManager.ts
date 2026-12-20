@@ -428,6 +428,7 @@ export class UIManager {
   }
 
   public updateObjectives(params: {
+    hasRedVeil: boolean;
     hasKey: boolean;
     westUnlocked: boolean;
     collected: Set<RelicId>;
@@ -435,7 +436,7 @@ export class UIManager {
     isEvac: boolean;
     ghostWallSeen: boolean;
   }): void {
-    const { hasKey, westUnlocked, collected, ritualBroken, isEvac, ghostWallSeen } = params;
+    const { hasRedVeil, hasKey, westUnlocked, collected, ritualBroken, isEvac, ghostWallSeen } = params;
     this.pillKeyItem.classList.toggle('collected', hasKey);
     this.pillShoe.classList.toggle('collected', collected.has('shoe'));
     this.pillScroll.classList.toggle('collected', collected.has('scroll'));
@@ -447,6 +448,8 @@ export class UIManager {
         : '血夜撤离：冲出前院大门（切莫回头）';
     } else if (collected.size >= 3) {
       this.objectiveText.textContent = '返回主廊尽头拜堂喜桌提交三信物 (3/3)';
+    } else if (!hasRedVeil) {
+      this.objectiveText.textContent = '在沈府大门口左侧木凳拾取【大红盖头】';
     } else if (!hasKey) {
       this.objectiveText.textContent = '披红盖头在主廊嫁妆箱寻【红绳铜钥匙】';
     } else if (!westUnlocked) {
@@ -501,6 +504,7 @@ export class UIManager {
   }
 
   public updateHUD(params: {
+    hasRedVeil: boolean;
     isWearingVeil: boolean;
     assimilation: number;
     breathStamina: number;
@@ -509,6 +513,7 @@ export class UIManager {
     target: Interactable | null;
   }): void {
     const {
+      hasRedVeil,
       isWearingVeil,
       assimilation,
       breathStamina,
@@ -517,9 +522,10 @@ export class UIManager {
       target,
     } = params;
 
-    // Red Veil Silk & Tassel CSS overlay
+    // Red Veil Silk & Tassel CSS overlay + lock/unlock state on mobile button
     this.redVeilOverlay.classList.toggle('wearing', isWearingVeil);
     this.touchVeilBtn.classList.toggle('active', isWearingVeil);
+    this.touchVeilBtn.style.opacity = hasRedVeil ? '1' : '0.38';
 
     // Assimilation meter & creeping crimson vignette
     const pct = Math.round(assimilation);

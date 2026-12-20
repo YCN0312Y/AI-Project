@@ -44,6 +44,7 @@ export type InteractableType =
   | 'gate'
   | 'clue'
   | 'altar'
+  | 'veil-item'
   | 'key-item'
   | 'shoe-puzzle'
   | 'candle'
