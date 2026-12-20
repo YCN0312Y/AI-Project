@@ -258,12 +258,12 @@ class GhostBrideGame {
     if (!this.controller.isTouchDevice) {
       this.controller.requestPointerLock();
       this.ui.showMessage(
-        '沈府大门口左侧木凳上落着一方【大红盖头】——先按 [E] 拾取，再踏入宅内探查真相！',
+        '跨过红门槛进入大宅，左侧地板上遗落着一方【大红盖头】——先按 [E] 拾取，再窥破宅内真相！',
         6500
       );
     } else {
       this.ui.showMessage(
-        '大宅门口左侧木凳上落着一方【大红盖头】——先走近点【交互】拾取，再进入宅内！',
+        '跨过红门槛进入大宅，左侧地板上落着一方【大红盖头】——先走近点【交互】拾取！',
         6500
       );
     }
@@ -321,7 +321,7 @@ class GhostBrideGame {
     if (!this.controller.isTouchDevice) {
       this.controller.requestPointerLock();
     }
-    this.ui.showMessage('你重新回到了沈府前院……先在大门口左侧木凳拾取【大红盖头】吧！', 4200);
+    this.ui.showMessage('你重新回到了沈府前院……先跨入大门在左侧地板拾取【大红盖头】吧！', 4200);
   }
 
   /**
@@ -457,7 +457,7 @@ class GhostBrideGame {
       return;
     }
     if (!this.hasRedVeil) {
-      this.ui.showMessage('你还没有红盖头！请先在沈府大门口左侧木凳上拾取【大红盖头】。', 3000);
+      this.ui.showMessage('你还没有红盖头！请先跨过红门槛，在左侧地板上拾取【大红盖头】。', 3000);
       return;
     }
     const wearing = this.veil.toggle();

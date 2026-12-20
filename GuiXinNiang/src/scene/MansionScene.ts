@@ -1635,46 +1635,20 @@ export class MansionScene {
   }
 
   /**
-   * Builds a carved bridal offering stool right outside the Shen Mansion entrance doorway
-   * holding the pickable 3D Embroidered Red Bridal Veil (大红盖头), so players must pick it up first!
+   * Places the pickable 3D Embroidered Red Bridal Veil (大红盖头) dropped naturally
+   * on the open hardwood floor just inside the entrance, left of the red carpet (-2.35, 0.03, 0.35)!
    */
   private buildEntranceRedVeilPickup(
     darkWoodMat: THREE.Material,
     redLacquerMat: THREE.Material,
     brassMat: THREE.Material
   ): void {
-    const sx = -1.52;
-    const sz = 4.48;
+    void darkWoodMat;
+    void redLacquerMat;
+    const sx = -2.35;
+    const sz = 0.35;
 
-    // 1. Small antique carved lacquer offering stool beside the left entrance jamb (jumpable!)
-    const stool = new THREE.Group();
-    stool.position.set(sx, 0, sz);
-    const topSlab = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.055, 0.58), redLacquerMat);
-    topSlab.position.y = 0.51;
-    stool.add(topSlab);
-    for (const lx of [-0.23, 0.23]) {
-      for (const lz of [-0.23, 0.23]) {
-        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.5, 0.055), darkWoodMat);
-        leg.position.set(lx, 0.25, lz);
-        stool.add(leg);
-      }
-    }
-    for (const lz of [-0.23, 0.23]) {
-      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.036, 0.036), darkWoodMat);
-      bar.position.set(0, 0.14, lz);
-      stool.add(bar);
-    }
-    this.scene.add(stool);
-    this.colliders.push({
-      id: 'entrance-veil-stool',
-      minX: sx - 0.31,
-      maxX: sx + 0.31,
-      minZ: sz - 0.31,
-      maxZ: sz + 0.31,
-      maxY: 0.54,
-    });
-
-    // 2. Hand-painted embroidered crimson bridal silk square texture with golden border & "囍" motif!
+    // 1. Hand-painted embroidered crimson bridal silk square texture with golden border & "囍" motif!
     const canvas = document.createElement('canvas');
     canvas.width = 256;
     canvas.height = 256;
@@ -1736,24 +1710,23 @@ export class MansionScene {
       side: THREE.DoubleSide,
     });
 
-    // 3. Softly draped 3D Red Bridal Veil cloth with folded drape & 4 hanging golden-bead tassels!
+    // 2. Softly crumpled 3D Red Bridal Veil dropped directly on the entrance hardwood floor!
     const veilGroup = new THREE.Group();
-    veilGroup.position.set(sx, 0.56, sz);
-    veilGroup.rotation.y = 0.34;
+    veilGroup.position.set(sx, 0.032, sz);
+    veilGroup.rotation.y = 0.52;
 
-    const clothGeo = new THREE.PlaneGeometry(0.46, 0.46, 10, 10);
+    const clothGeo = new THREE.PlaneGeometry(0.58, 0.58, 12, 12);
     clothGeo.rotateX(-Math.PI / 2);
     const pos = clothGeo.attributes.position;
     for (let i = 0; i < pos.count; i++) {
       const vx = pos.getX(i);
       const vz = pos.getZ(i);
-      const distEdge = Math.max(Math.abs(vx), Math.abs(vz));
-      const wave =
-        Math.sin(vx * 18) * 0.012 +
-        Math.cos(vz * 16) * 0.01 +
-        Math.max(0, 0.028 - distEdge * 0.11);
-      const drop = distEdge > 0.18 ? -(distEdge - 0.18) * 0.42 : 0;
-      pos.setY(i, wave + drop);
+      const r = Math.hypot(vx, vz);
+      // Soft natural crumpled silk ripples resting gently on the floorboards (never dipping below floor!)
+      const fold =
+        Math.max(0, 0.048 - r * 0.14) +
+        (Math.sin(vx * 16 + vz * 9) * 0.5 + 0.5) * 0.022;
+      pos.setY(i, fold);
     }
     clothGeo.computeVertexNormals();
     const clothMesh = new THREE.Mesh(clothGeo, veilSilkMat);
@@ -1765,28 +1738,29 @@ export class MansionScene {
       emissiveIntensity: 0.45,
       roughness: 0.7,
     });
-    for (const cx of [-0.22, 0.22]) {
-      for (const cz of [-0.22, 0.22]) {
+    for (const cx of [-0.28, 0.28]) {
+      for (const cz of [-0.28, 0.28]) {
         const bead = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 8), brassMat);
-        bead.position.set(cx, -0.025, cz);
-        const tassel = new THREE.Mesh(new THREE.ConeGeometry(0.016, 0.085, 8), tasselMat);
-        tassel.position.set(cx, -0.072, cz);
+        bead.position.set(cx, 0.008, cz);
+        const tassel = new THREE.Mesh(new THREE.ConeGeometry(0.015, 0.085, 8), tasselMat);
+        tassel.rotation.z = cx > 0 ? -Math.PI / 2.2 : Math.PI / 2.2;
+        tassel.position.set(cx + Math.sign(cx) * 0.045, 0.004, cz);
         veilGroup.add(bead, tassel);
       }
     }
 
     const auraRing = new THREE.Mesh(
-      new THREE.RingGeometry(0.24, 0.28, 24),
+      new THREE.RingGeometry(0.32, 0.37, 24),
       new THREE.MeshBasicMaterial({
         color: 0xff4038,
         transparent: true,
-        opacity: 0.55,
+        opacity: 0.62,
         side: THREE.DoubleSide,
         depthWrite: false,
       })
     );
     auraRing.rotation.x = -Math.PI / 2;
-    auraRing.position.y = -0.012;
+    auraRing.position.y = -0.016;
     veilGroup.add(auraRing);
 
     this.scene.add(veilGroup);
@@ -1796,10 +1770,10 @@ export class MansionScene {
       id: 'pickup-red-veil',
       type: 'veil-item',
       label: '拾取【大红盖头】',
-      position: new THREE.Vector3(sx, 0.65, sz),
-      radius: 2.35,
+      position: new THREE.Vector3(sx, 0.25, sz),
+      radius: 2.55,
       object: veilGroup,
-      message: '你拾起了大宅门口遗落的【大红盖头】！按 [F]（或点【红盖头】）即可披上，窥破虚妄幻境！',
+      message: '你拾起了散落在进门左侧地板上的【大红盖头】！按 [F]（或点【红盖头】）即可披上，窥破虚妄幻境！',
     });
   }
 
@@ -2422,7 +2396,7 @@ export class MansionScene {
     }
 
     if (this.redVeilPickupVisual?.visible) {
-      this.redVeilPickupVisual.position.y = 0.565 + Math.sin(elapsed * 2.2) * 0.016;
+      this.redVeilPickupVisual.position.y = 0.032 + Math.sin(elapsed * 2.2) * 0.008;
     }
 
     for (const r of this.spiritRelicVisuals) {

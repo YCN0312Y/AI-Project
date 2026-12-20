@@ -449,7 +449,7 @@ export class UIManager {
     } else if (collected.size >= 3) {
       this.objectiveText.textContent = '返回主廊尽头拜堂喜桌提交三信物 (3/3)';
     } else if (!hasRedVeil) {
-      this.objectiveText.textContent = '在沈府大门口左侧木凳拾取【大红盖头】';
+      this.objectiveText.textContent = '跨过红门槛在左侧地板拾取【大红盖头】';
     } else if (!hasKey) {
       this.objectiveText.textContent = '披红盖头在主廊嫁妆箱寻【红绳铜钥匙】';
     } else if (!westUnlocked) {
