@@ -5,11 +5,12 @@ import { LAYER_SPIRIT, LAYER_WORLD } from '../types';
 
 const { PI, sin, cos } = Math;
 
-type GuestArchetype = 'woman_red' | 'woman_pale' | 'man' | 'elder_man' | 'elder_woman' | 'child';
+type GuestArchetype = 'woman_jade' | 'woman_pale' | 'man' | 'elder_man' | 'elder_woman' | 'child';
 
 /**
  * Hand-painted Republic-era / Late-Qing Chinese Wedding Guest silk attire textures,
  * each fading seamlessly into translucent ghostly mist at the floating bottom hem!
+ * (Strictly NO bridal red / red veil on guests so only Shen Hongling wears bridal crimson!)
  */
 function createGuestRobeTexture(kind: GuestArchetype): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
@@ -19,12 +20,13 @@ function createGuestRobeTexture(kind: GuestArchetype): THREE.CanvasTexture {
   ctx.clearRect(0, 0, 256, 512);
 
   const grad = ctx.createLinearGradient(0, 0, 0, 512);
-  if (kind === 'woman_red') {
-    grad.addColorStop(0.0, 'rgba(104, 14, 20, 0.98)');
-    grad.addColorStop(0.36, 'rgba(132, 18, 24, 0.96)');
-    grad.addColorStop(0.65, 'rgba(78, 8, 14, 0.88)');
-    grad.addColorStop(0.84, 'rgba(38, 4, 8, 0.50)');
-    grad.addColorStop(1.0, 'rgba(10, 0, 2, 0.0)');
+  if (kind === 'woman_jade') {
+    // Antique Republic-era muted jade-teal silk banquet gown (民国湖绿青碧绣花锦袍)
+    grad.addColorStop(0.0, 'rgba(32, 74, 72, 0.98)');
+    grad.addColorStop(0.36, 'rgba(42, 92, 88, 0.96)');
+    grad.addColorStop(0.65, 'rgba(26, 56, 56, 0.88)');
+    grad.addColorStop(0.84, 'rgba(14, 30, 32, 0.50)');
+    grad.addColorStop(1.0, 'rgba(6, 14, 16, 0.0)');
   } else if (kind === 'woman_pale') {
     grad.addColorStop(0.0, 'rgba(196, 202, 204, 0.95)');
     grad.addColorStop(0.38, 'rgba(162, 170, 174, 0.92)');
@@ -158,8 +160,8 @@ function createGuestRobeTexture(kind: GuestArchetype): THREE.CanvasTexture {
     ctx.fillStyle = 'rgba(210, 164, 72, 0.72)';
     ctx.fillRect(0, 152, 256, 18);
   } else {
-    // Women: crossed Hanfu lapel + embroidered sash + auspicious cloud motifs
-    ctx.strokeStyle = kind === 'woman_red' ? 'rgba(206, 162, 82, 0.72)' : 'rgba(62, 68, 76, 0.65)';
+    // Women: crossed Hanfu lapel + embroidered sash + auspicious cloud motifs (jade-teal or moon-pale)
+    ctx.strokeStyle = kind === 'woman_jade' ? 'rgba(204, 184, 124, 0.72)' : 'rgba(62, 68, 76, 0.65)';
     ctx.lineWidth = 5;
     ctx.beginPath();
     ctx.moveTo(92, 0);
@@ -167,9 +169,9 @@ function createGuestRobeTexture(kind: GuestArchetype): THREE.CanvasTexture {
     ctx.moveTo(164, 0);
     ctx.lineTo(126, 86);
     ctx.stroke();
-    ctx.fillStyle = kind === 'woman_red' ? 'rgba(24, 6, 10, 0.82)' : 'rgba(42, 46, 54, 0.72)';
+    ctx.fillStyle = kind === 'woman_jade' ? 'rgba(16, 36, 38, 0.84)' : 'rgba(42, 46, 54, 0.72)';
     ctx.fillRect(0, 148, 256, 26);
-    ctx.strokeStyle = kind === 'woman_red' ? 'rgba(202, 152, 74, 0.24)' : 'rgba(72, 18, 22, 0.22)';
+    ctx.strokeStyle = kind === 'woman_jade' ? 'rgba(196, 178, 118, 0.28)' : 'rgba(72, 18, 22, 0.22)';
     ctx.lineWidth = 2;
     for (let r = 0; r < 4; r++) {
       for (let c = 0; c < 4; c++) {
@@ -629,7 +631,7 @@ function createFloatingGuestAssets(): FloatingGuestAssets {
     skullcapGeo,
     beardGeo,
     robeMats: {
-      woman_red: makeRobeMat('woman_red'),
+      woman_jade: makeRobeMat('woman_jade', 0x0e2424, 0.28),
       woman_pale: makeRobeMat('woman_pale', 0x262e36, 0.36),
       man: makeRobeMat('man', 0x101824, 0.25),
       elder_man: makeRobeMat('elder_man', 0x200a0a, 0.22),
@@ -681,12 +683,12 @@ interface FloatingGhostRig {
   bobAmp: number;
   bobSpeed: number;
   hunchX: number;
+  seated?: boolean;
 }
 
 function buildFloatingWeddingGuestRig(
   assets: FloatingGuestAssets,
   archetype: GuestArchetype,
-  withGauzeVeil: boolean,
   x: number,
   baseY: number,
   z: number,
@@ -705,7 +707,7 @@ function buildFloatingWeddingGuestRig(
 
   const silkMat = assets.robeMats[archetype];
   const faceKey =
-    archetype === 'woman_red' || archetype === 'woman_pale' ? 'woman' : archetype;
+    archetype === 'woman_jade' || archetype === 'woman_pale' ? 'woman' : archetype;
   const faceMat = assets.faceMats[faceKey];
 
   const gown = new THREE.Mesh(isMale ? assets.broadBodyGeo : assets.slenderBodyGeo, silkMat);
@@ -790,12 +792,6 @@ function buildFloatingWeddingGuestRig(
     hairpin.rotation.z = PI / 2 - 0.18;
     hairpin.position.set(0, 0.14, -0.032);
     headPivot.add(hair, hairpin);
-    if (withGauzeVeil) {
-      const gauze = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.3), assets.crimsonVeilMat);
-      gauze.position.set(0, -0.02, 0.115);
-      gauze.rotation.x = -0.08;
-      headPivot.add(gauze);
-    }
   }
 
   root.add(headPivot);
@@ -813,6 +809,95 @@ function buildFloatingWeddingGuestRig(
     bobAmp: isChild ? 0.16 : 0.11 + (phase % 3) * 0.022,
     bobSpeed: isChild ? 1.48 : 1.0 + (phase % 4) * 0.14,
     hunchX: isElder ? 0.13 : 0.05,
+  };
+}
+
+/**
+ * Builds a graceful, non-floating female guest sitting calmly ON the West Wing wedding bed quilt
+ * (head safely at y ≈ 1.82, well below the 2.0m canopy lattice valance — NO red veil, NO floating!).
+ */
+function buildSeatedBedGuestRig(
+  assets: FloatingGuestAssets,
+  x: number,
+  seatY: number,
+  z: number,
+  rotY: number
+): FloatingGhostRig {
+  const root = new THREE.Group();
+  root.position.set(x, seatY, z);
+  root.rotation.y = rotY;
+
+  const silkMat = new THREE.MeshStandardMaterial({
+    color: 0x265452, // Muted antique jade-teal silk (distinct from the crimson bed & Ghost Bride!)
+    emissive: 0x0b1c1c,
+    emissiveIntensity: 0.32,
+    roughness: 0.74,
+  });
+  const trimMat = new THREE.MeshStandardMaterial({ color: 0xc2aa6c, roughness: 0.55 });
+
+  // Spread seated pleated skirt resting neatly on the quilt + slender seated torso
+  const torsoProfile = [
+    new THREE.Vector2(0.28, 0.0),
+    new THREE.Vector2(0.24, 0.12),
+    new THREE.Vector2(0.14, 0.24),
+    new THREE.Vector2(0.12, 0.36),
+    new THREE.Vector2(0.15, 0.54),
+    new THREE.Vector2(0.135, 0.64),
+    new THREE.Vector2(0.05, 0.69),
+  ];
+  const torso = new THREE.Mesh(new THREE.LatheGeometry(torsoProfile, 22).scale(1, 1, 0.8), silkMat);
+  root.add(torso);
+
+  // Draped folded lap & tucked knees sitting naturally on the bed edge
+  for (const s of [-1, 1]) {
+    const lap = new THREE.Mesh(new THREE.SphereGeometry(0.125, 12, 10).scale(0.95, 0.72, 1.65), silkMat);
+    lap.position.set(s * 0.095, 0.075, 0.18);
+    root.add(lap);
+  }
+  // Waist sash & neck
+  const sash = new THREE.Mesh(new THREE.CylinderGeometry(0.126, 0.132, 0.055, 16).scale(1, 1, 0.82), trimMat);
+  sash.position.set(0, 0.34, 0);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.044, 0.11, 10), assets.faceMats.woman);
+  neck.position.set(0, 0.72, 0.01);
+  root.add(sash, neck);
+
+  // Graceful seated draped sleeves resting softly over the lap
+  const makeSeatedSleeve = (side: -1 | 1): THREE.Mesh => {
+    const curve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(side * 0.14, 0.58, 0.0),
+      new THREE.Vector3(side * 0.19, 0.42, 0.04),
+      new THREE.Vector3(side * 0.17, 0.22, 0.12),
+      new THREE.Vector3(side * 0.08, 0.15, 0.22),
+    ]);
+    return new THREE.Mesh(new THREE.TubeGeometry(curve, 12, 0.056, 10), silkMat);
+  };
+  const sleeveL = makeSeatedSleeve(-1);
+  const sleeveR = makeSeatedSleeve(1);
+  root.add(sleeveL, sleeveR);
+
+  // Refined head pivot + parted black hair + antique gold hairpin (NO red veil!)
+  const headPivot = new THREE.Group();
+  headPivot.position.set(0, 0.81, 0.02);
+  const head = new THREE.Mesh(assets.headGeo, assets.faceMats.woman);
+  const hair = new THREE.Mesh(assets.womanHairGeo, assets.blackHairMat);
+  const hairpin = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.18, 6), assets.goldMat);
+  hairpin.rotation.z = PI / 2 - 0.18;
+  hairpin.position.set(0, 0.14, -0.032);
+  headPivot.add(head, hair, hairpin);
+  root.add(headPivot);
+
+  return {
+    root,
+    headPivot,
+    sleeveL,
+    sleeveR,
+    baseY: seatY,
+    baseRotY: rotY,
+    phase: 2.7,
+    bobAmp: 0,
+    bobSpeed: 0,
+    hunchX: 0.04,
+    seated: true,
   };
 }
 
@@ -1137,46 +1222,43 @@ export class SpiritProcession {
   constructor(scene: THREE.Scene, lamps: THREE.Group[]) {
     const guestAssets = createFloatingGuestAssets();
 
-    // 1. ALL DECEASED WEDDING GUESTS — men, elders, grandmothers, women & children —
-    //    floating eerily in mid-air throughout the mansion where they perished at the wedding!
+    // 1. ALL DECEASED WEDDING GUESTS — men, elders, grandmothers, jade-silk women & children —
+    //    NO red bridal veil / red bridal robes on guests (only Shen Hongling wears bridal crimson!).
     const guestSpecs: [
       GuestArchetype,
-      boolean, // translucent bridal gauze (women only)
-      number,  // x
-      number,  // baseY (floating off the floor!)
-      number,  // z
-      number,  // baseRotY
-      number,  // scale
+      number, // x
+      number, // baseY (floating off the floor!)
+      number, // z
+      number, // baseRotY
+      number, // scale
     ][] = [
       // Guest Parlor (会客厅 — 死去的喜宴宾客一家老小悬空浮在残席上方!):
-      ['elder_man', false, -4.9, 0.96, -3.25, 0.12, 1.02],    // 沈府长辈老太爷 (白须团花袍瓜皮帽)
-      ['elder_woman', false, -6.45, 0.84, 1.35, 1.15, 0.92],  // 赴宴老太太 (银白发髻抹额酱紫袄)
-      ['man', false, -3.55, 0.82, -2.25, -1.15, 1.05],        // 民国长衫男宾 (青蓝马褂瓜皮帽胸前红喜花)
-      ['child', false, -4.95, 1.18, -1.55, 0.25, 0.64],       // 赴宴孩童 (红锦小褂长命锁双丫髻)
+      ['elder_man', -4.9, 0.96, -3.25, 0.12, 1.02],    // 沈府长辈老太爷
+      ['elder_woman', -6.45, 0.84, 1.35, 1.15, 0.92],  // 赴宴老太太
+      ['man', -3.55, 0.82, -2.25, -1.15, 1.05],        // 民国长衫男宾
+      ['child', -4.95, 1.18, -1.55, 0.25, 0.64],       // 赴宴孩童
 
       // Main Corridor (主长廊 — 观礼遇害宾客，严格避开门洞!):
-      ['man', false, 1.32, 0.70, -6.35, -1.45, 1.04],         // 长衫男宾
-      ['woman_red', true, -1.32, 0.78, -9.55, 1.45, 0.98],    // 红纱女宾
-      ['elder_man', false, 1.32, 0.74, -13.15, -1.45, 1.0],   // 白须老太爷
-      ['child', false, -1.26, 1.12, -14.35, 1.25, 0.62],      // 喜堂旁悬空小鬼童
+      ['man', 1.32, 0.70, -6.35, -1.45, 1.04],         // 长衫男宾
+      ['woman_jade', -1.32, 0.78, -9.55, 1.45, 0.98],  // 湖绿绣花锦袍女宾 (无红纱!)
+      ['elder_man', 1.32, 0.74, -13.15, -1.45, 1.0],   // 白须老太爷
+      ['child', -1.26, 1.12, -14.35, 1.25, 0.62],      // 喜堂旁悬空小鬼童
 
-      // West Wing (西厢房 — 闹洞房女宾与老太太):
-      ['woman_red', true, -6.1, 1.06, -11.35, PI / 2, 1.0],   // 千工床上空红衣女宾
-      ['elder_woman', false, -3.35, 0.86, -14.15, -0.5, 0.9], // 闺房暗角老太太
+      // West Wing (西厢房 — 暗角悬空老太太; 床上女宾改用下方坐姿模型!)
+      ['elder_woman', -3.35, 0.86, -14.15, -0.5, 0.9], // 闺房暗角老太太
 
       // East Wing (东厢房 — 偏厅长衫男宾与孩童):
-      ['man', false, 3.45, 0.92, -14.35, 0.65, 1.03],         // 长衫男宾
-      ['child', false, 6.35, 1.20, -14.35, -0.55, 0.64],      // 偏厅高处浮空孩童
+      ['man', 3.45, 0.92, -14.35, 0.65, 1.03],         // 长衫男宾
+      ['child', 6.35, 1.20, -14.35, -0.55, 0.64],      // 偏厅高处浮空孩童
 
       // Backyard Ancient Well (后院枯井 — 投井/溺亡素衣女宾):
-      ['woman_pale', false, 0.0, 0.76, -19.2, 0, 1.04],       // 井口升起的素衣女鬼
+      ['woman_pale', 0.0, 0.76, -19.2, 0, 1.04],       // 井口升起的素衣女鬼
     ];
 
-    guestSpecs.forEach(([archetype, gauze, x, y, z, rotY, scale], idx) => {
+    guestSpecs.forEach(([archetype, x, y, z, rotY, scale], idx) => {
       const rig = buildFloatingWeddingGuestRig(
         guestAssets,
         archetype,
-        gauze,
         x,
         y,
         z,
@@ -1187,6 +1269,11 @@ export class SpiritProcession {
       this.floatingGhosts.push(rig);
       this.group.add(rig.root);
     });
+
+    // West Wing Canopy Bed: Seated jade-silk female guest sitting calmly ON the bed quilt (does NOT float!)
+    const bedSeatedRig = buildSeatedBedGuestRig(guestAssets, -6.55, 1.04, -11.35, PI / 2);
+    this.floatingGhosts.push(bedSeatedRig);
+    this.group.add(bedSeatedRig.root);
 
     // 2. Haunted Pale Faces Pressing Inside Corridor Lanterns
     const lanternHeadGeo = createEffigyHeadGeometry().rotateY(-PI / 2);
@@ -1337,7 +1424,8 @@ export class SpiritProcession {
     const wallScrawls: [number, number, number, number, number, number, string[], boolean][] = [
       [-8.05, 2.02, -10.5, 1.85, 1.7, PI / 2, ['陪 葬', '别 走'], true],
       [-7.02, 1.98, -15.64, 1.65, 1.48, 0, ['镜 中 有 人'], false],
-      [8.05, 2.04, -11.4, 2.0, 1.8, -PI / 2, ['纸 人 活 了', '莫 回 头'], false],
+      // Placed on East Wing corridor-side solid wall (well clear of east-door & East Altar candle mnemonic!)
+      [2.05, 2.04, -12.4, 2.0, 1.8, PI / 2, ['纸 人 活 了', '莫 回 头'], false],
       [7.02, 1.95, -15.64, 1.65, 1.48, 0, ['冥 婚 大 吉'], false],
       [8.05, 2.05, -3.55, 1.85, 1.65, -PI / 2, ['替 身', '祭 灶'], true],
       [2.05, 1.85, 1.35, 1.68, 1.45, PI / 2, ['锅 里 有 人'], false],
@@ -1592,8 +1680,16 @@ export class SpiritProcession {
       face.rotation.x = 0.25;
     }
 
-    // Animate all floating deceased wedding guests: bobbing, subtle hunch, sleeve drift & eerie tracking stare!
+    // Animate all deceased wedding guests: floating guests bob & turn, seated bed guest sits still and turns head!
     for (const g of this.floatingGhosts) {
+      if (g.seated) {
+        g.root.position.y = g.baseY;
+        g.root.rotation.set(0.03 + sin(t * 0.9) * 0.015, g.baseRotY, 0);
+        g.headPivot.lookAt(eye.x, eye.y - 0.06, eye.z);
+        g.headPivot.rotateZ(sin(t * 0.75 + g.phase) * 0.11);
+        continue;
+      }
+
       const bob = sin(t * g.bobSpeed + g.phase) * g.bobAmp;
       g.root.position.y = g.baseY + bob;
       g.root.rotation.z = sin(t * 0.72 + g.phase) * 0.045;
