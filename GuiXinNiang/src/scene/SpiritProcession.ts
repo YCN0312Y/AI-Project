@@ -5,81 +5,192 @@ import { LAYER_SPIRIT, LAYER_WORLD } from '../types';
 
 const { PI, sin, cos } = Math;
 
+type GuestArchetype = 'woman_red' | 'woman_pale' | 'man' | 'elder_man' | 'elder_woman' | 'child';
+
 /**
- * Rich hand-painted Chinese spectral silk robe texture with translucent mist-fading hem!
- * - 'crimson': Antique dark-vermilion wedding brocade with faded gold clouds & ink-blood folds
- * - 'pale': Moon-bleached ash-white funeral shroud stained with dark ink & crimson at the fading hem
+ * Hand-painted Republic-era / Late-Qing Chinese Wedding Guest silk attire textures,
+ * each fading seamlessly into translucent ghostly mist at the floating bottom hem!
  */
-function createSpectralSilkTexture(variant: 'crimson' | 'pale'): THREE.CanvasTexture {
+function createGuestRobeTexture(kind: GuestArchetype): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 256;
   canvas.height = 512;
   const ctx = canvas.getContext('2d')!;
   ctx.clearRect(0, 0, 256, 512);
 
-  // Main silk body gradient fading seamlessly into ethereal mist at the bottom hem!
   const grad = ctx.createLinearGradient(0, 0, 0, 512);
-  if (variant === 'crimson') {
-    grad.addColorStop(0.0, 'rgba(98, 12, 18, 0.98)');
-    grad.addColorStop(0.32, 'rgba(128, 16, 22, 0.96)');
-    grad.addColorStop(0.62, 'rgba(78, 8, 14, 0.90)');
-    grad.addColorStop(0.82, 'rgba(42, 4, 8, 0.56)');
-    grad.addColorStop(0.95, 'rgba(20, 2, 4, 0.16)');
+  if (kind === 'woman_red') {
+    grad.addColorStop(0.0, 'rgba(104, 14, 20, 0.98)');
+    grad.addColorStop(0.36, 'rgba(132, 18, 24, 0.96)');
+    grad.addColorStop(0.65, 'rgba(78, 8, 14, 0.88)');
+    grad.addColorStop(0.84, 'rgba(38, 4, 8, 0.50)');
     grad.addColorStop(1.0, 'rgba(10, 0, 2, 0.0)');
-  } else {
+  } else if (kind === 'woman_pale') {
     grad.addColorStop(0.0, 'rgba(196, 202, 204, 0.95)');
-    grad.addColorStop(0.35, 'rgba(164, 172, 176, 0.92)');
-    grad.addColorStop(0.64, 'rgba(116, 120, 126, 0.84)');
-    grad.addColorStop(0.80, 'rgba(98, 22, 28, 0.52)');
-    grad.addColorStop(0.94, 'rgba(44, 12, 16, 0.14)');
+    grad.addColorStop(0.38, 'rgba(162, 170, 174, 0.92)');
+    grad.addColorStop(0.66, 'rgba(112, 118, 124, 0.82)');
+    grad.addColorStop(0.82, 'rgba(94, 20, 26, 0.48)');
     grad.addColorStop(1.0, 'rgba(18, 6, 8, 0.0)');
+  } else if (kind === 'man') {
+    // Republic-era deep indigo-charcoal silk Changshan long gown (民国青蓝丝绸长衫)
+    grad.addColorStop(0.0, 'rgba(26, 36, 52, 0.98)');
+    grad.addColorStop(0.35, 'rgba(34, 46, 66, 0.96)');
+    grad.addColorStop(0.66, 'rgba(22, 30, 44, 0.88)');
+    grad.addColorStop(0.84, 'rgba(14, 18, 28, 0.48)');
+    grad.addColorStop(1.0, 'rgba(6, 8, 12, 0.0)');
+  } else if (kind === 'elder_man') {
+    // Rich dark burgundy-bronze festive scholar/elder brocade gown (暗绛红团花寿字袍)
+    grad.addColorStop(0.0, 'rgba(68, 24, 22, 0.98)');
+    grad.addColorStop(0.36, 'rgba(84, 32, 26, 0.96)');
+    grad.addColorStop(0.66, 'rgba(52, 18, 16, 0.88)');
+    grad.addColorStop(0.84, 'rgba(28, 8, 10, 0.48)');
+    grad.addColorStop(1.0, 'rgba(10, 2, 4, 0.0)');
+  } else if (kind === 'elder_woman') {
+    // Antique plum-aubergine embroidered festive matriarch tunic (酱紫绣花老式喜袄)
+    grad.addColorStop(0.0, 'rgba(66, 28, 52, 0.98)');
+    grad.addColorStop(0.38, 'rgba(78, 34, 60, 0.95)');
+    grad.addColorStop(0.66, 'rgba(46, 20, 38, 0.86)');
+    grad.addColorStop(0.84, 'rgba(24, 10, 20, 0.46)');
+    grad.addColorStop(1.0, 'rgba(8, 2, 6, 0.0)');
+  } else {
+    // Child: bright antique festive crimson-vermilion child tunic (孩童大红织锦喜褂)
+    grad.addColorStop(0.0, 'rgba(146, 22, 26, 0.98)');
+    grad.addColorStop(0.4, 'rgba(164, 28, 30, 0.95)');
+    grad.addColorStop(0.68, 'rgba(92, 14, 18, 0.86)');
+    grad.addColorStop(0.85, 'rgba(44, 6, 10, 0.45)');
+    grad.addColorStop(1.0, 'rgba(12, 0, 2, 0.0)');
   }
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 256, 512);
 
-  // Vertical pleated silk fold shading (gives rich draped fabric depth)
+  // Subtle vertical draped silk fold shading
   for (let i = 0; i < 16; i++) {
     const x = i * 16;
     const fg = ctx.createLinearGradient(x, 0, x + 16, 0);
     fg.addColorStop(0, 'rgba(0, 0, 0, 0.24)');
-    fg.addColorStop(0.45, 'rgba(255, 240, 230, 0.06)');
+    fg.addColorStop(0.45, 'rgba(255, 244, 232, 0.06)');
     fg.addColorStop(1, 'rgba(0, 0, 0, 0.22)');
     ctx.fillStyle = fg;
-    ctx.fillRect(x, 0, 16, 465);
+    ctx.fillRect(x, 0, 16, 460);
   }
 
-  // Traditional crossed lapel & embroidered golden / silver trim near chest & waist
-  ctx.strokeStyle = variant === 'crimson' ? 'rgba(206, 162, 82, 0.72)' : 'rgba(62, 68, 76, 0.65)';
-  ctx.lineWidth = 5;
-  ctx.beginPath();
-  ctx.moveTo(92, 0);
-  ctx.lineTo(142, 118);
-  ctx.moveTo(164, 0);
-  ctx.lineTo(126, 86);
-  ctx.stroke();
-
-  // Waist sash band with embroidered motif
-  ctx.fillStyle = variant === 'crimson' ? 'rgba(24, 6, 10, 0.82)' : 'rgba(42, 46, 54, 0.72)';
-  ctx.fillRect(0, 148, 256, 26);
-  ctx.strokeStyle = variant === 'crimson' ? 'rgba(210, 166, 84, 0.58)' : 'rgba(180, 186, 192, 0.45)';
-  ctx.lineWidth = 2;
-  ctx.strokeRect(0, 151, 256, 20);
-
-  // Subtle traditional auspicious cloud / lotus ink motifs woven across lower skirt
-  ctx.strokeStyle = variant === 'crimson' ? 'rgba(202, 152, 74, 0.24)' : 'rgba(72, 18, 22, 0.22)';
-  ctx.lineWidth = 2;
-  for (let r = 0; r < 4; r++) {
-    for (let c = 0; c < 4; c++) {
-      const cx = 32 + c * 64 + (r % 2) * 28;
-      const cy = 215 + r * 58;
+  // Archetype-specific period tailoring details!
+  if (kind === 'man' || kind === 'elder_man') {
+    // High Mandarin stand collar + horizontal Chinese frog-buttons (盘扣) down the front center!
+    ctx.strokeStyle = kind === 'elder_man' ? 'rgba(210, 168, 86, 0.78)' : 'rgba(168, 178, 192, 0.62)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(128, 12);
+    ctx.lineTo(128, 210);
+    ctx.stroke();
+    for (let b = 0; b < 5; b++) {
+      const by = 28 + b * 36;
       ctx.beginPath();
-      ctx.arc(cx, cy, 13, PI * 0.1, PI * 0.9);
-      ctx.arc(cx + 12, cy - 3, 9, PI * 0.2, PI * 1.1);
+      ctx.moveTo(112, by);
+      ctx.lineTo(144, by);
       ctx.stroke();
+      ctx.fillStyle = ctx.strokeStyle;
+      ctx.beginPath();
+      ctx.arc(128, by, 3.5, 0, PI * 2);
+      ctx.fill();
+    }
+    // Red silk wedding guest boutonniere flower pinned on left chest (宾客喜花!)
+    ctx.fillStyle = 'rgba(182, 16, 24, 0.9)';
+    ctx.beginPath();
+    ctx.arc(154, 62, 11, 0, PI * 2);
+    ctx.fill();
+    ctx.fillRect(150, 70, 4, 26);
+    ctx.fillRect(156, 70, 4, 22);
+
+    // Elder man: golden circular longevity medallions (团寿纹) woven across robe
+    if (kind === 'elder_man') {
+      ctx.strokeStyle = 'rgba(208, 164, 78, 0.34)';
+      ctx.lineWidth = 2.5;
+      for (let r = 0; r < 3; r++) {
+        for (let c = 0; c < 4; c++) {
+          const cx = 32 + c * 64 + (r % 2) * 28;
+          const cy = 190 + r * 74;
+          ctx.beginPath();
+          ctx.arc(cx, cy, 16, 0, PI * 2);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(cx, cy, 9, 0, PI * 2);
+          ctx.stroke();
+        }
+      }
+    }
+  } else if (kind === 'elder_woman') {
+    // Traditional diagonal side-fastened auntie/granny jacket trim + delicate plum blossoms
+    ctx.strokeStyle = 'rgba(198, 156, 84, 0.72)';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(108, 6);
+    ctx.lineTo(164, 54);
+    ctx.lineTo(164, 210);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(206, 164, 96, 0.32)';
+    ctx.lineWidth = 2;
+    for (let r = 0; r < 3; r++) {
+      for (let c = 0; c < 4; c++) {
+        const cx = 36 + c * 62;
+        const cy = 175 + r * 68;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 11, 0, PI * 2);
+        ctx.stroke();
+      }
+    }
+  } else if (kind === 'child') {
+    // Festive golden collar trim + traditional Chinese Gold Longevity Lock (长命锁) hanging on chest!
+    ctx.strokeStyle = 'rgba(232, 188, 92, 0.85)';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(128, 10, 42, 0.15 * PI, 0.85 * PI);
+    ctx.stroke();
+    // Longevity lock pendant
+    ctx.fillStyle = 'rgba(222, 176, 74, 0.92)';
+    ctx.beginPath();
+    ctx.roundRect(110, 56, 36, 26, 8);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(130, 18, 22, 0.85)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(116, 62, 24, 14);
+    // Waist sash
+    ctx.fillStyle = 'rgba(210, 164, 72, 0.72)';
+    ctx.fillRect(0, 152, 256, 18);
+  } else {
+    // Women: crossed Hanfu lapel + embroidered sash + auspicious cloud motifs
+    ctx.strokeStyle = kind === 'woman_red' ? 'rgba(206, 162, 82, 0.72)' : 'rgba(62, 68, 76, 0.65)';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(92, 0);
+    ctx.lineTo(142, 118);
+    ctx.moveTo(164, 0);
+    ctx.lineTo(126, 86);
+    ctx.stroke();
+    ctx.fillStyle = kind === 'woman_red' ? 'rgba(24, 6, 10, 0.82)' : 'rgba(42, 46, 54, 0.72)';
+    ctx.fillRect(0, 148, 256, 26);
+    ctx.strokeStyle = kind === 'woman_red' ? 'rgba(202, 152, 74, 0.24)' : 'rgba(72, 18, 22, 0.22)';
+    ctx.lineWidth = 2;
+    for (let r = 0; r < 4; r++) {
+      for (let c = 0; c < 4; c++) {
+        const cx = 32 + c * 64 + (r % 2) * 28;
+        const cy = 215 + r * 58;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 13, PI * 0.1, PI * 0.9);
+        ctx.stroke();
+      }
     }
   }
 
-  // Wispy ragged mist cutouts along the very bottom hem so it dissolves like smoke!
+  // Dark dried blood splatter near lower hem on all deceased wedding guests
+  ctx.fillStyle = 'rgba(92, 6, 12, 0.34)';
+  for (let i = 0; i < 12; i++) {
+    ctx.beginPath();
+    ctx.arc(20 + ((i * 53) % 216), 240 + ((i * 67) % 180), 6 + (i % 9), 0, PI * 2);
+    ctx.fill();
+  }
+
+  // Wispy ragged mist cutouts along the very bottom hem so it dissolves smoothly like smoke!
   ctx.globalCompositeOperation = 'destination-out';
   for (let s = 0; s < 14; s++) {
     const sx = s * 19;
@@ -95,284 +206,465 @@ function createSpectralSilkTexture(variant: 'crimson' | 'pale'): THREE.CanvasTex
 }
 
 /**
- * Refined, haunting traditional Chinese female ghost face texture (delicate porcelain beauty
- * turned chillingly pale — willow brows, dark kohl eyes with pale pinprick gaze, faint crimson lips,
- * NO goofy cartoon circles or helmet-covered eyes!).
+ * Hand-painted eerie corpse-pale faces tailored to EACH guest archetype:
+ * - woman: willow brows, smoky phoenix eyes, thin blood tear, crimson cherry lips
+ * - man: thick sharp masculine brows, sunken gaunt cheeks, hollow staring eyes, bluish-grey lips
+ * - elder_man / elder_woman: pale parchment skin, forehead & laugh-line wrinkles, sunken eyes, thin silver/white brows
+ * - child: smooth porcelain child face, unnaturally large pitch-black hollow eyes, eerie faint festive rouge cheeks!
  */
-function createRefinedGhostFaceTexture(): THREE.CanvasTexture {
+function createGuestFaceTexture(kind: 'woman' | 'man' | 'elder_man' | 'elder_woman' | 'child'): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 256;
   canvas.height = 256;
   const ctx = canvas.getContext('2d')!;
 
-  // Smooth cool moon-pale porcelain shading
   const skin = ctx.createRadialGradient(128, 122, 16, 128, 128, 122);
-  skin.addColorStop(0, '#e6e4de');
-  skin.addColorStop(0.55, '#c7c5bf');
-  skin.addColorStop(0.86, '#7f7d7d');
-  skin.addColorStop(1, '#322f33');
+  if (kind === 'elder_man' || kind === 'elder_woman') {
+    skin.addColorStop(0, '#d9d3c5');
+    skin.addColorStop(0.55, '#b6b0a2');
+    skin.addColorStop(0.86, '#756f68');
+    skin.addColorStop(1, '#312c2b');
+  } else if (kind === 'man') {
+    skin.addColorStop(0, '#d2d4d2');
+    skin.addColorStop(0.55, '#aeb3b3');
+    skin.addColorStop(0.86, '#6e7377');
+    skin.addColorStop(1, '#2b2d33');
+  } else if (kind === 'child') {
+    skin.addColorStop(0, '#eceae4');
+    skin.addColorStop(0.58, '#d0cec9');
+    skin.addColorStop(0.88, '#8a8889');
+    skin.addColorStop(1, '#383438');
+  } else {
+    skin.addColorStop(0, '#e6e4de');
+    skin.addColorStop(0.55, '#c7c5bf');
+    skin.addColorStop(0.86, '#7f7d7d');
+    skin.addColorStop(1, '#322f33');
+  }
   ctx.fillStyle = skin;
   ctx.fillRect(0, 0, 256, 256);
 
-  // Delicate arched Chinese willow eyebrows (柳叶眉)
-  ctx.strokeStyle = 'rgba(20, 14, 18, 0.85)';
-  ctx.lineWidth = 3.2;
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.moveTo(74, 102);
-  ctx.quadraticCurveTo(95, 91, 114, 100);
-  ctx.moveTo(182, 102);
-  ctx.quadraticCurveTo(161, 91, 142, 100);
-  ctx.stroke();
+  // Wrinkles & gaunt shadows for elders & men
+  if (kind === 'elder_man' || kind === 'elder_woman') {
+    ctx.strokeStyle = 'rgba(62, 52, 46, 0.45)';
+    ctx.lineWidth = 2;
+    // Forehead creases
+    for (const fy of [74, 83]) {
+      ctx.beginPath();
+      ctx.moveTo(86, fy);
+      ctx.quadraticCurveTo(128, fy - 4, 170, fy);
+      ctx.stroke();
+    }
+    // Deep nasolabial folds
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(128 + side * 16, 142);
+      ctx.quadraticCurveTo(128 + side * 32, 166, 128 + side * 24, 192);
+      ctx.stroke();
+    }
+  } else if (kind === 'man') {
+    // Gaunt sunken cheekbone hollow shading
+    for (const side of [-1, 1]) {
+      const ch = ctx.createRadialGradient(128 + side * 42, 154, 4, 128 + side * 42, 154, 24);
+      ch.addColorStop(0, 'rgba(42, 46, 54, 0.45)');
+      ch.addColorStop(1, 'rgba(42, 46, 54, 0)');
+      ctx.fillStyle = ch;
+      ctx.beginPath();
+      ctx.ellipse(128 + side * 42, 154, 18, 22, 0, 0, PI * 2);
+      ctx.fill();
+    }
+  } else if (kind === 'child') {
+    // Eerie Chinese paper-doll / festive red rouge blush circles on corpse-pale cheeks!
+    for (const side of [-1, 1]) {
+      const blush = ctx.createRadialGradient(128 + side * 44, 148, 2, 128 + side * 44, 148, 22);
+      blush.addColorStop(0, 'rgba(176, 22, 32, 0.56)');
+      blush.addColorStop(1, 'rgba(176, 22, 32, 0)');
+      ctx.fillStyle = blush;
+      ctx.beginPath();
+      ctx.arc(128 + side * 44, 148, 22, 0, PI * 2);
+      ctx.fill();
+    }
+  }
 
-  // Sunken smoky kohl phoenix eyes (丹凤眼) with eerie dark shadow & pinprick blood-white stare
+  // Eyebrows tailored to age & gender
+  ctx.lineCap = 'round';
+  if (kind === 'man') {
+    ctx.strokeStyle = 'rgba(16, 14, 18, 0.92)';
+    ctx.lineWidth = 6.5;
+    ctx.beginPath();
+    ctx.moveTo(72, 102);
+    ctx.lineTo(116, 106);
+    ctx.moveTo(184, 102);
+    ctx.lineTo(140, 106);
+    ctx.stroke();
+  } else if (kind === 'elder_man') {
+    // Bushy pale silver-white elder eyebrows
+    ctx.strokeStyle = 'rgba(218, 218, 214, 0.88)';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(70, 104);
+    ctx.quadraticCurveTo(94, 96, 116, 105);
+    ctx.moveTo(186, 104);
+    ctx.quadraticCurveTo(162, 96, 140, 105);
+    ctx.stroke();
+  } else if (kind === 'elder_woman') {
+    ctx.strokeStyle = 'rgba(165, 162, 160, 0.78)';
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.moveTo(76, 102);
+    ctx.quadraticCurveTo(96, 94, 114, 102);
+    ctx.moveTo(180, 102);
+    ctx.quadraticCurveTo(160, 94, 142, 102);
+    ctx.stroke();
+  } else if (kind === 'child') {
+    ctx.strokeStyle = 'rgba(28, 22, 26, 0.72)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(82, 98);
+    ctx.quadraticCurveTo(98, 92, 112, 98);
+    ctx.moveTo(174, 98);
+    ctx.quadraticCurveTo(158, 92, 144, 98);
+    ctx.stroke();
+  } else {
+    ctx.strokeStyle = 'rgba(20, 14, 18, 0.85)';
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.moveTo(74, 102);
+    ctx.quadraticCurveTo(95, 91, 114, 100);
+    ctx.moveTo(182, 102);
+    ctx.quadraticCurveTo(161, 91, 142, 100);
+    ctx.stroke();
+  }
+
+  // Hollow haunted eyes
   for (const side of [-1, 1]) {
     const ex = 128 + side * 32;
-    const ey = 122;
+    const ey = kind === 'child' ? 124 : 122;
 
-    // Soft smoky bruising beneath each eye
     const under = ctx.createRadialGradient(ex, ey + 4, 4, ex, ey + 4, 24);
-    under.addColorStop(0, 'rgba(24, 6, 12, 0.72)');
-    under.addColorStop(1, 'rgba(24, 6, 12, 0)');
+    under.addColorStop(0, 'rgba(22, 6, 12, 0.74)');
+    under.addColorStop(1, 'rgba(22, 6, 12, 0)');
     ctx.fillStyle = under;
     ctx.beginPath();
-    ctx.ellipse(ex, ey + 5, 22, 14, 0, 0, PI * 2);
+    ctx.ellipse(ex, ey + 5, 22, 15, 0, 0, PI * 2);
     ctx.fill();
 
-    // Almond eye contour
-    ctx.fillStyle = '#090407';
-    ctx.beginPath();
-    ctx.moveTo(ex - side * 16, ey + 2);
-    ctx.quadraticCurveTo(ex, ey - 10, ex + side * 18, ey - 3);
-    ctx.quadraticCurveTo(ex, ey + 9, ex - side * 16, ey + 2);
-    ctx.fill();
+    ctx.fillStyle = '#070306';
+    if (kind === 'child') {
+      // Unnaturally wide pitch-black child ghost eyes!
+      ctx.beginPath();
+      ctx.ellipse(ex, ey, 16, 14, 0, 0, PI * 2);
+      ctx.fill();
+    } else {
+      ctx.beginPath();
+      ctx.moveTo(ex - side * 16, ey + 2);
+      ctx.quadraticCurveTo(ex, ey - 10, ex + side * 18, ey - 2);
+      ctx.quadraticCurveTo(ex, ey + 9, ex - side * 16, ey + 2);
+      ctx.fill();
+    }
 
-    // Piercing eerie crimson-white tiny pupil staring forward
+    // Eerie crimson-white staring pinprick pupil
     ctx.fillStyle = '#d9212a';
     ctx.beginPath();
-    ctx.arc(ex, ey, 2.9, 0, PI * 2);
+    ctx.arc(ex, ey, kind === 'child' ? 3.5 : 2.8, 0, PI * 2);
     ctx.fill();
     ctx.fillStyle = '#fff0f0';
     ctx.beginPath();
-    ctx.arc(ex, ey, 1.2, 0, PI * 2);
+    ctx.arc(ex, ey, 1.3, 0, PI * 2);
     ctx.fill();
 
-    // Faint vertical tear sheen / thin dark blood trace
-    const tear = ctx.createLinearGradient(ex, ey + 6, ex, ey + 48);
-    tear.addColorStop(0, 'rgba(118, 8, 16, 0.75)');
-    tear.addColorStop(1, 'rgba(90, 4, 10, 0)');
+    // Subtle dark tear / blood stain below eyes
+    const tear = ctx.createLinearGradient(ex, ey + 8, ex, ey + 44);
+    tear.addColorStop(0, 'rgba(105, 8, 16, 0.72)');
+    tear.addColorStop(1, 'rgba(80, 4, 10, 0)');
     ctx.fillStyle = tear;
-    ctx.fillRect(ex - 1.2, ey + 6, 2.4, 42);
+    ctx.fillRect(ex - 1.2, ey + 8, 2.4, 36);
   }
 
-  // Subtle nose bridge shadow
-  ctx.fillStyle = 'rgba(56, 50, 54, 0.34)';
+  // Nose shadow
+  ctx.fillStyle = 'rgba(54, 48, 52, 0.36)';
   ctx.beginPath();
-  ctx.ellipse(128, 151, 5, 2.2, 0, 0, PI * 2);
+  ctx.ellipse(128, 151, 5.5, 2.4, 0, 0, PI * 2);
   ctx.fill();
 
-  // Classic petite Chinese crimson cherry lips with eerie subtle upturned corners
-  ctx.fillStyle = '#7e0a14';
-  ctx.beginPath();
-  ctx.moveTo(111, 178);
-  ctx.quadraticCurveTo(128, 171, 145, 178);
-  ctx.quadraticCurveTo(128, 190, 111, 178);
-  ctx.fill();
-  ctx.strokeStyle = '#3b0308';
-  ctx.lineWidth = 1.6;
-  ctx.beginPath();
-  ctx.moveTo(106, 176);
-  ctx.quadraticCurveTo(128, 185, 150, 176);
-  ctx.stroke();
+  // Mouth tailored to archetype
+  if (kind === 'man' || kind === 'elder_man') {
+    // Pale corpse-grey grim straight/slight eerie smirk
+    ctx.strokeStyle = '#3a2c32';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(104, 180);
+    ctx.quadraticCurveTo(128, 188, 152, 180);
+    ctx.stroke();
+  } else if (kind === 'child') {
+    // Small eerie upturned doll smile
+    ctx.strokeStyle = '#6c0a14';
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.moveTo(110, 176);
+    ctx.quadraticCurveTo(128, 192, 146, 176);
+    ctx.stroke();
+  } else if (kind === 'elder_woman') {
+    // Gaunt dark withered lips in frozen eerie grin
+    ctx.strokeStyle = '#4e141c';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.moveTo(104, 178);
+    ctx.quadraticCurveTo(128, 194, 152, 178);
+    ctx.stroke();
+  } else {
+    ctx.fillStyle = '#7e0a14';
+    ctx.beginPath();
+    ctx.moveTo(111, 178);
+    ctx.quadraticCurveTo(128, 171, 145, 178);
+    ctx.quadraticCurveTo(128, 190, 111, 178);
+    ctx.fill();
+  }
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
 
-/**
- * Shared geometry pack for our artistic floating aerial Chinese ghosts (优雅悬空飘浮中式女鬼/游魂):
- * - Elongated, slender, weightless silk body with softly undulating floating bell hem (NO chubby blobs!)
- * - Graceful trailing wide water-sleeves (水袖) & fluttering waist silk ribbons (飘带)
- * - Parted classical hair framing the face cleanly (ZERO helmet-visor bangs covering the eyes!)
- */
-interface FloatingGhostAssets {
-  bodyGeo: THREE.BufferGeometry;
+interface FloatingGuestAssets {
+  slenderBodyGeo: THREE.BufferGeometry;
+  broadBodyGeo: THREE.BufferGeometry;
   sleeveLGeo: THREE.BufferGeometry;
   sleeveRGeo: THREE.BufferGeometry;
   ribbonGeo: THREE.BufferGeometry;
   headGeo: THREE.BufferGeometry;
-  hairGeo: THREE.BufferGeometry;
-  crimsonMat: THREE.MeshStandardMaterial;
-  paleMat: THREE.MeshStandardMaterial;
+  womanHairGeo: THREE.BufferGeometry;
+  elderWomanHairGeo: THREE.BufferGeometry;
+  childHairGeo: THREE.BufferGeometry;
+  manHairCapGeo: THREE.BufferGeometry;
+  skullcapGeo: THREE.BufferGeometry;
+  beardGeo: THREE.BufferGeometry;
+  robeMats: Record<GuestArchetype, THREE.MeshStandardMaterial>;
+  faceMats: Record<'woman' | 'man' | 'elder_man' | 'elder_woman' | 'child', THREE.MeshStandardMaterial>;
+  blackHairMat: THREE.MeshStandardMaterial;
+  silverHairMat: THREE.MeshStandardMaterial;
+  capSilkMat: THREE.MeshStandardMaterial;
+  redSilkMat: THREE.MeshStandardMaterial;
   crimsonVeilMat: THREE.MeshStandardMaterial;
-  faceMat: THREE.MeshStandardMaterial;
-  hairMat: THREE.MeshStandardMaterial;
   goldMat: THREE.MeshStandardMaterial;
+  jadeMat: THREE.MeshStandardMaterial;
 }
 
-function createFloatingGhostAssets(): FloatingGhostAssets {
-  // 1. Tall, slender, graceful levitating silk gown (height 1.56m, tapering smoothly to narrow waist & misty hem)
-  const gownProfile = [
-    new THREE.Vector2(0.32, 0.0),   // Wide floating misty hem
-    new THREE.Vector2(0.26, 0.24),
-    new THREE.Vector2(0.18, 0.56),
-    new THREE.Vector2(0.115, 0.88), // Slender waist
-    new THREE.Vector2(0.145, 1.18), // Delicate bust/shoulders
-    new THREE.Vector2(0.135, 1.32),
-    new THREE.Vector2(0.052, 1.38), // Collar base
-  ];
-  const bodyGeo = new THREE.LatheGeometry(gownProfile, 28);
-  const bp = bodyGeo.attributes.position;
-  for (let i = 0; i < bp.count; i++) {
-    const x = bp.getX(i);
-    const y = bp.getY(i);
-    const z = bp.getZ(i);
-    const ang = Math.atan2(x, z);
-    // Gentle organic vertical silk folds + slight backward drift at the floating hem!
-    const hemT = Math.max(0, 1 - y / 0.92);
-    const fold = 1 + 0.08 * cos(ang * 10) * hemT;
-    const sweepBack = -hemT * hemT * 0.14;
-    bp.setXYZ(i, x * fold, y, z * fold * 0.76 + sweepBack);
-  }
-  bodyGeo.computeVertexNormals();
+function createFloatingGuestAssets(): FloatingGuestAssets {
+  const toFlat = (g: THREE.BufferGeometry) => (g.index ? g.toNonIndexed() : g);
 
-  // 2. Flowing Wide Water-Sleeves (水袖) hanging & drifting gently backward in mid-air
+  const buildGown = (waistR: number, shoulderR: number, hemR: number): THREE.BufferGeometry => {
+    const profile = [
+      new THREE.Vector2(hemR, 0.0),
+      new THREE.Vector2(hemR * 0.82, 0.24),
+      new THREE.Vector2(hemR * 0.6, 0.56),
+      new THREE.Vector2(waistR, 0.88),
+      new THREE.Vector2(shoulderR, 1.18),
+      new THREE.Vector2(shoulderR * 0.94, 1.32),
+      new THREE.Vector2(0.056, 1.38),
+    ];
+    const geo = new THREE.LatheGeometry(profile, 24);
+    const bp = geo.attributes.position;
+    for (let i = 0; i < bp.count; i++) {
+      const x = bp.getX(i);
+      const y = bp.getY(i);
+      const z = bp.getZ(i);
+      const ang = Math.atan2(x, z);
+      const hemT = Math.max(0, 1 - y / 0.92);
+      const fold = 1 + 0.075 * cos(ang * 10) * hemT;
+      const sweepBack = -hemT * hemT * 0.14;
+      bp.setXYZ(i, x * fold, y, z * fold * 0.78 + sweepBack);
+    }
+    geo.computeVertexNormals();
+    return geo;
+  };
+
+  const slenderBodyGeo = buildGown(0.115, 0.145, 0.31);
+  const broadBodyGeo = buildGown(0.148, 0.186, 0.29);
+
   const makeSleeve = (side: -1 | 1): THREE.BufferGeometry => {
-    const geo = new THREE.CylinderGeometry(0.044, 0.118, 0.74, 14, 5, true);
+    const geo = new THREE.CylinderGeometry(0.044, 0.108, 0.72, 12, 5, true);
     const p = geo.attributes.position;
     for (let i = 0; i < p.count; i++) {
-      const y = p.getY(i); // +0.37 top -> -0.37 bottom
-      const t = (0.37 - y) / 0.74; // 0 at shoulder -> 1 at cuff
-      const flare = 1 + t * 0.22 * sin(t * PI);
-      p.setXYZ(i, p.getX(i) * flare + side * t * 0.04, y, p.getZ(i) * flare - t * t * 0.16);
+      const y = p.getY(i);
+      const t = (0.36 - y) / 0.72;
+      const flare = 1 + t * 0.2 * sin(t * PI);
+      p.setXYZ(i, p.getX(i) * flare + side * t * 0.035, y, p.getZ(i) * flare - t * t * 0.14);
     }
-    geo.translate(0, -0.35, 0);
+    geo.translate(0, -0.34, 0);
     geo.computeVertexNormals();
     return geo;
   };
   const sleeveLGeo = makeSleeve(-1);
   const sleeveRGeo = makeSleeve(1);
 
-  // 3. Fluttering silk waist ribbon (飘带)
-  const ribbonGeo = new THREE.PlaneGeometry(0.068, 0.92, 1, 8);
+  const ribbonGeo = new THREE.PlaneGeometry(0.064, 0.88, 1, 8);
   const rp = ribbonGeo.attributes.position;
   for (let i = 0; i < rp.count; i++) {
-    const y = rp.getY(i);
-    const t = (0.46 - y) / 0.92;
-    rp.setZ(i, -t * 0.14 + sin(t * PI * 2) * 0.035);
+    const t = (0.44 - rp.getY(i)) / 0.88;
+    rp.setZ(i, -t * 0.14 + sin(t * PI * 2) * 0.032);
   }
-  ribbonGeo.translate(0, -0.46, 0);
+  ribbonGeo.translate(0, -0.44, 0);
   ribbonGeo.computeVertexNormals();
 
-  // 4. Delicate oval head oriented cleanly so face center (u=0.5) points +Z!
+  // Head oriented cleanly so face center (u=0.5) faces +Z!
   const headGeo = new THREE.SphereGeometry(0.106, 20, 16);
   headGeo.rotateY(-PI / 2);
   headGeo.scale(0.84, 1.08, 0.92);
 
-  // 5. Classical Chinese Parted Long Black Hair + High Bun (中分垂发 + 古风发髻) — leaves the face 100% framed & visible!
-  const hairParts: THREE.BufferGeometry[] = [];
-  const toFlat = (g: THREE.BufferGeometry) => (g.index ? g.toNonIndexed() : g);
-
-  // Crown hair sitting cleanly behind the forehead hairline (NEVER dropping over eyes!)
-  const backCrown = new THREE.SphereGeometry(0.114, 16, 12, PI * 0.22, PI * 1.56, 0, PI * 0.68);
-  backCrown.rotateY(-PI / 2);
-  backCrown.scale(0.92, 1.1, 1.0);
-  backCrown.translate(0, 0.018, -0.024);
-  hairParts.push(toFlat(backCrown));
-
-  // Elegant traditional top hair bun (发髻)
-  const bun = new THREE.SphereGeometry(0.056, 12, 10);
-  bun.scale(1.05, 0.85, 0.95);
-  bun.translate(0, 0.135, -0.032);
-  hairParts.push(toFlat(bun));
-
-  // Long flowing hair curtain cascading down the back (open in front!)
-  const backVeil = new THREE.CylinderGeometry(0.095, 0.145, 0.72, 14, 4, true, PI * 0.52, PI * 0.96);
-  const vp = backVeil.attributes.position;
-  for (let i = 0; i < vp.count; i++) {
-    const t = (0.36 - vp.getY(i)) / 0.72;
-    vp.setZ(i, vp.getZ(i) - t * t * 0.12);
-  }
-  backVeil.translate(0, -0.34, -0.048);
-  backVeil.computeVertexNormals();
-  hairParts.push(toFlat(backVeil));
-
-  // Two slender parted side-tresses framing the cheekbones cleanly (leaving eyes & lips 100% clear!)
+  // 1) Woman parted long flowing hair + high bun
+  const womanParts: THREE.BufferGeometry[] = [];
+  const wCrown = new THREE.SphereGeometry(0.114, 14, 10, PI * 0.22, PI * 1.56, 0, PI * 0.68);
+  wCrown.rotateY(-PI / 2);
+  wCrown.scale(0.92, 1.1, 1.0);
+  wCrown.translate(0, 0.018, -0.024);
+  womanParts.push(toFlat(wCrown));
+  const wBun = new THREE.SphereGeometry(0.056, 10, 8);
+  wBun.scale(1.05, 0.85, 0.95);
+  wBun.translate(0, 0.135, -0.032);
+  womanParts.push(toFlat(wBun));
+  const wBack = new THREE.CylinderGeometry(0.095, 0.142, 0.7, 12, 4, true, PI * 0.52, PI * 0.96);
+  wBack.translate(0, -0.34, -0.048);
+  womanParts.push(toFlat(wBack));
   for (const s of [-1, 1]) {
-    const lock = new THREE.CylinderGeometry(0.018, 0.008, 0.48, 8);
+    const lock = new THREE.CylinderGeometry(0.017, 0.008, 0.46, 7);
     lock.rotateZ(s * 0.09);
-    lock.translate(s * 0.088, -0.21, 0.022);
-    hairParts.push(toFlat(lock));
+    lock.translate(s * 0.088, -0.2, 0.022);
+    womanParts.push(toFlat(lock));
   }
+  const womanHairGeo = mergeGeometries(womanParts);
 
-  const hairGeo = mergeGeometries(hairParts);
+  // 2) Elder Woman silver combed-back hair + low traditional granny bun (发髻)
+  const ewParts: THREE.BufferGeometry[] = [];
+  const ewCrown = new THREE.SphereGeometry(0.112, 14, 10, PI * 0.2, PI * 1.6, 0, PI * 0.72);
+  ewCrown.rotateY(-PI / 2);
+  ewCrown.scale(0.9, 1.08, 0.98);
+  ewCrown.translate(0, 0.015, -0.02);
+  ewParts.push(toFlat(ewCrown));
+  const ewBun = new THREE.SphereGeometry(0.062, 10, 8);
+  ewBun.scale(1.15, 0.9, 0.85);
+  ewBun.translate(0, 0.01, -0.118); // Classic low bun at nape!
+  ewParts.push(toFlat(ewBun));
+  const elderWomanHairGeo = mergeGeometries(ewParts);
 
-  const crimsonTex = createSpectralSilkTexture('crimson');
-  const paleTex = createSpectralSilkTexture('pale');
-  const faceTex = createRefinedGhostFaceTexture();
+  // 3) Child traditional double side-buns (双丫髻) + cropped bangs clear of eyes
+  const chParts: THREE.BufferGeometry[] = [];
+  const chCrown = new THREE.SphereGeometry(0.114, 14, 10, PI * 0.22, PI * 1.56, 0, PI * 0.66);
+  chCrown.rotateY(-PI / 2);
+  chCrown.scale(0.9, 1.06, 0.98);
+  chCrown.translate(0, 0.02, -0.02);
+  chParts.push(toFlat(chCrown));
+  for (const s of [-1, 1]) {
+    const sideBun = new THREE.SphereGeometry(0.052, 10, 8);
+    sideBun.translate(s * 0.112, 0.095, -0.01);
+    chParts.push(toFlat(sideBun));
+  }
+  const childHairGeo = mergeGeometries(chParts);
 
-  const crimsonMat = new THREE.MeshStandardMaterial({
-    map: crimsonTex,
-    transparent: true,
-    opacity: 0.94,
-    roughness: 0.72,
-    side: THREE.DoubleSide,
-    depthWrite: false,
-  });
-  const paleMat = new THREE.MeshStandardMaterial({
-    map: paleTex,
-    emissive: 0x262e36,
-    emissiveIntensity: 0.38,
-    transparent: true,
-    opacity: 0.9,
-    roughness: 0.78,
-    side: THREE.DoubleSide,
-    depthWrite: false,
-  });
-  const crimsonVeilMat = new THREE.MeshStandardMaterial({
-    color: 0x8f0c14,
-    emissive: 0x2b0306,
-    emissiveIntensity: 0.35,
-    transparent: true,
-    opacity: 0.68,
-    roughness: 0.7,
-    side: THREE.DoubleSide,
-    depthWrite: false,
-  });
-  const faceMat = new THREE.MeshStandardMaterial({
-    map: faceTex,
-    emissiveMap: faceTex,
-    emissive: 0x9aa4a8,
-    emissiveIntensity: 0.36,
-    roughness: 0.68,
-  });
-  const hairMat = new THREE.MeshStandardMaterial({
-    color: 0x0a0709,
-    roughness: 0.92,
-    side: THREE.DoubleSide,
-  });
-  const goldMat = new THREE.MeshStandardMaterial({
-    color: 0xd4a952,
-    emissive: 0x3b2608,
-    emissiveIntensity: 0.42,
-    roughness: 0.35,
-    metalness: 0.8,
-  });
+  // 4) Man / Elder Man short cropped back hair + traditional Chinese Silk Skullcap (瓜皮帽)
+  const manHairCapGeo = new THREE.SphereGeometry(0.11, 14, 10, PI * 0.28, PI * 1.44, PI * 0.24, PI * 0.56);
+  manHairCapGeo.rotateY(-PI / 2);
+  manHairCapGeo.scale(0.89, 1.06, 0.96);
+  manHairCapGeo.translate(0, 0.008, -0.018);
+
+  const capParts: THREE.BufferGeometry[] = [];
+  const capDome = new THREE.SphereGeometry(0.116, 16, 10, 0, PI * 2, 0, PI * 0.44);
+  capDome.scale(0.92, 0.96, 0.98);
+  capDome.translate(0, 0.044, -0.004);
+  capParts.push(toFlat(capDome));
+  const capRim = new THREE.CylinderGeometry(0.106, 0.109, 0.032, 16);
+  capRim.scale(0.92, 1, 0.98);
+  capRim.translate(0, 0.058, -0.004);
+  capParts.push(toFlat(capRim));
+  const skullcapGeo = mergeGeometries(capParts);
+
+  // 5) Long flowing white-silver elder goatee & mustache (长白胡须)
+  const beardParts: THREE.BufferGeometry[] = [];
+  const goatee = new THREE.ConeGeometry(0.042, 0.28, 9);
+  goatee.rotateX(PI);
+  goatee.scale(1.15, 1, 0.45);
+  goatee.translate(0, -0.2, 0.088);
+  beardParts.push(toFlat(goatee));
+  for (const s of [-1, 1]) {
+    const stache = new THREE.ConeGeometry(0.015, 0.085, 6);
+    stache.rotateZ(s * 1.15);
+    stache.translate(s * 0.036, -0.056, 0.095);
+    beardParts.push(toFlat(stache));
+  }
+  const beardGeo = mergeGeometries(beardParts);
+
+  const makeRobeMat = (kind: GuestArchetype, emissiveHex = 0x000000, emissiveInt = 0) =>
+    new THREE.MeshStandardMaterial({
+      map: createGuestRobeTexture(kind),
+      emissive: emissiveHex,
+      emissiveIntensity: emissiveInt,
+      transparent: true,
+      opacity: kind === 'woman_pale' ? 0.9 : 0.95,
+      roughness: 0.74,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+
+  const makeFaceMat = (kind: 'woman' | 'man' | 'elder_man' | 'elder_woman' | 'child') => {
+    const tex = createGuestFaceTexture(kind);
+    return new THREE.MeshStandardMaterial({
+      map: tex,
+      emissiveMap: tex,
+      emissive: 0x9aa4a8,
+      emissiveIntensity: 0.36,
+      roughness: 0.68,
+    });
+  };
 
   return {
-    bodyGeo,
+    slenderBodyGeo,
+    broadBodyGeo,
     sleeveLGeo,
     sleeveRGeo,
     ribbonGeo,
     headGeo,
-    hairGeo,
-    crimsonMat,
-    paleMat,
-    crimsonVeilMat,
-    faceMat,
-    hairMat,
-    goldMat,
+    womanHairGeo,
+    elderWomanHairGeo,
+    childHairGeo,
+    manHairCapGeo,
+    skullcapGeo,
+    beardGeo,
+    robeMats: {
+      woman_red: makeRobeMat('woman_red'),
+      woman_pale: makeRobeMat('woman_pale', 0x262e36, 0.36),
+      man: makeRobeMat('man', 0x101824, 0.25),
+      elder_man: makeRobeMat('elder_man', 0x200a0a, 0.22),
+      elder_woman: makeRobeMat('elder_woman', 0x1c0c18, 0.24),
+      child: makeRobeMat('child', 0x2a080a, 0.28),
+    },
+    faceMats: {
+      woman: makeFaceMat('woman'),
+      man: makeFaceMat('man'),
+      elder_man: makeFaceMat('elder_man'),
+      elder_woman: makeFaceMat('elder_woman'),
+      child: makeFaceMat('child'),
+    },
+    blackHairMat: new THREE.MeshStandardMaterial({ color: 0x0a0709, roughness: 0.92, side: THREE.DoubleSide }),
+    silverHairMat: new THREE.MeshStandardMaterial({ color: 0xbebcb8, roughness: 0.88, side: THREE.DoubleSide }),
+    capSilkMat: new THREE.MeshStandardMaterial({ color: 0x16141a, roughness: 0.62 }),
+    redSilkMat: new THREE.MeshStandardMaterial({ color: 0xa8121a, roughness: 0.65 }),
+    crimsonVeilMat: new THREE.MeshStandardMaterial({
+      color: 0x8f0c14,
+      emissive: 0x2b0306,
+      emissiveIntensity: 0.35,
+      transparent: true,
+      opacity: 0.66,
+      roughness: 0.7,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    }),
+    goldMat: new THREE.MeshStandardMaterial({
+      color: 0xd4a952,
+      emissive: 0x3b2608,
+      emissiveIntensity: 0.42,
+      roughness: 0.35,
+      metalness: 0.8,
+    }),
+    jadeMat: new THREE.MeshStandardMaterial({ color: 0x4b876a, roughness: 0.32, metalness: 0.15 }),
   };
 }
 
@@ -381,18 +673,19 @@ interface FloatingGhostRig {
   headPivot: THREE.Group;
   sleeveL: THREE.Mesh;
   sleeveR: THREE.Mesh;
-  ribbonL: THREE.Mesh;
-  ribbonR: THREE.Mesh;
+  ribbonL?: THREE.Mesh;
+  ribbonR?: THREE.Mesh;
   baseY: number;
   baseRotY: number;
   phase: number;
   bobAmp: number;
   bobSpeed: number;
+  hunchX: number;
 }
 
-function buildFloatingGhostRig(
-  assets: FloatingGhostAssets,
-  variant: 'crimson' | 'pale',
+function buildFloatingWeddingGuestRig(
+  assets: FloatingGuestAssets,
+  archetype: GuestArchetype,
   withGauzeVeil: boolean,
   x: number,
   baseY: number,
@@ -406,52 +699,103 @@ function buildFloatingGhostRig(
   root.rotation.y = baseRotY;
   root.scale.setScalar(scale);
 
-  const silkMat = variant === 'crimson' ? assets.crimsonMat : assets.paleMat;
-  const gown = new THREE.Mesh(assets.bodyGeo, silkMat);
+  const isMale = archetype === 'man' || archetype === 'elder_man';
+  const isElder = archetype === 'elder_man' || archetype === 'elder_woman';
+  const isChild = archetype === 'child';
+
+  const silkMat = assets.robeMats[archetype];
+  const faceKey =
+    archetype === 'woman_red' || archetype === 'woman_pale' ? 'woman' : archetype;
+  const faceMat = assets.faceMats[faceKey];
+
+  const gown = new THREE.Mesh(isMale ? assets.broadBodyGeo : assets.slenderBodyGeo, silkMat);
   root.add(gown);
 
-  // Slender pale neck joining collar seamlessly to head
-  const neck = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.034, 0.045, 0.14, 10),
-    assets.faceMat
-  );
+  // Connected pale neck column
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.048, 0.14, 10), faceMat);
   neck.position.set(0, 1.42, 0.005);
   root.add(neck);
 
-  // Flowing water-sleeves pivoted at shoulders so they drift gracefully in mid-air!
+  // Flowing period sleeves pivoted at shoulders
+  const shoulderX = isMale ? 0.185 : 0.148;
   const sleeveL = new THREE.Mesh(assets.sleeveLGeo, silkMat);
-  sleeveL.position.set(-0.145, 1.3, 0.01);
+  sleeveL.position.set(-shoulderX, 1.3, 0.01);
   sleeveL.rotation.z = -0.14;
   const sleeveR = new THREE.Mesh(assets.sleeveRGeo, silkMat);
-  sleeveR.position.set(0.145, 1.3, 0.01);
+  sleeveR.position.set(shoulderX, 1.3, 0.01);
   sleeveR.rotation.z = 0.14;
   root.add(sleeveL, sleeveR);
 
-  // Trailing floating silk waist ribbons (飘带)
-  const ribbonL = new THREE.Mesh(assets.ribbonGeo, silkMat);
-  ribbonL.position.set(-0.13, 0.92, 0.06);
-  ribbonL.rotation.y = 0.25;
-  const ribbonR = new THREE.Mesh(assets.ribbonGeo, silkMat);
-  ribbonR.position.set(0.13, 0.92, 0.06);
-  ribbonR.rotation.y = -0.25;
-  root.add(ribbonL, ribbonR);
+  // Flowing waist ribbons for women & children
+  let ribbonL: THREE.Mesh | undefined;
+  let ribbonR: THREE.Mesh | undefined;
+  if (!isMale) {
+    ribbonL = new THREE.Mesh(assets.ribbonGeo, silkMat);
+    ribbonL.position.set(-0.13, 0.92, 0.06);
+    ribbonL.rotation.y = 0.25;
+    ribbonR = new THREE.Mesh(assets.ribbonGeo, silkMat);
+    ribbonR.position.set(0.13, 0.92, 0.06);
+    ribbonR.rotation.y = -0.25;
+    root.add(ribbonL, ribbonR);
+  }
 
-  // Head pivot with refined painted face + parted classical hair + antique gold hairpin
+  // Head pivot with archetype-accurate hair, hat, beard, ornaments!
   const headPivot = new THREE.Group();
-  headPivot.position.set(0, 1.54, 0.01);
-  const head = new THREE.Mesh(assets.headGeo, assets.faceMat);
-  const hair = new THREE.Mesh(assets.hairGeo, assets.hairMat);
-  const hairpin = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.18, 6), assets.goldMat);
-  hairpin.rotation.z = PI / 2 - 0.18;
-  hairpin.position.set(0, 0.14, -0.032);
-  headPivot.add(head, hair, hairpin);
+  headPivot.position.set(0, 1.54, isElder ? 0.032 : 0.01);
+  const head = new THREE.Mesh(assets.headGeo, faceMat);
+  if (isChild) {
+    head.scale.set(1.12, 1.06, 1.12); // Slightly rounder child proportion!
+  }
+  headPivot.add(head);
 
-  // Optional delicate semi-transparent crimson bridal gauze fluttering gently before the face!
-  if (withGauzeVeil) {
-    const gauze = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.3), assets.crimsonVeilMat);
-    gauze.position.set(0, -0.02, 0.115);
-    gauze.rotation.x = -0.08;
-    headPivot.add(gauze);
+  if (archetype === 'man' || archetype === 'elder_man') {
+    const hair = new THREE.Mesh(
+      assets.manHairCapGeo,
+      archetype === 'elder_man' ? assets.silverHairMat : assets.blackHairMat
+    );
+    const cap = new THREE.Mesh(assets.skullcapGeo, assets.capSilkMat);
+    const capKnot = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 8), assets.redSilkMat);
+    capKnot.position.set(0, 0.146, -0.004);
+    headPivot.add(hair, cap, capKnot);
+
+    if (archetype === 'elder_man') {
+      const beard = new THREE.Mesh(assets.beardGeo, assets.silverHairMat);
+      headPivot.add(beard);
+    }
+  } else if (archetype === 'elder_woman') {
+    const hair = new THREE.Mesh(assets.elderWomanHairGeo, assets.silverHairMat);
+    // Traditional dark silk forehead headband (抹额) + jade ornament on brow
+    const band = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.097, 0.099, 0.026, 16, 1, true),
+      assets.capSilkMat
+    );
+    band.scale.set(0.9, 1, 0.96);
+    band.position.set(0, 0.068, 0.002);
+    const jadePin = new THREE.Mesh(new THREE.SphereGeometry(0.015, 8, 8), assets.jadeMat);
+    jadePin.position.set(0, 0.068, 0.095);
+    headPivot.add(hair, band, jadePin);
+  } else if (archetype === 'child') {
+    const hair = new THREE.Mesh(assets.childHairGeo, assets.blackHairMat);
+    headPivot.add(hair);
+    // Festive crimson silk ribbon bows tied around both child side-buns!
+    for (const s of [-1, 1]) {
+      const tie = new THREE.Mesh(new THREE.TorusGeometry(0.034, 0.009, 6, 12), assets.redSilkMat);
+      tie.position.set(s * 0.095, 0.088, -0.008);
+      tie.rotation.y = s * 0.7;
+      headPivot.add(tie);
+    }
+  } else {
+    const hair = new THREE.Mesh(assets.womanHairGeo, assets.blackHairMat);
+    const hairpin = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.18, 6), assets.goldMat);
+    hairpin.rotation.z = PI / 2 - 0.18;
+    hairpin.position.set(0, 0.14, -0.032);
+    headPivot.add(hair, hairpin);
+    if (withGauzeVeil) {
+      const gauze = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.3), assets.crimsonVeilMat);
+      gauze.position.set(0, -0.02, 0.115);
+      gauze.rotation.x = -0.08;
+      headPivot.add(gauze);
+    }
   }
 
   root.add(headPivot);
@@ -466,15 +810,12 @@ function buildFloatingGhostRig(
     baseY,
     baseRotY,
     phase,
-    bobAmp: 0.11 + (phase % 3) * 0.025,
-    bobSpeed: 1.05 + (phase % 4) * 0.14,
+    bobAmp: isChild ? 0.16 : 0.11 + (phase % 3) * 0.022,
+    bobSpeed: isChild ? 1.48 : 1.0 + (phase % 4) * 0.14,
+    hunchX: isElder ? 0.13 : 0.05,
   };
 }
 
-/**
- * Single merged pale spectral clawing hand geometry (palm + 5 crooked thin fingers)
- * used for InstancedMesh horrors reaching out from beds, rice vat, tables & well!
- */
 function createGhostHandGeometry(): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
   const palm = new THREE.BoxGeometry(0.082, 0.092, 0.028);
@@ -794,43 +1135,55 @@ export class SpiritProcession {
   private readonly mirrorGhostMesh: THREE.Mesh;
 
   constructor(scene: THREE.Scene, lamps: THREE.Group[]) {
-    const ghostAssets = createFloatingGhostAssets();
+    const guestAssets = createFloatingGuestAssets();
 
-    // 1. ALL Spirit-World Ghosts FLOAT EERILY IN MID-AIR across every room!
-    //    Zero grounded blobs, zero door-swing clipping, graceful mist-fading silk robes & parted hair!
-    const ghostSpecs: [
-      'crimson' | 'pale',
-      boolean, // with translucent red bridal gauze veil
+    // 1. ALL DECEASED WEDDING GUESTS — men, elders, grandmothers, women & children —
+    //    floating eerily in mid-air throughout the mansion where they perished at the wedding!
+    const guestSpecs: [
+      GuestArchetype,
+      boolean, // translucent bridal gauze (women only)
       number,  // x
       number,  // baseY (floating off the floor!)
       number,  // z
       number,  // baseRotY
       number,  // scale
     ][] = [
-      // Guest Parlor (会客厅): 3 elegant floating ghosts hovering eerily above the banquet & tea area
-      ['crimson', true, -4.9, 0.96, -2.5, 0.55, 1.04],   // Hovering right above the ransacked banquet table!
-      ['pale', false, -6.55, 0.82, 1.25, 1.15, 0.98],    // Floating above the tea corner
-      ['pale', false, -3.55, 0.72, -5.2, -0.65, 0.96],   // Floating near NW parlor bench
+      // Guest Parlor (会客厅 — 死去的喜宴宾客一家老小悬空浮在残席上方!):
+      ['elder_man', false, -4.9, 0.96, -3.25, 0.12, 1.02],    // 沈府长辈老太爷 (白须团花袍瓜皮帽)
+      ['elder_woman', false, -6.45, 0.84, 1.35, 1.15, 0.92],  // 赴宴老太太 (银白发髻抹额酱紫袄)
+      ['man', false, -3.55, 0.82, -2.25, -1.15, 1.05],        // 民国长衫男宾 (青蓝马褂瓜皮帽胸前红喜花)
+      ['child', false, -4.95, 1.18, -1.55, 0.25, 0.64],       // 赴宴孩童 (红锦小褂长命锁双丫髻)
 
-      // Main Corridor (主长廊): 4 tall spectral ghosts hovering strictly along solid non-door wall bays
-      ['crimson', true, 1.32, 0.68, -6.35, -1.45, 1.0],
-      ['pale', false, -1.32, 0.76, -9.55, 1.45, 0.98],
-      ['crimson', false, 1.32, 0.72, -13.15, -1.45, 1.0],
-      ['pale', false, -1.32, 0.82, -14.45, 1.35, 0.98],
+      // Main Corridor (主长廊 — 观礼遇害宾客，严格避开门洞!):
+      ['man', false, 1.32, 0.70, -6.35, -1.45, 1.04],         // 长衫男宾
+      ['woman_red', true, -1.32, 0.78, -9.55, 1.45, 0.98],    // 红纱女宾
+      ['elder_man', false, 1.32, 0.74, -13.15, -1.45, 1.0],   // 白须老太爷
+      ['child', false, -1.26, 1.12, -14.35, 1.25, 0.62],      // 喜堂旁悬空小鬼童
 
-      // West Wing (闺房): 1 crimson-veiled ghost hovering silently above the wedding canopy bed!
-      ['crimson', true, -6.1, 1.08, -11.35, PI / 2, 1.02],
+      // West Wing (西厢房 — 闹洞房女宾与老太太):
+      ['woman_red', true, -6.1, 1.06, -11.35, PI / 2, 1.0],   // 千工床上空红衣女宾
+      ['elder_woman', false, -3.35, 0.86, -14.15, -0.5, 0.9], // 闺房暗角老太太
 
-      // East Wing (纸扎偏厅): 2 pale floating shroud spirits hovering high in the dark corners
-      ['pale', false, 3.45, 0.95, -14.35, 0.65, 1.0],
-      ['crimson', false, 6.45, 0.88, -14.45, -0.55, 0.96],
+      // East Wing (东厢房 — 偏厅长衫男宾与孩童):
+      ['man', false, 3.45, 0.92, -14.35, 0.65, 1.03],         // 长衫男宾
+      ['child', false, 6.35, 1.20, -14.35, -0.55, 0.64],      // 偏厅高处浮空孩童
 
-      // Backyard Ancient Well (后院枯井): 1 pale long-haired water-ghost rising out of the well!
-      ['pale', false, 0.0, 0.76, -19.2, 0, 1.06],
+      // Backyard Ancient Well (后院枯井 — 投井/溺亡素衣女宾):
+      ['woman_pale', false, 0.0, 0.76, -19.2, 0, 1.04],       // 井口升起的素衣女鬼
     ];
 
-    ghostSpecs.forEach(([variant, gauze, x, y, z, rotY, scale], idx) => {
-      const rig = buildFloatingGhostRig(ghostAssets, variant, gauze, x, y, z, rotY, idx * 1.41, scale);
+    guestSpecs.forEach(([archetype, gauze, x, y, z, rotY, scale], idx) => {
+      const rig = buildFloatingWeddingGuestRig(
+        guestAssets,
+        archetype,
+        gauze,
+        x,
+        y,
+        z,
+        rotY,
+        idx * 1.37,
+        scale
+      );
       this.floatingGhosts.push(rig);
       this.group.add(rig.root);
     });
@@ -854,7 +1207,7 @@ export class SpiritProcession {
       this.lanternFaces.push(mask);
     }
 
-    // 3. Bloody Handprints strictly on SOLID wall sections (zero doorway overlap!)
+    // 3. Bloody Handprints strictly on SOLID wall sections
     const handprintTex = handprints();
     const stains = new THREE.MeshBasicMaterial({
       map: handprintTex,
@@ -885,10 +1238,10 @@ export class SpiritProcession {
     // 4. Altar Haunting (Spirit Tablets & Red Coin Threads)
     this.hauntAltar();
 
-    // 5. FULL-MANSION ROOM HORRORS (West Mirror, Blood Scrawls, Footprints, Clawing Hands, Banners, Blood Moon)
-    this.mirrorGhostMesh = this.hauntAllRooms(ghostAssets);
+    // 5. FULL-MANSION ROOM HORRORS
+    this.mirrorGhostMesh = this.hauntAllRooms(guestAssets);
 
-    // 6. Drifting Underworld Joss Paper & Blood Ash Particles across ALL rooms (1 InstancedMesh = 1 draw call!)
+    // 6. Drifting Underworld Joss Paper & Blood Ash Particles across ALL rooms (1 InstancedMesh!)
     const scrapGeo = new THREE.PlaneGeometry(0.11, 0.14);
     const scrapMat = new THREE.MeshBasicMaterial({
       color: 0xd9c2a8,
@@ -969,8 +1322,7 @@ export class SpiritProcession {
     this.group.add(coins);
   }
 
-  private hauntAllRooms(ghostAssets: FloatingGhostAssets): THREE.Mesh {
-    // A. West Wing Haunted Vanity Mirror Face (-4.7, 1.24, -9.035 facing -Z into room!)
+  private hauntAllRooms(guestAssets: FloatingGuestAssets): THREE.Mesh {
     const mirrorGhostMat = new THREE.MeshBasicMaterial({
       map: createMirrorGhostFaceTexture(),
       transparent: true,
@@ -982,7 +1334,6 @@ export class SpiritProcession {
     mirrorGhost.rotation.y = PI;
     this.group.add(mirrorGhost);
 
-    // B. Cursed Dripping Blood Calligraphy Walls — verified 100% on SOLID wall spans (zero floating over doors!)
     const wallScrawls: [number, number, number, number, number, number, string[], boolean][] = [
       [-8.05, 2.02, -10.5, 1.85, 1.7, PI / 2, ['陪 葬', '别 走'], true],
       [-7.02, 1.98, -15.64, 1.65, 1.48, 0, ['镜 中 有 人'], false],
@@ -1007,7 +1358,6 @@ export class SpiritProcession {
       this.group.add(mesh);
     }
 
-    // C. Bloody Footprints crawling out from under West Bed, Kitchen Stove & Parlor Table!
     const footprintsMat = new THREE.MeshBasicMaterial({
       map: createBloodyFootprintsTexture(),
       transparent: true,
@@ -1027,7 +1377,6 @@ export class SpiritProcession {
       this.group.add(trail);
     }
 
-    // D. Pale Spectral Clawing Hands (ONE InstancedMesh across the entire mansion = 1 draw call!)
     const handGeo = createGhostHandGeometry();
     const handMat = new THREE.MeshStandardMaterial({
       color: 0xd0d4cf,
@@ -1067,7 +1416,6 @@ export class SpiritProcession {
     handInstances.instanceMatrix.needsUpdate = true;
     this.group.add(handInstances);
 
-    // E. Blood Pools saturating Kitchen Rice Vat & Twin Woks + Drowned Ghost Face peeking UP from open wok!
     const bloodPoolMat = new THREE.MeshBasicMaterial({
       color: 0x5c0307,
       transparent: true,
@@ -1084,13 +1432,12 @@ export class SpiritProcession {
       wokBlood.position.set(7.48, 0.875, wz);
       this.group.add(wokBlood);
     }
-    const wokHead = new THREE.Mesh(ghostAssets.headGeo, ghostAssets.faceMat);
+    const wokHead = new THREE.Mesh(guestAssets.headGeo, guestAssets.faceMats.man);
     wokHead.position.set(7.45, 0.84, -0.52);
     wokHead.rotation.set(-PI / 2.1, -PI / 2, 0);
     wokHead.scale.setScalar(0.92);
     this.group.add(wokHead);
 
-    // F. East Wing Haunted Paper Effigies: Glowing Crimson Pupils
     const pupilMat = new THREE.MeshBasicMaterial({ color: 0xff1620 });
     const pupilGeo = new THREE.SphereGeometry(0.015, 8, 8);
     for (const [ex, ey, ez] of [
@@ -1104,7 +1451,6 @@ export class SpiritProcession {
       this.group.add(eye);
     }
 
-    // G. Hanging Tattered Chinese White Funeral Banners (front calligraphy, blank stained reverse!)
     const bannerFrontMats = [
       new THREE.MeshBasicMaterial({
         map: createFuneralBannerTexture('奠'),
@@ -1169,7 +1515,6 @@ export class SpiritProcession {
       this.swayingBanners.push({ obj: bannerPivot, phase: idx * 1.13, baseRotY: rotY });
     });
 
-    // H. Blinking Crimson-Pale Staring Eyes Lurking in Dark Upper Corners across the Mansion!
     const cornerEyeGeo = new THREE.CircleGeometry(0.022, 8);
     const cornerSpots: [number, number, number, number][] = [
       [-7.92, 2.95, -15.4, PI / 4],
@@ -1199,7 +1544,6 @@ export class SpiritProcession {
       this.group.add(pair);
     }
 
-    // I. Giant Blood-Red Full Moon in the Sky
     const bloodMoon = new THREE.Mesh(
       new THREE.PlaneGeometry(11.6, 11.6),
       new THREE.MeshBasicMaterial({
@@ -1248,15 +1592,13 @@ export class SpiritProcession {
       face.rotation.x = 0.25;
     }
 
-    // Animate ALL floating aerial Chinese ghosts: weightless levitation, drifting sleeves/ribbons & eerie gaze!
+    // Animate all floating deceased wedding guests: bobbing, subtle hunch, sleeve drift & eerie tracking stare!
     for (const g of this.floatingGhosts) {
       const bob = sin(t * g.bobSpeed + g.phase) * g.bobAmp;
       g.root.position.y = g.baseY + bob;
-      // Gentle ethereal hover sway
       g.root.rotation.z = sin(t * 0.72 + g.phase) * 0.045;
-      g.root.rotation.x = 0.06 + cos(t * 0.65 + g.phase) * 0.035;
+      g.root.rotation.x = g.hunchX + cos(t * 0.65 + g.phase) * 0.032;
 
-      // Slowly turn body slightly toward player while head locks eerily onto the player's eyes!
       const dx = eye.x - g.root.position.x;
       const dz = eye.z - g.root.position.z;
       const targetYaw = Math.atan2(dx, dz);
@@ -1266,12 +1608,13 @@ export class SpiritProcession {
       g.headPivot.lookAt(eye.x, eye.y - 0.06, eye.z);
       g.headPivot.rotateZ(sin(t * 0.85 + g.phase) * 0.14);
 
-      // Weightless trailing water-sleeves & waist silk ribbons fluttering softly in the draft
       const flutter = sin(t * 1.9 + g.phase);
       g.sleeveL.rotation.x = 0.14 + flutter * 0.08;
       g.sleeveR.rotation.x = 0.14 - flutter * 0.08;
-      g.ribbonL.rotation.x = 0.12 + sin(t * 2.3 + g.phase) * 0.14;
-      g.ribbonR.rotation.x = 0.12 + cos(t * 2.1 + g.phase) * 0.14;
+      if (g.ribbonL && g.ribbonR) {
+        g.ribbonL.rotation.x = 0.12 + sin(t * 2.3 + g.phase) * 0.14;
+        g.ribbonR.rotation.x = 0.12 + cos(t * 2.1 + g.phase) * 0.14;
+      }
     }
 
     this.mirrorGhostMesh.rotation.z = sin(t * 1.15) * 0.09;
