@@ -2,132 +2,187 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { createEffigyHeadGeometry, createPaintedPaperDollFaceTexture } from './PaperEffigyModel';
 import { LAYER_SPIRIT, LAYER_WORLD } from '../types';
-import { thread } from '../entities/bride/geometry';
 
 const { PI, sin, cos } = Math;
 
 /**
- * Sculpted traditional Chinese spectral mourner robe (tall slender layered wedding/funeral shroud
- * with flowing wide drooping sleeves, sash & connected neck collar — NO detached head or stiff cardboard look!).
+ * Rich hand-painted Chinese spectral silk robe texture with translucent mist-fading hem!
+ * - 'crimson': Antique dark-vermilion wedding brocade with faded gold clouds & ink-blood folds
+ * - 'pale': Moon-bleached ash-white funeral shroud stained with dark ink & crimson at the fading hem
  */
-function createSpectralRobeGeometry(): THREE.BufferGeometry {
-  const parts: THREE.BufferGeometry[] = [];
-  function piece(g: THREE.BufferGeometry, color: number, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0) {
-    const nonIdx = g.index ? g.toNonIndexed() : g;
-    const tint = new THREE.Color(color);
-    const colors = new THREE.BufferAttribute(new Float32Array(nonIdx.attributes.position.count * 3), 3);
-    for (let i = 0; i < colors.count; i++) colors.setXYZ(i, tint.r, tint.g, tint.b);
-    nonIdx.setAttribute('color', colors);
-    if (rx) nonIdx.rotateX(rx);
-    if (ry) nonIdx.rotateY(ry);
-    if (rz) nonIdx.rotateZ(rz);
-    nonIdx.translate(x, y, z);
-    parts.push(nonIdx);
+function createSpectralSilkTexture(variant: 'crimson' | 'pale'): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 512;
+  const ctx = canvas.getContext('2d')!;
+  ctx.clearRect(0, 0, 256, 512);
+
+  // Main silk body gradient fading seamlessly into ethereal mist at the bottom hem!
+  const grad = ctx.createLinearGradient(0, 0, 0, 512);
+  if (variant === 'crimson') {
+    grad.addColorStop(0.0, 'rgba(98, 12, 18, 0.98)');
+    grad.addColorStop(0.32, 'rgba(128, 16, 22, 0.96)');
+    grad.addColorStop(0.62, 'rgba(78, 8, 14, 0.90)');
+    grad.addColorStop(0.82, 'rgba(42, 4, 8, 0.56)');
+    grad.addColorStop(0.95, 'rgba(20, 2, 4, 0.16)');
+    grad.addColorStop(1.0, 'rgba(10, 0, 2, 0.0)');
+  } else {
+    grad.addColorStop(0.0, 'rgba(196, 202, 204, 0.95)');
+    grad.addColorStop(0.35, 'rgba(164, 172, 176, 0.92)');
+    grad.addColorStop(0.64, 'rgba(116, 120, 126, 0.84)');
+    grad.addColorStop(0.80, 'rgba(98, 22, 28, 0.52)');
+    grad.addColorStop(0.94, 'rgba(44, 12, 16, 0.14)');
+    grad.addColorStop(1.0, 'rgba(18, 6, 8, 0.0)');
+  }
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 256, 512);
+
+  // Vertical pleated silk fold shading (gives rich draped fabric depth)
+  for (let i = 0; i < 16; i++) {
+    const x = i * 16;
+    const fg = ctx.createLinearGradient(x, 0, x + 16, 0);
+    fg.addColorStop(0, 'rgba(0, 0, 0, 0.24)');
+    fg.addColorStop(0.45, 'rgba(255, 240, 230, 0.06)');
+    fg.addColorStop(1, 'rgba(0, 0, 0, 0.22)');
+    ctx.fillStyle = fg;
+    ctx.fillRect(x, 0, 16, 465);
   }
 
-  // Graceful pleated floor-length skirt tapering smoothly to slender waist
-  const skirtProfile = [
-    new THREE.Vector2(0.28, 0.0),
-    new THREE.Vector2(0.24, 0.25),
-    new THREE.Vector2(0.18, 0.58),
-    new THREE.Vector2(0.12, 0.92),
-    new THREE.Vector2(0.155, 1.18),
-    new THREE.Vector2(0.145, 1.32),
-    new THREE.Vector2(0.068, 1.39),
-  ];
-  const body = new THREE.LatheGeometry(skirtProfile, 24);
-  const pos = body.attributes.position;
-  for (let i = 0; i < pos.count; i++) {
-    const vx = pos.getX(i);
-    const vy = pos.getY(i);
-    const vz = pos.getZ(i);
-    const ang = Math.atan2(vx, vz);
-    const pleat = vy < 0.92 ? 1 + 0.07 * cos(ang * 12) * (1 - vy / 0.95) : 1;
-    pos.setXYZ(i, vx * pleat, vy, vz * pleat * 0.78);
-  }
-  body.computeVertexNormals();
-  piece(body, 0x3a0c14, 0, 0.0, 0);
+  // Traditional crossed lapel & embroidered golden / silver trim near chest & waist
+  ctx.strokeStyle = variant === 'crimson' ? 'rgba(206, 162, 82, 0.72)' : 'rgba(62, 68, 76, 0.65)';
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.moveTo(92, 0);
+  ctx.lineTo(142, 118);
+  ctx.moveTo(164, 0);
+  ctx.lineTo(126, 86);
+  ctx.stroke();
 
-  // Dark crimson embroidered outer over-robe vest & funeral sash
-  const overRobe = new THREE.CylinderGeometry(0.156, 0.19, 0.62, 18).scale(1, 1, 0.78);
-  piece(overRobe, 0x6b1019, 0, 1.03, 0);
-  const sash = new THREE.CylinderGeometry(0.132, 0.138, 0.068, 18).scale(1, 1, 0.82);
-  piece(sash, 0x160a0e, 0, 0.92, 0);
+  // Waist sash band with embroidered motif
+  ctx.fillStyle = variant === 'crimson' ? 'rgba(24, 6, 10, 0.82)' : 'rgba(42, 46, 54, 0.72)';
+  ctx.fillRect(0, 148, 256, 26);
+  ctx.strokeStyle = variant === 'crimson' ? 'rgba(210, 166, 84, 0.58)' : 'rgba(180, 186, 192, 0.45)';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(0, 151, 256, 20);
 
-  // Seamless pale shaded neck column connecting torso solidly into the head (zero floating gap!)
-  piece(new THREE.CylinderGeometry(0.044, 0.058, 0.16, 12), 0xb8b2a8, 0, 1.41, 0.005);
-
-  // Crossed traditional Hanfu lapel trim
-  for (const s of [-1, 1]) {
-    piece(new THREE.BoxGeometry(0.026, 0.34, 0.018), 0xa87e48, 0.036 * s, 1.21, 0.118, 0, 0, -s * 0.44);
-    // Flowing draped wide sleeves hanging down eerily
-    const sleeve = new THREE.CylinderGeometry(0.056, 0.105, 0.66, 12);
-    piece(sleeve, 0x520c14, s * 0.175, 1.02, 0.03, 0.14, 0, s * 0.08);
-    // Pale slender hanging hands emerging from cuffs
-    const hand = new THREE.SphereGeometry(0.036, 10, 8).scale(0.68, 1.85, 0.75);
-    piece(hand, 0xc7c2b8, s * 0.195, 0.66, 0.075);
+  // Subtle traditional auspicious cloud / lotus ink motifs woven across lower skirt
+  ctx.strokeStyle = variant === 'crimson' ? 'rgba(202, 152, 74, 0.24)' : 'rgba(72, 18, 22, 0.22)';
+  ctx.lineWidth = 2;
+  for (let r = 0; r < 4; r++) {
+    for (let c = 0; c < 4; c++) {
+      const cx = 32 + c * 64 + (r % 2) * 28;
+      const cy = 215 + r * 58;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 13, PI * 0.1, PI * 0.9);
+      ctx.arc(cx + 12, cy - 3, 9, PI * 0.2, PI * 1.1);
+      ctx.stroke();
+    }
   }
 
-  return mergeGeometries(parts);
+  // Wispy ragged mist cutouts along the very bottom hem so it dissolves like smoke!
+  ctx.globalCompositeOperation = 'destination-out';
+  for (let s = 0; s < 14; s++) {
+    const sx = s * 19;
+    ctx.beginPath();
+    ctx.moveTo(sx, 512);
+    ctx.quadraticCurveTo(sx + 9, 430 + (s % 3) * 24, sx + 19, 512);
+    ctx.fill();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
 }
 
 /**
- * Eerie sculpted ghost head with hollow dark eyes, subtle blood tears, AND flowing long black hair curtain!
+ * Refined, haunting traditional Chinese female ghost face texture (delicate porcelain beauty
+ * turned chillingly pale — willow brows, dark kohl eyes with pale pinprick gaze, faint crimson lips,
+ * NO goofy cartoon circles or helmet-covered eyes!).
  */
-function createHauntedGhostFaceTexture(): THREE.CanvasTexture {
+function createRefinedGhostFaceTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 256;
   canvas.height = 256;
   const ctx = canvas.getContext('2d')!;
 
-  // Corpse-pale shadowy porcelain skin
-  const skin = ctx.createRadialGradient(128, 118, 18, 128, 128, 130);
-  skin.addColorStop(0, '#dbd8d0');
-  skin.addColorStop(0.68, '#aba8a1');
-  skin.addColorStop(1, '#4c4747');
+  // Smooth cool moon-pale porcelain shading
+  const skin = ctx.createRadialGradient(128, 122, 16, 128, 128, 122);
+  skin.addColorStop(0, '#e6e4de');
+  skin.addColorStop(0.55, '#c7c5bf');
+  skin.addColorStop(0.86, '#7f7d7d');
+  skin.addColorStop(1, '#322f33');
   ctx.fillStyle = skin;
   ctx.fillRect(0, 0, 256, 256);
 
-  // Dark hair fringe shadows around the forehead & temples
-  const topHair = ctx.createLinearGradient(0, 0, 0, 88);
-  topHair.addColorStop(0, '#0a0709');
-  topHair.addColorStop(0.55, 'rgba(12, 8, 10, 0.85)');
-  topHair.addColorStop(1, 'rgba(12, 8, 10, 0)');
-  ctx.fillStyle = topHair;
-  ctx.fillRect(0, 0, 256, 88);
+  // Delicate arched Chinese willow eyebrows (柳叶眉)
+  ctx.strokeStyle = 'rgba(20, 14, 18, 0.85)';
+  ctx.lineWidth = 3.2;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(74, 102);
+  ctx.quadraticCurveTo(95, 91, 114, 100);
+  ctx.moveTo(182, 102);
+  ctx.quadraticCurveTo(161, 91, 142, 100);
+  ctx.stroke();
 
-  // Hollow sunken black eye sockets with tiny pale staring pinpricks + faint blood tear streaks
-  for (const ex of [92, 164]) {
-    const socket = ctx.createRadialGradient(ex, 118, 4, ex, 120, 24);
-    socket.addColorStop(0, '#060204');
-    socket.addColorStop(0.62, 'rgba(16, 4, 8, 0.88)');
-    socket.addColorStop(1, 'rgba(30, 8, 12, 0)');
-    ctx.fillStyle = socket;
+  // Sunken smoky kohl phoenix eyes (丹凤眼) with eerie dark shadow & pinprick blood-white stare
+  for (const side of [-1, 1]) {
+    const ex = 128 + side * 32;
+    const ey = 122;
+
+    // Soft smoky bruising beneath each eye
+    const under = ctx.createRadialGradient(ex, ey + 4, 4, ex, ey + 4, 24);
+    under.addColorStop(0, 'rgba(24, 6, 12, 0.72)');
+    under.addColorStop(1, 'rgba(24, 6, 12, 0)');
+    ctx.fillStyle = under;
     ctx.beginPath();
-    ctx.ellipse(ex, 118, 22, 16, 0, 0, PI * 2);
+    ctx.ellipse(ex, ey + 5, 22, 14, 0, 0, PI * 2);
     ctx.fill();
 
-    // Pinprick ghostly iris
-    ctx.fillStyle = '#c81c24';
+    // Almond eye contour
+    ctx.fillStyle = '#090407';
     ctx.beginPath();
-    ctx.arc(ex, 118, 3.2, 0, PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#f5dede';
-    ctx.beginPath();
-    ctx.arc(ex, 118, 1.3, 0, PI * 2);
+    ctx.moveTo(ex - side * 16, ey + 2);
+    ctx.quadraticCurveTo(ex, ey - 10, ex + side * 18, ey - 3);
+    ctx.quadraticCurveTo(ex, ey + 9, ex - side * 16, ey + 2);
     ctx.fill();
 
-    // Thin dark dried blood-tear trail
-    ctx.fillStyle = 'rgba(108, 6, 12, 0.78)';
-    ctx.fillRect(ex - 1.5, 130, 3, 44);
+    // Piercing eerie crimson-white tiny pupil staring forward
+    ctx.fillStyle = '#d9212a';
+    ctx.beginPath();
+    ctx.arc(ex, ey, 2.9, 0, PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fff0f0';
+    ctx.beginPath();
+    ctx.arc(ex, ey, 1.2, 0, PI * 2);
+    ctx.fill();
+
+    // Faint vertical tear sheen / thin dark blood trace
+    const tear = ctx.createLinearGradient(ex, ey + 6, ex, ey + 48);
+    tear.addColorStop(0, 'rgba(118, 8, 16, 0.75)');
+    tear.addColorStop(1, 'rgba(90, 4, 10, 0)');
+    ctx.fillStyle = tear;
+    ctx.fillRect(ex - 1.2, ey + 6, 2.4, 42);
   }
 
-  // Pale gaunt cheeks + faint dark upturned crimson lips
-  ctx.strokeStyle = '#5c080e';
-  ctx.lineWidth = 4;
+  // Subtle nose bridge shadow
+  ctx.fillStyle = 'rgba(56, 50, 54, 0.34)';
   ctx.beginPath();
-  ctx.moveTo(104, 174);
-  ctx.quadraticCurveTo(128, 192, 152, 174);
+  ctx.ellipse(128, 151, 5, 2.2, 0, 0, PI * 2);
+  ctx.fill();
+
+  // Classic petite Chinese crimson cherry lips with eerie subtle upturned corners
+  ctx.fillStyle = '#7e0a14';
+  ctx.beginPath();
+  ctx.moveTo(111, 178);
+  ctx.quadraticCurveTo(128, 171, 145, 178);
+  ctx.quadraticCurveTo(128, 190, 111, 178);
+  ctx.fill();
+  ctx.strokeStyle = '#3b0308';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(106, 176);
+  ctx.quadraticCurveTo(128, 185, 150, 176);
   ctx.stroke();
 
   const tex = new THREE.CanvasTexture(canvas);
@@ -136,37 +191,284 @@ function createHauntedGhostFaceTexture(): THREE.CanvasTexture {
 }
 
 /**
- * Creates a cohesive ghostly head + flowing long black hair hood geometry (NO floating egg mask!).
+ * Shared geometry pack for our artistic floating aerial Chinese ghosts (优雅悬空飘浮中式女鬼/游魂):
+ * - Elongated, slender, weightless silk body with softly undulating floating bell hem (NO chubby blobs!)
+ * - Graceful trailing wide water-sleeves (水袖) & fluttering waist silk ribbons (飘带)
+ * - Parted classical hair framing the face cleanly (ZERO helmet-visor bangs covering the eyes!)
  */
-function createSpectralHeadWithHairGeometry(): {
-  faceGeo: THREE.BufferGeometry;
+interface FloatingGhostAssets {
+  bodyGeo: THREE.BufferGeometry;
+  sleeveLGeo: THREE.BufferGeometry;
+  sleeveRGeo: THREE.BufferGeometry;
+  ribbonGeo: THREE.BufferGeometry;
+  headGeo: THREE.BufferGeometry;
   hairGeo: THREE.BufferGeometry;
-} {
-  // Smooth oval skull oriented so painted face center (u=0.5, originally +X) points straight forward (+Z)!
-  const faceGeo = new THREE.SphereGeometry(0.118, 18, 14);
-  faceGeo.rotateY(-PI / 2);
-  faceGeo.scale(0.86, 1.08, 0.94);
+  crimsonMat: THREE.MeshStandardMaterial;
+  paleMat: THREE.MeshStandardMaterial;
+  crimsonVeilMat: THREE.MeshStandardMaterial;
+  faceMat: THREE.MeshStandardMaterial;
+  hairMat: THREE.MeshStandardMaterial;
+  goldMat: THREE.MeshStandardMaterial;
+}
 
-  // Flowing long black hair cap + back/side tresses draping down past shoulders
+function createFloatingGhostAssets(): FloatingGhostAssets {
+  // 1. Tall, slender, graceful levitating silk gown (height 1.56m, tapering smoothly to narrow waist & misty hem)
+  const gownProfile = [
+    new THREE.Vector2(0.32, 0.0),   // Wide floating misty hem
+    new THREE.Vector2(0.26, 0.24),
+    new THREE.Vector2(0.18, 0.56),
+    new THREE.Vector2(0.115, 0.88), // Slender waist
+    new THREE.Vector2(0.145, 1.18), // Delicate bust/shoulders
+    new THREE.Vector2(0.135, 1.32),
+    new THREE.Vector2(0.052, 1.38), // Collar base
+  ];
+  const bodyGeo = new THREE.LatheGeometry(gownProfile, 28);
+  const bp = bodyGeo.attributes.position;
+  for (let i = 0; i < bp.count; i++) {
+    const x = bp.getX(i);
+    const y = bp.getY(i);
+    const z = bp.getZ(i);
+    const ang = Math.atan2(x, z);
+    // Gentle organic vertical silk folds + slight backward drift at the floating hem!
+    const hemT = Math.max(0, 1 - y / 0.92);
+    const fold = 1 + 0.08 * cos(ang * 10) * hemT;
+    const sweepBack = -hemT * hemT * 0.14;
+    bp.setXYZ(i, x * fold, y, z * fold * 0.76 + sweepBack);
+  }
+  bodyGeo.computeVertexNormals();
+
+  // 2. Flowing Wide Water-Sleeves (水袖) hanging & drifting gently backward in mid-air
+  const makeSleeve = (side: -1 | 1): THREE.BufferGeometry => {
+    const geo = new THREE.CylinderGeometry(0.044, 0.118, 0.74, 14, 5, true);
+    const p = geo.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const y = p.getY(i); // +0.37 top -> -0.37 bottom
+      const t = (0.37 - y) / 0.74; // 0 at shoulder -> 1 at cuff
+      const flare = 1 + t * 0.22 * sin(t * PI);
+      p.setXYZ(i, p.getX(i) * flare + side * t * 0.04, y, p.getZ(i) * flare - t * t * 0.16);
+    }
+    geo.translate(0, -0.35, 0);
+    geo.computeVertexNormals();
+    return geo;
+  };
+  const sleeveLGeo = makeSleeve(-1);
+  const sleeveRGeo = makeSleeve(1);
+
+  // 3. Fluttering silk waist ribbon (飘带)
+  const ribbonGeo = new THREE.PlaneGeometry(0.068, 0.92, 1, 8);
+  const rp = ribbonGeo.attributes.position;
+  for (let i = 0; i < rp.count; i++) {
+    const y = rp.getY(i);
+    const t = (0.46 - y) / 0.92;
+    rp.setZ(i, -t * 0.14 + sin(t * PI * 2) * 0.035);
+  }
+  ribbonGeo.translate(0, -0.46, 0);
+  ribbonGeo.computeVertexNormals();
+
+  // 4. Delicate oval head oriented cleanly so face center (u=0.5) points +Z!
+  const headGeo = new THREE.SphereGeometry(0.106, 20, 16);
+  headGeo.rotateY(-PI / 2);
+  headGeo.scale(0.84, 1.08, 0.92);
+
+  // 5. Classical Chinese Parted Long Black Hair + High Bun (中分垂发 + 古风发髻) — leaves the face 100% framed & visible!
   const hairParts: THREE.BufferGeometry[] = [];
-  const cap = new THREE.SphereGeometry(0.128, 16, 12, 0, PI * 2, 0, PI * 0.62);
-  cap.scale(0.92, 1.12, 1.02);
-  cap.rotateX(-0.22);
-  cap.translate(0, 0.012, -0.015);
-  hairParts.push(cap.index ? cap.toNonIndexed() : cap);
+  const toFlat = (g: THREE.BufferGeometry) => (g.index ? g.toNonIndexed() : g);
 
-  const backCurtain = new THREE.CylinderGeometry(0.112, 0.145, 0.52, 12, 1, true, PI * 0.58, PI * 0.84);
-  backCurtain.translate(0, -0.24, -0.032);
-  hairParts.push(backCurtain.index ? backCurtain.toNonIndexed() : backCurtain);
+  // Crown hair sitting cleanly behind the forehead hairline (NEVER dropping over eyes!)
+  const backCrown = new THREE.SphereGeometry(0.114, 16, 12, PI * 0.22, PI * 1.56, 0, PI * 0.68);
+  backCrown.rotateY(-PI / 2);
+  backCrown.scale(0.92, 1.1, 1.0);
+  backCrown.translate(0, 0.018, -0.024);
+  hairParts.push(toFlat(backCrown));
 
+  // Elegant traditional top hair bun (发髻)
+  const bun = new THREE.SphereGeometry(0.056, 12, 10);
+  bun.scale(1.05, 0.85, 0.95);
+  bun.translate(0, 0.135, -0.032);
+  hairParts.push(toFlat(bun));
+
+  // Long flowing hair curtain cascading down the back (open in front!)
+  const backVeil = new THREE.CylinderGeometry(0.095, 0.145, 0.72, 14, 4, true, PI * 0.52, PI * 0.96);
+  const vp = backVeil.attributes.position;
+  for (let i = 0; i < vp.count; i++) {
+    const t = (0.36 - vp.getY(i)) / 0.72;
+    vp.setZ(i, vp.getZ(i) - t * t * 0.12);
+  }
+  backVeil.translate(0, -0.34, -0.048);
+  backVeil.computeVertexNormals();
+  hairParts.push(toFlat(backVeil));
+
+  // Two slender parted side-tresses framing the cheekbones cleanly (leaving eyes & lips 100% clear!)
   for (const s of [-1, 1]) {
-    const sideLock = new THREE.CylinderGeometry(0.022, 0.012, 0.42, 7);
-    sideLock.rotateZ(s * 0.08);
-    sideLock.translate(s * 0.095, -0.18, 0.028);
-    hairParts.push(sideLock.index ? sideLock.toNonIndexed() : sideLock);
+    const lock = new THREE.CylinderGeometry(0.018, 0.008, 0.48, 8);
+    lock.rotateZ(s * 0.09);
+    lock.translate(s * 0.088, -0.21, 0.022);
+    hairParts.push(toFlat(lock));
   }
 
-  return { faceGeo, hairGeo: mergeGeometries(hairParts) };
+  const hairGeo = mergeGeometries(hairParts);
+
+  const crimsonTex = createSpectralSilkTexture('crimson');
+  const paleTex = createSpectralSilkTexture('pale');
+  const faceTex = createRefinedGhostFaceTexture();
+
+  const crimsonMat = new THREE.MeshStandardMaterial({
+    map: crimsonTex,
+    transparent: true,
+    opacity: 0.94,
+    roughness: 0.72,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const paleMat = new THREE.MeshStandardMaterial({
+    map: paleTex,
+    emissive: 0x262e36,
+    emissiveIntensity: 0.38,
+    transparent: true,
+    opacity: 0.9,
+    roughness: 0.78,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const crimsonVeilMat = new THREE.MeshStandardMaterial({
+    color: 0x8f0c14,
+    emissive: 0x2b0306,
+    emissiveIntensity: 0.35,
+    transparent: true,
+    opacity: 0.68,
+    roughness: 0.7,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const faceMat = new THREE.MeshStandardMaterial({
+    map: faceTex,
+    emissiveMap: faceTex,
+    emissive: 0x9aa4a8,
+    emissiveIntensity: 0.36,
+    roughness: 0.68,
+  });
+  const hairMat = new THREE.MeshStandardMaterial({
+    color: 0x0a0709,
+    roughness: 0.92,
+    side: THREE.DoubleSide,
+  });
+  const goldMat = new THREE.MeshStandardMaterial({
+    color: 0xd4a952,
+    emissive: 0x3b2608,
+    emissiveIntensity: 0.42,
+    roughness: 0.35,
+    metalness: 0.8,
+  });
+
+  return {
+    bodyGeo,
+    sleeveLGeo,
+    sleeveRGeo,
+    ribbonGeo,
+    headGeo,
+    hairGeo,
+    crimsonMat,
+    paleMat,
+    crimsonVeilMat,
+    faceMat,
+    hairMat,
+    goldMat,
+  };
+}
+
+interface FloatingGhostRig {
+  root: THREE.Group;
+  headPivot: THREE.Group;
+  sleeveL: THREE.Mesh;
+  sleeveR: THREE.Mesh;
+  ribbonL: THREE.Mesh;
+  ribbonR: THREE.Mesh;
+  baseY: number;
+  baseRotY: number;
+  phase: number;
+  bobAmp: number;
+  bobSpeed: number;
+}
+
+function buildFloatingGhostRig(
+  assets: FloatingGhostAssets,
+  variant: 'crimson' | 'pale',
+  withGauzeVeil: boolean,
+  x: number,
+  baseY: number,
+  z: number,
+  baseRotY: number,
+  phase: number,
+  scale = 1.0
+): FloatingGhostRig {
+  const root = new THREE.Group();
+  root.position.set(x, baseY, z);
+  root.rotation.y = baseRotY;
+  root.scale.setScalar(scale);
+
+  const silkMat = variant === 'crimson' ? assets.crimsonMat : assets.paleMat;
+  const gown = new THREE.Mesh(assets.bodyGeo, silkMat);
+  root.add(gown);
+
+  // Slender pale neck joining collar seamlessly to head
+  const neck = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.034, 0.045, 0.14, 10),
+    assets.faceMat
+  );
+  neck.position.set(0, 1.42, 0.005);
+  root.add(neck);
+
+  // Flowing water-sleeves pivoted at shoulders so they drift gracefully in mid-air!
+  const sleeveL = new THREE.Mesh(assets.sleeveLGeo, silkMat);
+  sleeveL.position.set(-0.145, 1.3, 0.01);
+  sleeveL.rotation.z = -0.14;
+  const sleeveR = new THREE.Mesh(assets.sleeveRGeo, silkMat);
+  sleeveR.position.set(0.145, 1.3, 0.01);
+  sleeveR.rotation.z = 0.14;
+  root.add(sleeveL, sleeveR);
+
+  // Trailing floating silk waist ribbons (飘带)
+  const ribbonL = new THREE.Mesh(assets.ribbonGeo, silkMat);
+  ribbonL.position.set(-0.13, 0.92, 0.06);
+  ribbonL.rotation.y = 0.25;
+  const ribbonR = new THREE.Mesh(assets.ribbonGeo, silkMat);
+  ribbonR.position.set(0.13, 0.92, 0.06);
+  ribbonR.rotation.y = -0.25;
+  root.add(ribbonL, ribbonR);
+
+  // Head pivot with refined painted face + parted classical hair + antique gold hairpin
+  const headPivot = new THREE.Group();
+  headPivot.position.set(0, 1.54, 0.01);
+  const head = new THREE.Mesh(assets.headGeo, assets.faceMat);
+  const hair = new THREE.Mesh(assets.hairGeo, assets.hairMat);
+  const hairpin = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.18, 6), assets.goldMat);
+  hairpin.rotation.z = PI / 2 - 0.18;
+  hairpin.position.set(0, 0.14, -0.032);
+  headPivot.add(head, hair, hairpin);
+
+  // Optional delicate semi-transparent crimson bridal gauze fluttering gently before the face!
+  if (withGauzeVeil) {
+    const gauze = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.3), assets.crimsonVeilMat);
+    gauze.position.set(0, -0.02, 0.115);
+    gauze.rotation.x = -0.08;
+    headPivot.add(gauze);
+  }
+
+  root.add(headPivot);
+
+  return {
+    root,
+    headPivot,
+    sleeveL,
+    sleeveR,
+    ribbonL,
+    ribbonR,
+    baseY,
+    baseRotY,
+    phase,
+    bobAmp: 0.11 + (phase % 3) * 0.025,
+    bobSpeed: 1.05 + (phase % 4) * 0.14,
+  };
 }
 
 /**
@@ -229,9 +531,6 @@ function handprints() {
   return map;
 }
 
-/**
- * Jagged dripping blood calligraphy scrawled directly onto solid room walls.
- */
 function createCursedBloodScrawlTexture(lines: string[], big = false): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
@@ -285,10 +584,6 @@ function createCursedBloodScrawlTexture(lines: string[], big = false): THREE.Can
   return tex;
 }
 
-/**
- * Tattered Chinese white-and-blood funeral mourning banner (白幡 / 招魂幡).
- * Pass empty string `""` for the blank back face so text NEVER appears mirrored from behind!
- */
 function createFuneralBannerTexture(chars: string): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 128;
@@ -319,7 +614,6 @@ function createFuneralBannerTexture(chars: string): THREE.CanvasTexture {
     });
   }
 
-  // Blood splatter across the bottom half
   ctx.fillStyle = 'rgba(130, 8, 12, 0.58)';
   for (let i = 0; i < 18; i++) {
     ctx.beginPath();
@@ -327,7 +621,6 @@ function createFuneralBannerTexture(chars: string): THREE.CanvasTexture {
     ctx.fill();
   }
 
-  // Torn frayed bottom strips
   ctx.globalCompositeOperation = 'destination-out';
   for (let s = 0; s < 7; s++) {
     ctx.beginPath();
@@ -343,9 +636,6 @@ function createFuneralBannerTexture(chars: string): THREE.CanvasTexture {
   return tex;
 }
 
-/**
- * Ghostly staring blood-tear reflection face for the West Wing bronze mirror!
- */
 function createMirrorGhostFaceTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 256;
@@ -408,9 +698,6 @@ function createMirrorGhostFaceTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-/**
- * Trail of fresh crimson bloody footprints across wood floors.
- */
 function createBloodyFootprintsTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 256;
@@ -454,9 +741,6 @@ function createBloodyFootprintsTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-/**
- * Giant Blood-Red Full Moon texture visible overhead only under the Red Veil / Reality!
- */
 function createBloodMoonTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 256;
@@ -498,15 +782,10 @@ interface FloatingPaperScrap {
 
 export class SpiritProcession {
   private readonly group = new THREE.Group();
-  private readonly heads: THREE.InstancedMesh;
-  private readonly headHairs: THREE.InstancedMesh;
-  private readonly poses: THREE.Object3D[] = [];
-  private wears = 0;
-  private worn = false;
+  private readonly floatingGhosts: FloatingGhostRig[] = [];
   private elapsed = 0;
   private realityRevealed = false;
   private readonly lanternFaces: THREE.Mesh[] = [];
-  private readonly trackingHeads: THREE.Object3D[] = [];
   private readonly swayingBanners: { obj: THREE.Object3D; phase: number; baseRotY: number }[] = [];
   private readonly ashInstanced: THREE.InstancedMesh;
   private readonly ashScraps: FloatingPaperScrap[] = [];
@@ -515,55 +794,46 @@ export class SpiritProcession {
   private readonly mirrorGhostMesh: THREE.Mesh;
 
   constructor(scene: THREE.Scene, lamps: THREE.Group[]) {
-    // Improved sculpted cohesive ghost head + long flowing black hair (replaces ugly floating egg-heads!)
-    const { faceGeo, hairGeo } = createSpectralHeadWithHairGeometry();
-    const hauntedFaceTex = createHauntedGhostFaceTexture();
-    const ghostFaceMat = new THREE.MeshStandardMaterial({
-      map: hauntedFaceTex,
-      emissiveMap: hauntedFaceTex,
-      emissive: 0x8a9295,
-      emissiveIntensity: 0.34,
-      roughness: 0.78,
-    });
-    const ghostHairMat = new THREE.MeshStandardMaterial({
-      color: 0x0b0709,
-      roughness: 0.94,
-      side: THREE.DoubleSide,
-    });
+    const ghostAssets = createFloatingGhostAssets();
 
-    const robeGeo = createSpectralRobeGeometry();
-    const robeMat = new THREE.MeshStandardMaterial({
-      vertexColors: true,
-      roughness: 0.88,
-    });
+    // 1. ALL Spirit-World Ghosts FLOAT EERILY IN MID-AIR across every room!
+    //    Zero grounded blobs, zero door-swing clipping, graceful mist-fading silk robes & parted hair!
+    const ghostSpecs: [
+      'crimson' | 'pale',
+      boolean, // with translucent red bridal gauze veil
+      number,  // x
+      number,  // baseY (floating off the floor!)
+      number,  // z
+      number,  // baseRotY
+      number,  // scale
+    ][] = [
+      // Guest Parlor (会客厅): 3 elegant floating ghosts hovering eerily above the banquet & tea area
+      ['crimson', true, -4.9, 0.96, -2.5, 0.55, 1.04],   // Hovering right above the ransacked banquet table!
+      ['pale', false, -6.55, 0.82, 1.25, 1.15, 0.98],    // Floating above the tea corner
+      ['pale', false, -3.55, 0.72, -5.2, -0.65, 0.96],   // Floating near NW parlor bench
 
-    // 1. Corridor Spectral Mourners placed STRICTLY on solid wall bays (ZERO door-swing clipping!)
-    //    Avoids Kitchen door (x=+1.92, z∈[-2.35,-0.85]), East door (x=+1.92, z∈[-8.75,-7.25]),
-    //    and West door (x=-1.92, z∈[-11.95,-10.45])!
-    const mournerPlacements: [number, number][] = [
-      [-1.42, 0.25],   // Front-left corridor pillar bay (open parlor side, clear of doors)
-      [1.42, -6.35],   // Mid-right solid wall between wardrobe & east door
-      [-1.42, -9.55],  // Mid-left solid wall south of west door
-      [1.42, -13.15],  // Rear-right solid wall far north of east door
-      [-1.42, -14.55], // Rear-left solid wall near altar
-      [1.42, -14.55],  // Rear-right solid wall near altar
+      // Main Corridor (主长廊): 4 tall spectral ghosts hovering strictly along solid non-door wall bays
+      ['crimson', true, 1.32, 0.68, -6.35, -1.45, 1.0],
+      ['pale', false, -1.32, 0.76, -9.55, 1.45, 0.98],
+      ['crimson', false, 1.32, 0.72, -13.15, -1.45, 1.0],
+      ['pale', false, -1.32, 0.82, -14.45, 1.35, 0.98],
+
+      // West Wing (闺房): 1 crimson-veiled ghost hovering silently above the wedding canopy bed!
+      ['crimson', true, -6.1, 1.08, -11.35, PI / 2, 1.02],
+
+      // East Wing (纸扎偏厅): 2 pale floating shroud spirits hovering high in the dark corners
+      ['pale', false, 3.45, 0.95, -14.35, 0.65, 1.0],
+      ['crimson', false, 6.45, 0.88, -14.45, -0.55, 0.96],
+
+      // Backyard Ancient Well (后院枯井): 1 pale long-haired water-ghost rising out of the well!
+      ['pale', false, 0.0, 0.76, -19.2, 0, 1.06],
     ];
-    const bodies = new THREE.InstancedMesh(robeGeo, robeMat, mournerPlacements.length);
-    this.heads = new THREE.InstancedMesh(faceGeo, ghostFaceMat, mournerPlacements.length);
-    this.headHairs = new THREE.InstancedMesh(hairGeo, ghostHairMat, mournerPlacements.length);
-    this.group.add(bodies, this.heads, this.headHairs);
 
-    for (const [mx, mz] of mournerPlacements) {
-      const s = Math.sign(mx);
-      const pose = new THREE.Object3D();
-      pose.position.set(mx, 0, mz);
-      pose.rotation.y = -s * 1.42;
-      pose.updateMatrix();
-      bodies.setMatrixAt(this.poses.length, pose.matrix);
-      pose.position.y = 1.54;
-      pose.rotation.order = 'YXZ';
-      this.poses.push(pose);
-    }
+    ghostSpecs.forEach(([variant, gauze, x, y, z, rotY, scale], idx) => {
+      const rig = buildFloatingGhostRig(ghostAssets, variant, gauze, x, y, z, rotY, idx * 1.41, scale);
+      this.floatingGhosts.push(rig);
+      this.group.add(rig.root);
+    });
 
     // 2. Haunted Pale Faces Pressing Inside Corridor Lanterns
     const lanternHeadGeo = createEffigyHeadGeometry().rotateY(-PI / 2);
@@ -597,16 +867,12 @@ export class SpiritProcession {
       [1.815, 1.49, -13.8, 2.0, -PI / 2],
       [-1.815, 1.49, -9.55, 1.32, PI / 2],
       [-1.815, 1.49, -14.0, 1.8, PI / 2],
-      // West Wing (闺房) solid walls
       [-8.04, 1.52, -13.6, 2.2, PI / 2],
       [-3.15, 1.55, -8.96, 1.8, PI],
-      // East Wing (纸扎偏厅) solid walls
       [8.04, 1.54, -14.1, 2.0, -PI / 2],
       [8.04, 1.48, -7.8, 1.8, -PI / 2],
-      // Kitchen (老灶房) solid walls
       [8.04, 1.55, 1.6, 2.0, -PI / 2],
       [5.5, 1.48, 3.55, 2.1, PI],
-      // Reception Parlor (会客厅) solid walls
       [-8.04, 1.54, 0.55, 2.1, PI / 2],
       [-5.2, 1.52, -8.64, 2.0, 0],
     ] as [number, number, number, number, number][]) {
@@ -616,101 +882,13 @@ export class SpiritProcession {
       this.group.add(plane);
     }
 
-    // 4. Seated Slumped Spectral Silhouettes (West Bed, Tea Chair + 2 Banquet Guests in Parlor!)
-    const seatedSpecs: [number, number, number, number, boolean][] = [
-      [-6.75, 1.07, -11.38, -PI / 2, true], // West Wing bride silhouette on canopy bed
-      [-6.35, 0.53, 1.65, 1.32, false],     // Tea chair elder silhouette
-      [-4.9, 0.46, -1.45, PI, false],       // Parlor banquet ghost guest (south of table)
-      [-3.82, 0.46, -2.55, -PI / 2, true],  // Parlor banquet ghost guest (east of table)
-    ];
-    for (const [x, y, z, angle, longHair] of seatedSpecs) {
-      const figure = new THREE.Group();
-      figure.position.set(x, y, z);
-      figure.rotation.y = angle;
-      const silk = new THREE.MeshStandardMaterial({
-        color: longHair ? 0x620d15 : 0x1e202c,
-        roughness: 0.78,
-      });
-      const robe = new THREE.Mesh(
-        new THREE.LatheGeometry(
-          [
-            new THREE.Vector2(0.29, 0),
-            new THREE.Vector2(0.2, 0.16),
-            new THREE.Vector2(0.15, 0.27),
-            new THREE.Vector2(0.195, 0.55),
-            new THREE.Vector2(0.16, 0.61),
-            new THREE.Vector2(0.062, 0.69),
-          ],
-          18
-        ).scale(1, 1, 0.76),
-        silk
-      );
-      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.056, 0.12, 10), ghostFaceMat);
-      neck.position.set(0, 0.71, 0.02);
-      figure.add(neck);
-
-      for (const side of [-1, 1]) {
-        const sleeve = new THREE.Mesh(
-          new THREE.TubeGeometry(
-            new THREE.CatmullRomCurve3([
-              new THREE.Vector3(0.13 * side, 0.529, 0),
-              new THREE.Vector3(0.205 * side, 0.425, 0),
-              new THREE.Vector3(0.23 * side, 0.19, 0.05),
-              new THREE.Vector3(0.135 * side, 0.139, 0.255),
-            ]),
-            10,
-            0.078,
-            8
-          ),
-          silk
-        );
-        const knee = new THREE.Mesh(new THREE.SphereGeometry(0.135, 10, 8).scale(1, 0.94, 1.5), silk);
-        knee.position.set(0.104 * side, 0.048, 0.24);
-        figure.add(sleeve, knee);
-      }
-
-      const skullPivot = new THREE.Group();
-      skullPivot.position.set(0, 0.78, 0.032);
-      const skull = new THREE.Mesh(faceGeo, ghostFaceMat);
-      const hair = new THREE.Mesh(hairGeo, ghostHairMat);
-      skullPivot.add(skull, hair);
-
-      if (longHair && y > 1) {
-        const locks = [];
-        for (let i = -7; i <= 7; i++) {
-          const dx = i * 0.017;
-          locks.push(
-            thread(
-              [
-                [dx * 0.65, 0.08, -0.11],
-                [dx, -0.06, -0.21 + dx * dx * 3],
-                [dx * 1.12, -0.34, -0.23 + 0.012 * sin(i * 5)],
-                [dx * 1.35 + 0.012 * sin(i), -0.66 + 0.064 * sin(i * 4), -0.26],
-              ],
-              0.022,
-              0.0008,
-              14,
-              5
-            )
-          );
-        }
-        skullPivot.add(new THREE.Mesh(mergeGeometries(locks), ghostHairMat));
-      }
-
-      figure.add(robe, skullPivot);
-      this.group.add(figure);
-      if (y < 0.5) {
-        this.trackingHeads.push(skullPivot);
-      }
-    }
-
-    // 5. Altar Haunting (Spirit Tablets & Red Coin Threads)
+    // 4. Altar Haunting (Spirit Tablets & Red Coin Threads)
     this.hauntAltar();
 
-    // 6. FULL-MANSION ROOM HORRORS (West Wing, East Wing, Kitchen, Parlor, Backyard Well!)
-    this.mirrorGhostMesh = this.hauntAllRooms(faceGeo, hairGeo, ghostFaceMat, ghostHairMat);
+    // 5. FULL-MANSION ROOM HORRORS (West Mirror, Blood Scrawls, Footprints, Clawing Hands, Banners, Blood Moon)
+    this.mirrorGhostMesh = this.hauntAllRooms(ghostAssets);
 
-    // 7. Drifting Underworld Joss Paper & Blood Ash Particles across ALL rooms (1 InstancedMesh = 1 draw call!)
+    // 6. Drifting Underworld Joss Paper & Blood Ash Particles across ALL rooms (1 InstancedMesh = 1 draw call!)
     const scrapGeo = new THREE.PlaneGeometry(0.11, 0.14);
     const scrapMat = new THREE.MeshBasicMaterial({
       color: 0xd9c2a8,
@@ -791,16 +969,7 @@ export class SpiritProcession {
     this.group.add(coins);
   }
 
-  /**
-   * Transforms EVERY room (West Wing, East Wing, Kitchen, Guest Parlor, Backyard Well, Sky)
-   * into a spine-chilling Chinese folklore nightmare — ALL decals strictly flush on SOLID walls!
-   */
-  private hauntAllRooms(
-    faceGeo: THREE.BufferGeometry,
-    hairGeo: THREE.BufferGeometry,
-    faceMat: THREE.Material,
-    hairMat: THREE.Material
-  ): THREE.Mesh {
+  private hauntAllRooms(ghostAssets: FloatingGhostAssets): THREE.Mesh {
     // A. West Wing Haunted Vanity Mirror Face (-4.7, 1.24, -9.035 facing -Z into room!)
     const mirrorGhostMat = new THREE.MeshBasicMaterial({
       map: createMirrorGhostFaceTexture(),
@@ -814,18 +983,13 @@ export class SpiritProcession {
     this.group.add(mirrorGhost);
 
     // B. Cursed Dripping Blood Calligraphy Walls — verified 100% on SOLID wall spans (zero floating over doors!)
-    //    West Wing North door is x∈[-5.75,-4.25], East Wing North door is x∈[+4.25,+5.75].
     const wallScrawls: [number, number, number, number, number, number, string[], boolean][] = [
-      // West Wing (闺房)
       [-8.05, 2.02, -10.5, 1.85, 1.7, PI / 2, ['陪 葬', '别 走'], true],
-      [-7.02, 1.98, -15.64, 1.65, 1.48, 0, ['镜 中 有 人'], false], // Solid wall west of west-back-door!
-      // East Wing (纸扎偏厅)
+      [-7.02, 1.98, -15.64, 1.65, 1.48, 0, ['镜 中 有 人'], false],
       [8.05, 2.04, -11.4, 2.0, 1.8, -PI / 2, ['纸 人 活 了', '莫 回 头'], false],
-      [7.02, 1.95, -15.64, 1.65, 1.48, 0, ['冥 婚 大 吉'], false], // Solid wall east of east-back-door!
-      // Kitchen (老灶房)
+      [7.02, 1.95, -15.64, 1.65, 1.48, 0, ['冥 婚 大 吉'], false],
       [8.05, 2.05, -3.55, 1.85, 1.65, -PI / 2, ['替 身', '祭 灶'], true],
-      [2.05, 1.85, 1.35, 1.68, 1.45, PI / 2, ['锅 里 有 人'], false], // Solid wall south of kitchen-door!
-      // Guest Parlor (会客厅) — cursed blood scroll directly replacing the straight landscape scroll!
+      [2.05, 1.85, 1.35, 1.68, 1.45, PI / 2, ['锅 里 有 人'], false],
       [-8.01, 2.02, -2.5, 1.24, 1.62, PI / 2, ['冥 婚', '入 席'], true],
     ];
     for (const [x, y, z, w, h, rotY, textLines, big] of wallScrawls) {
@@ -872,23 +1036,18 @@ export class SpiritProcession {
       roughness: 0.78,
     });
     const handTransforms: [number, number, number, number, number, number, number][] = [
-      // 4 hands clawing out from under West Canopy Bed
       [-5.82, 0.07, -12.05, 0.25, 0.2, -1.35, 1.15],
       [-5.78, 0.06, -11.6, -0.18, -0.35, -1.42, 1.22],
       [-5.84, 0.07, -11.15, 0.3, 0.15, -1.38, 1.1],
       [-5.8, 0.06, -10.72, -0.22, 0.4, -1.44, 1.18],
-      // 3 pale hands thrusting straight UP out of the Kitchen Rice Vat
       [7.28, 0.84, -4.72, 0.18, 0.4, 0.16, 1.25],
       [7.46, 0.9, -4.58, -0.24, -0.6, -0.14, 1.32],
       [7.35, 0.82, -4.52, 0.12, 2.2, 0.22, 1.15],
-      // 2 hands reaching out of Kitchen open right wok
       [7.42, 0.92, -0.58, 0.22, -1.1, 0.18, 1.18],
       [7.52, 0.88, -0.44, -0.18, 1.4, -0.2, 1.12],
-      // 3 hands crawling out from under Parlor Banquet Table
       [-4.2, 0.06, -2.85, 0.2, 0.4, -1.4, 1.15],
       [-4.22, 0.06, -2.18, -0.15, -0.3, -1.45, 1.2],
       [-5.15, 0.06, -1.78, 1.42, 0.1, 0.2, 1.15],
-      // 6 pale clawing hands gripping & climbing OVER the Backyard Stone Well rim!
       [-0.62, 0.9, -19.35, 0.25, PI / 2, -0.48, 1.3],
       [0.62, 0.9, -19.35, 0.22, -PI / 2, 0.45, 1.3],
       [-0.36, 0.92, -18.78, -0.42, 0.4, 0.18, 1.28],
@@ -908,7 +1067,7 @@ export class SpiritProcession {
     handInstances.instanceMatrix.needsUpdate = true;
     this.group.add(handInstances);
 
-    // E. Blood Pools saturating Kitchen Rice Vat & Twin Woks + Drowned Ghost Face in Wok & Backyard Well!
+    // E. Blood Pools saturating Kitchen Rice Vat & Twin Woks + Drowned Ghost Face peeking UP from open wok!
     const bloodPoolMat = new THREE.MeshBasicMaterial({
       color: 0x5c0307,
       transparent: true,
@@ -925,24 +1084,13 @@ export class SpiritProcession {
       wokBlood.position.set(7.48, 0.875, wz);
       this.group.add(wokBlood);
     }
-    const wokHead = new THREE.Mesh(faceGeo, faceMat);
+    const wokHead = new THREE.Mesh(ghostAssets.headGeo, ghostAssets.faceMat);
     wokHead.position.set(7.45, 0.84, -0.52);
     wokHead.rotation.set(-PI / 2.1, -PI / 2, 0);
     wokHead.scale.setScalar(0.92);
     this.group.add(wokHead);
 
-    // Sunken pale long-haired ghost head peeking OVER the Backyard Well opening staring at you!
-    const wellGhostPivot = new THREE.Group();
-    wellGhostPivot.position.set(0, 0.96, -19.12);
-    const wellSkull = new THREE.Mesh(faceGeo, faceMat);
-    wellSkull.scale.setScalar(1.22);
-    const wellHair = new THREE.Mesh(hairGeo, hairMat);
-    wellHair.scale.setScalar(1.25);
-    wellGhostPivot.add(wellSkull, wellHair);
-    this.group.add(wellGhostPivot);
-    this.trackingHeads.push(wellGhostPivot);
-
-    // F. East Wing Haunted Paper Effigies: Glowing Crimson Pupils + 3 Floating Ghostly Long-Haired Heads!
+    // F. East Wing Haunted Paper Effigies: Glowing Crimson Pupils
     const pupilMat = new THREE.MeshBasicMaterial({ color: 0xff1620 });
     const pupilGeo = new THREE.SphereGeometry(0.015, 8, 8);
     for (const [ex, ey, ez] of [
@@ -955,24 +1103,8 @@ export class SpiritProcession {
       eye.position.set(ex, ey, ez);
       this.group.add(eye);
     }
-    for (const [hx, hy, hz] of [
-      [3.35, 2.55, -14.65],
-      [7.25, 2.68, -7.45],
-      [6.4, 2.38, -14.85],
-    ]) {
-      const floatHead = new THREE.Group();
-      floatHead.position.set(hx, hy, hz);
-      const hm = new THREE.Mesh(faceGeo, faceMat);
-      const hh = new THREE.Mesh(hairGeo, hairMat);
-      hm.scale.setScalar(1.12);
-      hh.scale.setScalar(1.14);
-      floatHead.add(hm, hh);
-      this.group.add(floatHead);
-      this.trackingHeads.push(floatHead);
-    }
 
-    // G. Hanging Tattered Chinese White Funeral Banners (白幡 / 招魂幡)
-    //    Two flush single-sided planes: FRONT shows calligraphy, BACK shows blank blood-stained cloth (ZERO mirrored text!)
+    // G. Hanging Tattered Chinese White Funeral Banners (front calligraphy, blank stained reverse!)
     const bannerFrontMats = [
       new THREE.MeshBasicMaterial({
         map: createFuneralBannerTexture('奠'),
@@ -997,7 +1129,7 @@ export class SpiritProcession {
       }),
     ];
     const bannerBackMat = new THREE.MeshBasicMaterial({
-      map: createFuneralBannerTexture(''), // Blank stained cloth on reverse side!
+      map: createFuneralBannerTexture(''),
       transparent: true,
       opacity: 0.9,
       side: THREE.FrontSide,
@@ -1085,10 +1217,6 @@ export class SpiritProcession {
     return mirrorGhost;
   }
 
-  /**
-   * Shatters the tidy fake illusion once all 3 relics are submitted:
-   * promotes the true haunted reality into LAYER_WORLD permanently!
-   */
   public setRealityRevealed(revealed: boolean): void {
     this.realityRevealed = revealed;
     const targetLayer = revealed ? LAYER_WORLD : LAYER_SPIRIT;
@@ -1102,15 +1230,12 @@ export class SpiritProcession {
   }
 
   reset() {
-    this.wears = 0;
-    this.worn = this.group.visible = false;
+    this.group.visible = false;
     this.setRealityRevealed(false);
   }
 
-  update(dt: number, wearing: boolean, eye: THREE.Vector3, escape: boolean) {
+  update(dt: number, wearing: boolean, eye: THREE.Vector3, _escape: boolean) {
     const showSpiritWorld = wearing || this.realityRevealed;
-    if (wearing && !this.worn) this.wears++;
-    this.worn = wearing;
     this.group.visible = showSpiritWorld;
     if (!showSpiritWorld) return;
 
@@ -1123,29 +1248,30 @@ export class SpiritProcession {
       face.rotation.x = 0.25;
     }
 
-    // Main corridor spectral mourners turn their heads + hair smoothly to track the player
-    this.poses.forEach((p, i) => {
-      const dx = eye.x - p.position.x;
-      const dz = eye.z - p.position.z;
-      const watch = this.wears > 1 || escape || this.realityRevealed;
-      p.rotation.set(
-        watch ? -Math.atan2(eye.y - p.position.y, Math.hypot(dx, dz)) : 0.25,
-        watch ? Math.atan2(dx, dz) : -Math.sign(p.position.x) * 1.42,
-        watch ? 0.18 * sin(i * 5.7 + t * 0.5) : 0
-      );
-      p.updateMatrix();
-      this.heads.setMatrixAt(i, p.matrix);
-      this.headHairs.setMatrixAt(i, p.matrix);
-    });
-    this.heads.instanceMatrix.needsUpdate = true;
-    this.headHairs.instanceMatrix.needsUpdate = true;
+    // Animate ALL floating aerial Chinese ghosts: weightless levitation, drifting sleeves/ribbons & eerie gaze!
+    for (const g of this.floatingGhosts) {
+      const bob = sin(t * g.bobSpeed + g.phase) * g.bobAmp;
+      g.root.position.y = g.baseY + bob;
+      // Gentle ethereal hover sway
+      g.root.rotation.z = sin(t * 0.72 + g.phase) * 0.045;
+      g.root.rotation.x = 0.06 + cos(t * 0.65 + g.phase) * 0.035;
 
-    const tmpWorld = new THREE.Vector3();
-    for (let i = 0; i < this.trackingHeads.length; i++) {
-      const head = this.trackingHeads[i];
-      head.getWorldPosition(tmpWorld);
-      head.lookAt(eye.x, eye.y - 0.08, eye.z);
-      head.rotateZ(sin(t * 0.9 + i * 2.1) * 0.18);
+      // Slowly turn body slightly toward player while head locks eerily onto the player's eyes!
+      const dx = eye.x - g.root.position.x;
+      const dz = eye.z - g.root.position.z;
+      const targetYaw = Math.atan2(dx, dz);
+      const yawDiff = Math.atan2(sin(targetYaw - g.root.rotation.y), cos(targetYaw - g.root.rotation.y));
+      g.root.rotation.y += yawDiff * Math.min(1, dt * 1.15);
+
+      g.headPivot.lookAt(eye.x, eye.y - 0.06, eye.z);
+      g.headPivot.rotateZ(sin(t * 0.85 + g.phase) * 0.14);
+
+      // Weightless trailing water-sleeves & waist silk ribbons fluttering softly in the draft
+      const flutter = sin(t * 1.9 + g.phase);
+      g.sleeveL.rotation.x = 0.14 + flutter * 0.08;
+      g.sleeveR.rotation.x = 0.14 - flutter * 0.08;
+      g.ribbonL.rotation.x = 0.12 + sin(t * 2.3 + g.phase) * 0.14;
+      g.ribbonR.rotation.x = 0.12 + cos(t * 2.1 + g.phase) * 0.14;
     }
 
     this.mirrorGhostMesh.rotation.z = sin(t * 1.15) * 0.09;
