@@ -1,20 +1,20 @@
-// Offsets and lengths in seconds in the gapless, mono dialogue bank (Gemini 3.8 Flash TTS + ethereal ghost reverb).
+// Offsets and lengths in seconds in the gapless, mono dialogue bank (sinister ethereal ghost voice, loud, no crying).
 const lines = {
-  veil: [0, 8.0633], // 我的盖头……是谁掀开的？
-  marry: [8.1733, 9.2185], // 说好了……今天来娶我的……
-  night: [17.5018, 9.0217], // 天都黑了……你怎么还不回来呀？
-  heard: [26.6335, 6.135], // 嘘……我听见了……
-  found: [32.8785, 4.7526], // 找到你了！
-  run: [37.7411, 6.5588], // 这次……可不能再跑了……
-  here: [44.4099, 7.4553], // 原来……你在这里呀……
-  breath: [51.9751, 8.6676], // 你为什么……不呼吸了？
-  inside: [60.7527, 6.5574], // 让我也进去……好不好？
-  hear: [67.4201, 9.0702], // 我听见，你呼吸了。
-  leave: [76.6003, 9.2046], // 你又要丢下我了吗？
-  stay: [85.9149, 8.8123], // 不许走！留下来……陪我！
-  wedding: [94.8372, 9.1152], // 我们……还没有拜堂呢！
-  finally: [104.0624, 8.7514], // 终于……找到你了……
-  cry: [112.9238, 8.2214], // 呜……呜呜……呵呵……呜……
+  veil: [0, 8.1783], // 我的盖头……是谁掀开的？
+  marry: [8.2882, 6.379], // 说好了……今晚来娶我的……
+  night: [14.7773, 8.6674], // 天都黑了……你怎么，还不出来呀？
+  heard: [23.5547, 5.5238], // 嘘……我听见了……
+  found: [29.1885, 4.9281], // 呵呵……找到你了！
+  run: [34.2266, 8.0391], // 这次……你可跑不掉了……
+  here: [42.3757, 6.7421], // 原来……你躲在这里呀……
+  breath: [49.2278, 6.7748], // 你为什么……不敢呼吸了？
+  inside: [56.1127, 8.8256], // 把门打开……让我也进去……好不好？
+  hear: [65.0482, 7.6326], // 呵呵……我听见，你呼吸了。
+  leave: [72.7909, 8.0434], // 想逃走吗？你以为……你逃得掉吗？
+  stay: [80.9442, 7.3433], // 不许走！留下来……陪我吧！
+  wedding: [88.3975, 7.6512], // 呵呵……我们……还没有拜堂呢！
+  finally: [96.1587, 5.2332], // 终于……抓到你了……
+  cry: [101.5019, 8.942], // 别躲了……郎君……我来了……呵呵……
 } as const;
 type Line = keyof typeof lines;
 type Mood = 'silent' | 'patrol' | 'listen' | 'found' | 'search' | 'escape';
@@ -104,8 +104,17 @@ export class HorrorAudio {
     if (!this.ctx) {
       this.ctx = new AudioCtx();
       this.masterGain = this.ctx.createGain();
-      this.masterGain.gain.value = this.isMuted ? 0 : 0.85;
-      this.masterGain.connect(this.ctx.destination);
+      this.masterGain.gain.value = this.isMuted ? 0 : 1.0;
+
+      // Soft master limiter so boosted eerie ghost voices stay loud & clear without clipping
+      const limiter = this.ctx.createDynamicsCompressor();
+      limiter.threshold.value = -4;
+      limiter.knee.value = 6;
+      limiter.ratio.value = 10;
+      limiter.attack.value = 0.003;
+      limiter.release.value = 0.12;
+      this.masterGain.connect(limiter);
+      limiter.connect(this.ctx.destination);
 
       this.noiseBuffer = this.createNoiseBuffer(this.ctx, 4.0);
       this.setupBrideSpatialAudio(this.ctx);
@@ -146,7 +155,7 @@ export class HorrorAudio {
       this.stopPatrolVoice();
     }
     if (this.masterGain && this.ctx) {
-      this.masterGain.gain.setTargetAtTime(muted ? 0 : 0.85, this.ctx.currentTime, 0.08);
+      this.masterGain.gain.setTargetAtTime(muted ? 0 : 1.0, this.ctx.currentTime, 0.08);
     }
     if (this.guiLaiFallbackEl) {
       this.guiLaiFallbackEl.muted = muted;
@@ -212,7 +221,7 @@ export class HorrorAudio {
     subOsc.start();
 
     const windGain = ctx.createGain();
-    windGain.gain.value = 0.28;
+    windGain.gain.value = 0.2;
 
     src.connect(filter);
     filter.connect(windGain);
@@ -246,12 +255,12 @@ export class HorrorAudio {
     this.brideBellFilter = filter;
     this.brideBellPanner = panner;
 
-    // Speech carries farther than the small bell. Keep consonants clear across the hall.
+    // Speech carries loud & clear across the hall so every sinister whisper hits hard.
     this.patrolPanner = ctx.createPanner();
     this.patrolPanner.panningModel = 'HRTF';
     this.patrolPanner.distanceModel = 'inverse';
-    this.patrolPanner.refDistance = 3.6;
-    this.patrolPanner.rolloffFactor = 0.58;
+    this.patrolPanner.refDistance = 6.5;
+    this.patrolPanner.rolloffFactor = 0.38;
     this.patrolPanner.connect(this.masterGain);
   }
 
@@ -567,9 +576,9 @@ export class HorrorAudio {
   // The last few seconds of the arrival cue overlap the start of a patrol.
   private duckWarning(speaking: boolean): void {
     if (this.guiLaiGain && this.ctx) {
-      this.guiLaiGain.gain.setTargetAtTime(speaking ? 0.14 : 0.9, this.ctx.currentTime, speaking ? 0.09 : 0.35);
+      this.guiLaiGain.gain.setTargetAtTime(speaking ? 0.08 : 0.85, this.ctx.currentTime, speaking ? 0.07 : 0.35);
     }
-    if (this.guiLaiFallbackEl) this.guiLaiFallbackEl.volume = speaking ? 0.14 : 0.85;
+    if (this.guiLaiFallbackEl) this.guiLaiFallbackEl.volume = speaking ? 0.08 : 0.8;
   }
 
   private async loadBrideClip(
@@ -641,7 +650,7 @@ export class HorrorAudio {
   }
 
   public whisperAfterCapture(): void {
-    this.playLine('finally', 0.82, false);
+    this.playLine('finally', 1.45, false);
   }
 
   public updateBrideVoice(mood: Mood, omen: number, holding: boolean): void {
@@ -651,7 +660,7 @@ export class HorrorAudio {
     const previous = this.mood;
     this.mood = mood;
     this.setAtmosphere(omen > 0 && omen < 10 ? 0.055 : 1);
-    if (omen >= 2 && omen < 5 && this.omenTime < 2) this.playLine('cry', 0.42, false);
+    if (omen >= 2 && omen < 5 && this.omenTime < 2) this.playLine('cry', 1.15, false);
     if (omen >= 8 && omen < 10 && this.omenTime < 8) this.playBrideStepChime(0.83, 0, true);
     this.omenTime = omen;
     if (this.isMuted) return;
@@ -659,24 +668,24 @@ export class HorrorAudio {
       if (previous !== 'silent') this.stopPatrolVoice();
       this.nextPatrolAt = Math.max(this.nextPatrolAt, now + 0.85);
       if (mood === 'listen') {
-        this.playLine(holding ? 'breath' : this.choose(['hear','inside']), 0.78);
+        this.playLine(holding ? 'breath' : this.choose(['hear','inside']), 1.35);
       } else if (mood === 'found' && now >= this.nextCall) {
         this.nextCall = now + 6;
-        this.playLine(this.choose(['found','here','run']), 0.98);
+        this.playLine(this.choose(['found','here','run']), 1.55);
       } else if (mood === 'search' && now >= this.nextSearch) {
         this.nextSearch = now + 14;
-        this.playLine('heard', 0.82);
+        this.playLine('heard', 1.35);
       } else if (mood === 'escape') {
         this.nextThreat = now + 0.28;
       }
     }
     if (mood === 'escape' && !this.laugh && !this.patrolVoice && now >= this.nextThreat) {
       this.nextThreat = now + 10;
-      this.playLine(this.choose(['leave','stay','wedding']), 0.93, false);
+      this.playLine(this.choose(['leave','stay','wedding']), 1.5, false);
     }
     if (mood !== 'patrol' || this.patrolVoice || now < this.nextPatrolAt) return;
     if (this.dialogue && this.patrolIndex++ % 4 !== 0) {
-      this.playLine(this.choose(['veil','marry','night']), 0.79);
+      this.playLine(this.choose(['veil','marry','night']), 1.35);
       this.nextPatrolAt = now + 17 + Math.random() * 6;
       return;
     }
@@ -698,7 +707,7 @@ export class HorrorAudio {
     source.buffer = this.patrolBuffer;
     source.playbackRate.value = 0.985 + Math.random() * 0.03;
     const gain = ctx.createGain();
-    gain.gain.value = 0.76;
+    gain.gain.value = 1.32;
     source.connect(gain).connect(this.patrolPanner);
     this.patrolVoice = { source, gain, startedAt: now };
     this.duckWarning(true);
@@ -734,7 +743,7 @@ export class HorrorAudio {
     }
     const now = ctx.currentTime;
     const proximity = Math.min(1, Math.max(0, (12 - distance) / 10));
-    const volume = 0.5 + 0.25 * proximity;
+    const volume = 1.0 + 0.45 * proximity;
     if (this.laugh) {
       this.laugh.gain.gain.setTargetAtTime(volume, now, 0.12);
       return;
@@ -988,11 +997,11 @@ export class HorrorAudio {
       src.buffer = this.laughBuffer;
       const g = ctx.createGain();
       g.gain.setValueAtTime(0.001, now + 0.08);
-      g.gain.linearRampToValueAtTime(0.75, now + 0.18);
-      g.gain.setValueAtTime(0.75, now + 2.3);
-      g.gain.exponentialRampToValueAtTime(0.001, now + 3.0);
+      g.gain.linearRampToValueAtTime(1.35, now + 0.18);
+      g.gain.setValueAtTime(1.35, now + 2.5);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 3.2);
       src.connect(g).connect(this.masterGain);
-      src.start(now + 0.08, 0, Math.min(3.1, this.laughBuffer.duration));
+      src.start(now + 0.08, 0, Math.min(3.3, this.laughBuffer.duration));
     } else if (this.noiseBuffer) {
       const syllables = [0.12, 0.3, 0.48, 0.68];
       syllables.forEach((offset, idx) => {
@@ -1032,11 +1041,11 @@ export class HorrorAudio {
       src.playbackRate.value = 1.0 + Math.random() * 0.03;
       const g = ctx.createGain();
       g.gain.setValueAtTime(0.001, now);
-      g.gain.linearRampToValueAtTime(0.88, now + 0.08);
-      g.gain.setValueAtTime(0.88, now + 2.6);
-      g.gain.exponentialRampToValueAtTime(0.001, now + 3.4);
+      g.gain.linearRampToValueAtTime(1.4, now + 0.08);
+      g.gain.setValueAtTime(1.4, now + 2.8);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 3.6);
       src.connect(g).connect(this.masterGain);
-      src.start(now, 0, Math.min(3.5, this.laughBuffer.duration));
+      src.start(now, 0, Math.min(3.7, this.laughBuffer.duration));
       return;
     }
 
