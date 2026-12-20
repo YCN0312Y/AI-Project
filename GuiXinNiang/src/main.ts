@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { MansionScene } from './scene/MansionScene';
 import { FirstPersonController } from './controls/FirstPersonController';
 import { VeilSystem } from './mechanics/VeilSystem';
+import { CaughtSequence } from './mechanics/CaughtSequence';
 import { EvacuationSystem } from './mechanics/EvacuationSystem';
 import { HorrorAudio } from './audio/HorrorAudio';
 import { UIManager } from './ui/UIManager';
@@ -30,9 +31,8 @@ class GhostBrideGame {
   private runElapsed = 0;
 
   // Brief spine-chilling close-up stare sequence & auto-restart countdown when caught by 沈红绫
-  private caughtAnimTimer = 0;
+  private readonly capture = new CaughtSequence();
   private autoRestartRemaining = 0;
-  private readonly tempFacePos = new THREE.Vector3();
 
   // V1.3 Chain-Puzzle State
   private hasBrassKey = false;
@@ -137,6 +137,7 @@ class GhostBrideGame {
 
     this.canvas.addEventListener('click', () => {
       if (
+        !this.capture.active &&
         (this.phase === 'playing' || this.phase === 'EVACUATION') &&
         !this.evacuation.isSequenceLocked() &&
         !this.controller.isTouchDevice &&
@@ -163,7 +164,7 @@ class GhostBrideGame {
   }
 
   private toggleInspectLight(): void {
-    if (!import.meta.env.DEV) return;
+    if (!import.meta.env.DEV || this.capture.active) return;
     this.mansion.inspectLightMode = !this.mansion.inspectLightMode;
     this.ui.setExploreModeState(this.exploreMode, this.mansion.inspectLightMode);
     this.ui.showMessage(
@@ -175,7 +176,7 @@ class GhostBrideGame {
   }
 
   private toggleExploreMode(forceEnable?: boolean): void {
-    if (!import.meta.env.DEV) return;
+    if (!import.meta.env.DEV || this.capture.active) return;
     this.audio.unlock();
     const enable = forceEnable !== undefined ? forceEnable : !this.exploreMode;
 
@@ -193,6 +194,8 @@ class GhostBrideGame {
     this.audio.stopBrideWarningMusic();
     this.audio.stopEvacuationLoop();
     this.bride.reset();
+    this.mansion.spirits.reset();
+    this.audio.resetVoices();
     this.evacuation.reset();
     this.veil.reset();
     this.controller.setVisualShake(0, 0);
@@ -269,6 +272,8 @@ class GhostBrideGame {
     this.audio.stopBrideWarningMusic();
     this.audio.stopEvacuationLoop();
 
+    this.capture.stop(this.bride);
+    this.audio.resetVoices();
     this.mansion.resetRelics();
     this.bride.reset();
     this.veil.reset();
@@ -286,7 +291,6 @@ class GhostBrideGame {
     this.candlePuzzleSolved = false;
     this.ritualBroken = false;
     this.runElapsed = 0;
-    this.caughtAnimTimer = 0;
     this.autoRestartRemaining = 0;
     this.ui.setGameOverCountdown(null);
 
@@ -314,7 +318,6 @@ class GhostBrideGame {
     this.ritualBroken = true;
     this.phase = 'EVACUATION';
     this.phaseBeforePause = 'EVACUATION';
-    this.caughtAnimTimer = 0;
 
     const activeSpot = this.mansion.getActiveHidingSpot();
     if (activeSpot) {
@@ -350,7 +353,7 @@ class GhostBrideGame {
    * V1.2 Quick Debug Shortcut (F8 or corner [测试撤离] button) — dissolves V1.3 barrier & jumps straight to EVACUATION!
    */
   private triggerDebugEvacuation(): void {
-    if (!import.meta.env.DEV) return;
+    if (!import.meta.env.DEV || this.capture.active) return;
     this.audio.unlock();
     this.audio.stopBrideWarningMusic();
     this.audio.stopEvacuationLoop();
@@ -406,7 +409,7 @@ class GhostBrideGame {
     if (
       !locked &&
       wasLocked &&
-      this.caughtAnimTimer <= 0 &&
+      !this.capture.active &&
       (this.phase === 'playing' || this.phase === 'EVACUATION') &&
       !this.evacuation.isSequenceLocked()
     ) {
@@ -418,7 +421,7 @@ class GhostBrideGame {
   }
 
   private togglePause(): void {
-    if (this.caughtAnimTimer > 0) return;
+    if (this.capture.active) return;
     if (
       (this.phase === 'playing' || this.phase === 'EVACUATION') &&
       !this.evacuation.isSequenceLocked()
@@ -433,7 +436,7 @@ class GhostBrideGame {
   }
 
   private handleToggleVeil(): void {
-    if (
+    if (this.capture.active ||
       (this.phase !== 'playing' && this.phase !== 'EVACUATION') ||
       this.evacuation.isSequenceLocked()
     ) {
@@ -459,7 +462,7 @@ class GhostBrideGame {
   }
 
   private handleInteract(): void {
-    if (
+    if (this.capture.active ||
       (this.phase !== 'playing' && this.phase !== 'EVACUATION') ||
       this.evacuation.isSequenceLocked()
     ) {
@@ -706,7 +709,7 @@ class GhostBrideGame {
 
   private startCaughtSequence(): void {
     if (
-      this.caughtAnimTimer > 0 ||
+      this.capture.active ||
       (this.phase !== 'playing' && this.phase !== 'EVACUATION') ||
       this.evacuation.isSequenceLocked()
     ) {
@@ -719,22 +722,26 @@ class GhostBrideGame {
       activeSpot.doorOpenAmount = 1.0;
     }
 
-    // Directly announce Game Over when caught and trigger automatic restart countdown!
-    this.ui.triggerGlitchFlash();
-    this.audio.playCaughtScreech();
-    this.handleGameOver('caught');
+    this.capture.start(this.bride);
+    this.controller.active = false;
+    this.controller.exitPointerLock();
+    this.currentTarget = null;
+    this.audio.beginCapture();
+    this.ui.beginCapture();
+    this.ui.setFadeAlpha(1);
   }
 
   private handleGameOver(reason: GameOverReason): void {
     if (this.phase === 'gameover' || this.phase === 'victory') return;
-    this.caughtAnimTimer = 0;
+    this.capture.stop(this.bride);
+    if (reason !== 'caught') this.audio.resetVoices();
     this.phase = 'gameover';
     this.controller.active = false;
     this.controller.setVisualShake(0, 0);
     this.controller.exitPointerLock();
     this.audio.stopBrideWarningMusic();
     this.audio.stopEvacuationLoop();
-    this.audio.playGameOver();
+    if (reason !== 'caught') this.audio.playGameOver();
     this.ui.clearMessage();
     this.ui.setLookBackVisuals(0, false);
     this.ui.setGameOverReason(reason);
@@ -752,6 +759,7 @@ class GhostBrideGame {
     if (this.phase === 'victory') return;
     this.autoRestartRemaining = 0;
     this.ui.setGameOverCountdown(null);
+    this.audio.resetVoices();
     this.phase = 'victory';
     this.controller.active = false;
     this.controller.setVisualShake(0, 0);
@@ -783,6 +791,15 @@ class GhostBrideGame {
     this.lastTime = now;
     this.elapsed += dt;
 
+    if (this.capture.active) {
+      const shot = this.capture.render(dt, this.camera.aspect, this.bride, this.renderer);
+      this.ui.setFadeAlpha(shot.black);
+      if (shot.scream) this.audio.playCaughtScreech();
+      if (shot.whisper) this.audio.whisperAfterCapture();
+      if (shot.done) this.handleGameOver('caught');
+      return;
+    }
+
     if (this.barrierWarnCooldown > 0) this.barrierWarnCooldown -= dt;
 
     let lanternTurbulence = 0;
@@ -795,22 +812,6 @@ class GhostBrideGame {
         this.restartGame();
       } else {
         this.ui.setGameOverCountdown(Math.ceil(this.autoRestartRemaining));
-      }
-    } else if (this.caughtAnimTimer > 0) {
-      this.caughtAnimTimer -= dt;
-      lanternTurbulence = 1.6;
-      evacElapsed = this.evacuation.active ? this.evacuation.evacElapsed : -1;
-
-      const facePos = this.bride.getFaceWorldPosition(this.tempFacePos);
-      this.camera.lookAt(
-        facePos.x + Math.sin(this.elapsed * 22) * 0.004,
-        facePos.y + Math.cos(this.elapsed * 19) * 0.004,
-        facePos.z
-      );
-      this.bride.headGroup.rotation.z = 0.18 + Math.sin(this.elapsed * 6) * 0.025;
-
-      if (this.caughtAnimTimer <= 0) {
-        this.handleGameOver('caught');
       }
     } else if (this.phase === 'EVACUATION') {
       this.runElapsed += dt;
@@ -891,6 +892,7 @@ class GhostBrideGame {
 
         if (brideStatus.caughtPlayer) {
           this.startCaughtSequence();
+          return;
         } else {
           this.veil.updateAssimilation(dt, brideStatus.pursuitDistance, evacStatus.assimilationDelta);
           if (this.phase === 'EVACUATION' && brideStatus.state === 'CHASE_EVACUATION' &&
@@ -986,6 +988,7 @@ class GhostBrideGame {
 
       if (brideStatus.caughtPlayer) {
         this.startCaughtSequence();
+        return;
       } else {
         this.veil.updateAssimilation(dt, brideStatus.pursuitDistance);
       }
@@ -1034,18 +1037,25 @@ class GhostBrideGame {
       this.audio.update(dt, false, 0, true);
     }
 
+    const playing = this.phase === 'playing' || this.phase === 'EVACUATION';
+    const omen = this.phase === 'playing' && !this.exploreMode ? this.bride.omen : 0;
+    const active = playing && !this.evacuation.isSequenceLocked() && this.bride.group.visible;
+    if (playing) {
+      this.mansion.spirits.update(dt, this.veil.isWearing, this.camera.position, this.phase === 'EVACUATION');
+      this.audio.updateBrideVoice(active ? this.bride.voiceMood : 'silent', omen, this.veil.isActuallyHoldingBreath);
+    } else if (this.phase === 'paused') {
+      this.audio.pauseVoices();
+    }
     this.camera.getWorldDirection(this.tempCamForward);
     this.audio.updateSpatialAudio(
       this.camera.position,
       this.tempCamForward,
       this.camera.up,
       this.bride.group.position,
-      this.bride.group.visible && this.caughtAnimTimer <= 0 &&
-        (this.phase === 'playing' || (this.phase === 'EVACUATION' && !this.evacuation.isSequenceLocked())),
-      this.phase === 'playing' && this.bride.isPatrolling
+      active || omen >= 8
     );
     this.audio.updateChaseLaugh(chaseDistance);
-    this.mansion.update(this.elapsed, dt, this.veil.veilBlend, lanternTurbulence, evacElapsed);
+    this.mansion.update(this.elapsed, dt, this.veil.veilBlend, lanternTurbulence, evacElapsed, omen);
 
     this.bride.animateSilk(this.elapsed, dt);
     if (this.phase === 'playing' || this.phase === 'EVACUATION') {

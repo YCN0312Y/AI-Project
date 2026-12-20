@@ -4,7 +4,7 @@ import * as THREE from 'three';
  * Sculpted slightly oval child-like paper-mache head geometry (preserving clean
  * equirectangular UVs rotated -PI/2 around Y so u = 0.5 faces +Z!).
  */
-function createEffigyHeadGeometry(): THREE.BufferGeometry {
+export function createEffigyHeadGeometry(): THREE.BufferGeometry {
   const geo = new THREE.SphereGeometry(0.122, 28, 22);
   const pos = geo.attributes.position;
   const v = new THREE.Vector3();
@@ -49,7 +49,7 @@ function createEffigyHeadGeometry(): THREE.BufferGeometry {
  * Strictly maps facial features into u ∈ [0.38, 0.62] so eyes, brows, round red cheeks,
  * nose & tiny cherry lips have realistic human proportions (no wide-set frog distortion!).
  */
-function createPaintedPaperDollFaceTexture(kind: 'girl' | 'boy'): THREE.CanvasTexture {
+export function createPaintedPaperDollFaceTexture(kind: 'girl' | 'boy', haunted = false): THREE.CanvasTexture {
   const w = 1024;
   const h = 1024;
   const canvas = document.createElement('canvas');
@@ -123,15 +123,31 @@ function createPaintedPaperDollFaceTexture(kind: 'girl' | 'boy'): THREE.CanvasTe
 
   // 4. Staring painted almond paper-doll eyes (true anatomical u = 0.452 & 0.548!)
   const drawDollEye = (cx: number, cy: number, side: -1 | 1) => {
-    const ew = 26;
-    const eh = 13.5;
+    if (haunted) {
+      const stain = ctx.createRadialGradient(cx, cy, 8, cx, cy, 53);
+      stain.addColorStop(0, '#0d0508');
+      stain.addColorStop(0.64, 'rgba(43,5,10,0.86)');
+      stain.addColorStop(1, 'rgba(82,6,16,0)');
+      ctx.fillStyle = stain;
+      ctx.fillRect(cx - 55, cy - 55, 110, 110);
+      ctx.fillStyle = '#510c15';
+      for (let j = -1; j < 2; j++) {
+        ctx.beginPath();
+        ctx.moveTo(cx + j * 12 - 6, cy);
+        ctx.lineTo(cx + j * 12 + 5, cy);
+        ctx.lineTo(cx + j * 14 + 2, cy + 179 - 71 * Math.abs(j) - side * 29);
+        ctx.fill();
+      }
+    }
+    const ew = haunted ? 32 : 26;
+    const eh = haunted ? 42 : 13.5;
     ctx.save();
     ctx.beginPath();
     ctx.moveTo(cx - ew, cy + side * 2);
     ctx.quadraticCurveTo(cx, cy - eh * 1.15, cx + ew, cy - side * 1.5);
     ctx.quadraticCurveTo(cx, cy + eh * 1.05, cx - ew, cy + side * 2);
     ctx.closePath();
-    ctx.fillStyle = '#f2ede6';
+    ctx.fillStyle = haunted ? '#140910' : '#f2ede6';
     ctx.fill();
     ctx.clip();
 
@@ -140,9 +156,9 @@ function createPaintedPaperDollFaceTexture(kind: 'girl' | 'boy'): THREE.CanvasTe
     ig.addColorStop(0, '#040305');
     ig.addColorStop(0.82, '#140c0e');
     ig.addColorStop(1, '#322220');
-    ctx.fillStyle = ig;
+    ctx.fillStyle = haunted ? '#ece4d0' : ig;
     ctx.beginPath();
-    ctx.arc(cx, cy, 13, 0, Math.PI * 2);
+    ctx.arc(cx, cy, haunted ? 6.5 : 13, 0, Math.PI * 2);
     ctx.fill();
 
     // Eerie glossy paper highlight speck

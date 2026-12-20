@@ -41,6 +41,7 @@ import {
 import { buildFrontWingExpansion } from './MansionFrontWingsBuilder';
 import { createRedStringCopperKeyModel } from './RelicModels';
 import { optimizeStaticMansionScene } from './SceneOptimizer';
+import { SpiritProcession } from './SpiritProcession';
 
 interface SwayingLantern {
   pivot: THREE.Group;
@@ -56,6 +57,7 @@ interface SwayingLantern {
 }
 
 interface PrecariousRoomLamp {
+  worldZ: number;
   pivot: THREE.Object3D;
   glowMat: THREE.MeshStandardMaterial;
   baseEmissive: number;
@@ -76,6 +78,7 @@ interface PrecariousRoomLamp {
 
 export class MansionScene {
   public readonly scene: THREE.Scene;
+  public readonly spirits: SpiritProcession;
   public readonly colliders: AABB[] = [];
   public readonly interactables: Interactable[] = [];
   public readonly wallOccluders: THREE.Object3D[] = [];
@@ -297,6 +300,7 @@ export class MansionScene {
     this.registerPrecariousRoomLamps();
     this.randomizeV13Puzzles();
     this.batchStaticMansionGeometry();
+    this.spirits = new SpiritProcession(this.scene, this.lanterns.map(l => l.pivot));
   }
 
   /**
@@ -1062,6 +1066,7 @@ export class MansionScene {
 
       const sign = idx % 2 === 0 ? 1 : -1;
       this.precariousLamps.push({
+        worldZ: worldPos.z,
         pivot: swayPivot,
         glowMat,
         baseEmissive,
@@ -1876,6 +1881,7 @@ export class MansionScene {
   }
 
   public resetRelics(): void {
+    this.spirits.reset();
     this.setEvacuationMode(false);
     this.setThresholdSealed(false);
 
@@ -1936,7 +1942,8 @@ export class MansionScene {
     dt: number,
     veilBlend: number,
     lanternTurbulence = 0,
-    evacElapsed = -1
+    evacElapsed = -1,
+    omen = 0
   ): void {
     const inEvac = evacElapsed >= 0;
 
@@ -1987,6 +1994,14 @@ export class MansionScene {
       }
     }
 
+    // A wave of darkness travels from the bridal door to the front gate.
+    const dim = (z: number) => {
+      if (!omen) return 1;
+      const arrival = 5.8 + THREE.MathUtils.clamp((z + 13) / 5.5, 0, 3.45);
+      return 1 - 0.974 * THREE.MathUtils.smoothstep(omen, arrival, arrival + 0.33)
+        * (1 - THREE.MathUtils.smoothstep(omen, 9.96, 11.18));
+    };
+    const dread = (1 - dim(-13));
     // Animate precariously swaying corridor lanterns & sputtering candlelight
     const turbAmp = 1 + lanternTurbulence * 1.9 + bloodLerp * 0.9;
     const turbSpeed = 1 + lanternTurbulence * 0.9 + bloodLerp * 0.45;
@@ -2028,18 +2043,19 @@ export class MansionScene {
           (0.08 + lanternTurbulence * 0.16) +
         Math.sin(elapsed * 19.3 + lantern.phase * 2.1) * (0.05 + lanternTurbulence * 0.1);
 
-      const finalMult = Math.max(0.14, sputterDip * microFlicker) * blackoutFactor * (1 + heartbeatPulse * 0.42);
+      const finalMult = Math.max(0.14, sputterDip * microFlicker) * blackoutFactor * (1 + heartbeatPulse * 0.42)
+        * dim(lantern.pivot.position.z);
       if (lantern.light) {
         lantern.light.color.lerpColors(this.normalLanternColor, this.bloodLanternColor, bloodLerp);
         lantern.light.intensity = lantern.baseIntensity * finalMult;
       }
-      lantern.glowMat.emissiveIntensity = lantern.baseEmissive * Math.max(0.18, finalMult);
+      lantern.glowMat.emissiveIntensity = lantern.baseEmissive * Math.max(omen ? 0.01 : 0.18, finalMult);
     }
 
     for (const extra of this.extraRedLights) {
       extra.light.color.lerpColors(extra.baseColor, this.bloodLanternColor, bloodLerp);
       extra.light.intensity =
-        extra.baseIntensity *
+        extra.baseIntensity * dim(extra.light.position.z) *
         (inEvac ? blackoutFactor * (0.72 + heartbeatPulse * 0.38) : 1.0);
     }
 
@@ -2079,7 +2095,7 @@ export class MansionScene {
         Math.sin(elapsed * 9.2 + lamp.phase) * 0.07 +
         Math.sin(elapsed * 21.1 + lamp.phase * 1.7) * 0.05;
       const lampFactor =
-        Math.max(0.16, sputterDip * microFlicker) *
+        Math.max(0.16, sputterDip * microFlicker) * dim(lamp.worldZ) *
         (inEvac ? blackoutFactor * (0.72 + heartbeatPulse * 0.38) : 1.0);
 
       lamp.glowMat.emissiveIntensity = lamp.baseEmissive * lampFactor;
@@ -2123,9 +2139,9 @@ export class MansionScene {
       this.fog.density = 0.082 + veilBlend * 0.022;
       this.hemiLight.color.copy(this.normalHemiSky);
       this.hemiLight.groundColor.copy(this.normalHemiGround);
-      this.hemiLight.intensity = 0.88;
+      this.hemiLight.intensity = 0.88 * (1 - 0.7 * dread);
       this.moonDirLight.color.copy(this.normalDirColor);
-      this.moonDirLight.intensity = 0.58;
+      this.moonDirLight.intensity = 0.58 * (1 - 0.81 * dread);
     }
     (this.scene.background as THREE.Color).copy(this.fog.color);
 
@@ -2142,7 +2158,8 @@ export class MansionScene {
     for (const silk of this.swayingSilks) {
       silk.obj.rotation.x =
         Math.sin(elapsed * (1.1 + lanternTurbulence * 1.8) + silk.phase) *
-        (0.055 + lanternTurbulence * 0.1);
+        (0.055 + lanternTurbulence * 0.1 + 0.33 * THREE.MathUtils.smoothstep(omen, 3.9, 6.3)
+          * (1 - THREE.MathUtils.smoothstep(omen, 9.6, 11.2)));
     }
 
     for (const f of this.spiritFloaters) {

@@ -1,4 +1,24 @@
-type PlayingVoice = { source: AudioBufferSourceNode; gain: GainNode; startedAt: number };
+// Offsets and lengths in seconds in the gapless, mono dialogue bank (Gemini 3.8 Flash TTS custom voice).
+const lines = {
+  veil: [0, 6.9651], // 我的盖头……是谁掀开的？
+  marry: [7.0551, 8.9472], // 说好了……今天来娶我的……
+  night: [16.0922, 9.2428], // 天都黑了……你怎么还不回来呀？
+  heard: [25.4251, 5.2633], // 嘘……我听见了……
+  found: [30.7783, 3.7633], // 找到你了！
+  run: [34.6317, 5.8751], // 这次……可不能再跑了……
+  here: [40.5968, 6.4651], // 原来……你在这里呀……
+  breath: [47.1518, 8.0782], // 你为什么……不呼吸了？
+  inside: [55.32, 5.5305], // 让我也进去……好不好？
+  hear: [60.9405, 8.0813], // 我听见，你呼吸了。
+  leave: [69.1118, 9.2051], // 你又要丢下我了吗？
+  stay: [78.4069, 8.0122], // 不许走！留下来……陪我！
+  wedding: [86.5091, 8.3551], // 我们……还没有拜堂呢！
+  finally: [94.9542, 7.7251], // 终于……找到你了……
+  cry: [102.7693, 9.1418], // 呜……呜呜……呵呵……呜……
+} as const;
+type Line = keyof typeof lines;
+type Mood = 'silent' | 'patrol' | 'listen' | 'found' | 'search' | 'escape';
+type PlayingVoice = { offset?: number; source: AudioBufferSourceNode; gain: GainNode; startedAt: number };
 
 // Follow the voice clip itself, before room attenuation, bells and heartbeat.
 // A small look-ahead compensates for the time it takes the jaw to open.
@@ -40,6 +60,16 @@ export class HorrorAudio {
   private patrolBuffer: AudioBuffer | null = null;
   private patrolVoice: PlayingVoice | null = null;
   private nextPatrolAt = 0;
+  private dialogue: AudioBuffer | null = null;
+  private mood: Mood = 'silent';
+  private lastLine: Line | null = null;
+  private nextThreat = 0;
+  private nextCall = 0;
+  private nextSearch = 0;
+  private patrolIndex = 0;
+  private omenTime = 0;
+  private ambience: GainNode | null = null;
+  private atmosphere = 1;
 
   // External Ghost Bride arrival audio (GuiLai.mp3)
   private guiLaiBuffer: AudioBuffer | null = null;
@@ -83,6 +113,7 @@ export class HorrorAudio {
       void this.loadBrideClip(this.ctx, new URL('./bride-bell-swing.mp3', import.meta.url), 'swingBell');
       void this.loadBrideClip(this.ctx, new URL('./bride-patrol.mp3', import.meta.url), 'patrolBuffer');
       void this.loadBrideClip(this.ctx, new URL('./bride-laugh.mp3', import.meta.url), 'laughBuffer');
+      void this.loadBrideClip(this.ctx, new URL('./bride-lines.mp3', import.meta.url), 'dialogue');
       this.startAmbientWind(this.ctx);
       void this.preloadGuiLai();
     }
@@ -175,7 +206,9 @@ export class HorrorAudio {
     const subGain = ctx.createGain();
     subGain.gain.value = 0.045;
     subOsc.connect(subGain);
-    subGain.connect(this.masterGain);
+    this.ambience = ctx.createGain();
+    this.ambience.connect(this.masterGain);
+    subGain.connect(this.ambience);
     subOsc.start();
 
     const windGain = ctx.createGain();
@@ -183,7 +216,7 @@ export class HorrorAudio {
 
     src.connect(filter);
     filter.connect(windGain);
-    windGain.connect(this.masterGain);
+    windGain.connect(this.ambience);
     src.start();
 
     this.windFilter = filter;
@@ -237,8 +270,7 @@ export class HorrorAudio {
     listenerForward: { x: number; y: number; z: number },
     listenerUp: { x: number; y: number; z: number },
     bridePos: { x: number; y: number; z: number },
-    brideActive: boolean,
-    patrolling = false
+    brideActive: boolean
   ): void {
     if (!this.ctx || this.ctx.state !== 'running') return;
     const now = this.ctx.currentTime;
@@ -267,7 +299,6 @@ export class HorrorAudio {
       );
     }
 
-    this.updatePatrolVoice(brideActive && patrolling);
     if (!brideActive) {
       if (this.ringingBells.size) this.fadeBells(now);
       return;
@@ -544,7 +575,7 @@ export class HorrorAudio {
   private async loadBrideClip(
     ctx: AudioContext,
     url: URL,
-    key: 'patrolBuffer' | 'laughBuffer' | 'softBell' | 'swingBell'
+    key: 'dialogue' | 'patrolBuffer' | 'laughBuffer' | 'softBell' | 'swingBell'
   ): Promise<void> {
     try {
       const response = await fetch(url);
@@ -555,27 +586,123 @@ export class HorrorAudio {
     }
   }
 
-  private updatePatrolVoice(patrolling: boolean): void {
+  private playLine(key: Line, volume: number, spatial = true): void {
+    const ctx = this.ctx;
+    const target = spatial ? this.patrolPanner : this.masterGain;
+    if (!ctx || !target || !this.dialogue || ctx.state !== 'running' || this.isMuted) return;
+    this.stopPatrolVoice();
+    this.stopChaseLaugh();
+    const [offset, length] = lines[key];
+    const source = ctx.createBufferSource(), gain = ctx.createGain();
+    source.buffer = this.dialogue;
+    source.playbackRate.value = 0.985 + Math.random() * 0.03;
+    gain.gain.value = volume;
+    source.connect(gain).connect(target);
+    this.patrolVoice = {source, gain, startedAt:ctx.currentTime, offset};
+    this.duckWarning(true);
+    source.onended = () => {
+      source.disconnect();
+      gain.disconnect();
+      if (this.patrolVoice?.source === source) {
+        this.patrolVoice = null;
+        this.duckWarning(false);
+      }
+    };
+    source.start(ctx.currentTime, offset, length);
+  }
+
+  public resetVoices(): void {
+    this.stopPatrolVoice();
+    this.stopChaseLaugh();
+    this.mood = 'silent';
+    this.omenTime = this.nextPatrolAt = this.nextCall = this.nextSearch = 0;
+    this.setAtmosphere(1);
+  }
+
+  public pauseVoices(): void {
+    this.stopPatrolVoice();
+    this.stopChaseLaugh();
+    this.setAtmosphere(1);
+  }
+
+  private setAtmosphere(level: number): void {
+    if (this.ambience && this.ctx && this.atmosphere !== level) {
+      this.atmosphere = level;
+      this.ambience.gain.setTargetAtTime(level, this.ctx.currentTime, level === 0 ? 0.035 : 0.28);
+    }
+  }
+
+  public beginCapture(): void {
+    this.stopBrideWarningMusic();
+    this.stopEvacuationLoop();
+    this.resetVoices();
+    this.setAtmosphere(0);
+    if (this.ctx) this.fadeBells(this.ctx.currentTime);
+  }
+
+  public whisperAfterCapture(): void {
+    this.playLine('finally', 0.82, false);
+  }
+
+  public updateBrideVoice(mood: Mood, omen: number, holding: boolean): void {
     const ctx = this.ctx;
     if (!ctx) return;
     const now = ctx.currentTime;
-    if (!patrolling || this.isMuted || this.evacLoopActive) {
-      this.stopPatrolVoice();
-      // Wait for an uninterrupted stretch of searching before calling out.
+    const previous = this.mood;
+    this.mood = mood;
+    this.setAtmosphere(omen > 0 && omen < 10 ? 0.055 : 1);
+    if (omen >= 2 && omen < 5 && this.omenTime < 2) this.playLine('cry', 0.42, false);
+    if (omen >= 8 && omen < 10 && this.omenTime < 8) this.playBrideStepChime(0.83, 0, true);
+    this.omenTime = omen;
+    if (this.isMuted) return;
+    if (previous !== mood) {
+      if (previous !== 'silent') this.stopPatrolVoice();
       this.nextPatrolAt = Math.max(this.nextPatrolAt, now + 0.85);
+      if (mood === 'listen') {
+        this.playLine(holding ? 'breath' : this.choose(['hear','inside']), 0.78);
+      } else if (mood === 'found' && now >= this.nextCall) {
+        this.nextCall = now + 6;
+        this.playLine(this.choose(['found','here','run']), 0.98);
+      } else if (mood === 'search' && now >= this.nextSearch) {
+        this.nextSearch = now + 14;
+        this.playLine('heard', 0.82);
+      } else if (mood === 'escape') {
+        this.nextThreat = now + 0.28;
+      }
+    }
+    if (mood === 'escape' && !this.laugh && !this.patrolVoice && now >= this.nextThreat) {
+      this.nextThreat = now + 10;
+      this.playLine(this.choose(['leave','stay','wedding']), 0.93, false);
+    }
+    if (mood !== 'patrol' || this.patrolVoice || now < this.nextPatrolAt) return;
+    if (this.dialogue && this.patrolIndex++ % 4 !== 0) {
+      this.playLine(this.choose(['veil','marry','night']), 0.79);
+      this.nextPatrolAt = now + 17 + Math.random() * 6;
       return;
     }
-    if (this.patrolVoice || !this.patrolBuffer || !this.patrolPanner || now < this.nextPatrolAt) return;
+    this.playOriginalPatrol();
+  }
 
+  private choose(options: Line[]): Line {
+    const chosen = options[Math.floor(Math.random() * options.length)];
+    const last = this.lastLine;
+    this.lastLine = chosen === last ? options[(options.indexOf(chosen) + 1) % options.length] : chosen;
+    return this.lastLine;
+  }
+
+  private playOriginalPatrol(): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.patrolBuffer || !this.patrolPanner) return;
+    const now = ctx.currentTime;
     const source = ctx.createBufferSource();
     source.buffer = this.patrolBuffer;
-    source.playbackRate.value = 0.97 + Math.random() * 0.05;
+    source.playbackRate.value = 0.985 + Math.random() * 0.03;
     const gain = ctx.createGain();
     gain.gain.value = 0.76;
     source.connect(gain).connect(this.patrolPanner);
     this.patrolVoice = { source, gain, startedAt: now };
     this.duckWarning(true);
-    this.nextPatrolAt = now + 21 + Math.random() * 7;
+    this.nextPatrolAt = now + 19 + Math.random() * 5;
     source.onended = () => {
       source.disconnect();
       gain.disconnect();
@@ -612,11 +739,11 @@ export class HorrorAudio {
       this.laugh.gain.gain.setTargetAtTime(volume, now, 0.12);
       return;
     }
-    if (now < this.nextLaughAt || ctx.state !== 'running') return;
+    if (this.patrolVoice || now < this.nextLaughAt || ctx.state !== 'running') return;
 
     const source = ctx.createBufferSource();
     source.buffer = this.laughBuffer;
-    source.playbackRate.value = 0.94 + Math.random() * 0.12;
+    source.playbackRate.value = 0.98 + Math.random() * 0.04;
     const gain = ctx.createGain();
     gain.gain.value = volume;
     source.connect(gain).connect(this.masterGain);
@@ -636,7 +763,7 @@ export class HorrorAudio {
     const voice = this.laugh ?? this.patrolVoice;
     if (!voice || !this.ctx || this.ctx.state !== 'running' || this.isMuted) return 0;
     const { source, startedAt } = voice;
-    const time = (this.ctx.currentTime - startedAt) * source.playbackRate.value;
+    const time = (voice.offset ?? 0) + (this.ctx.currentTime - startedAt) * source.playbackRate.value;
     return source.buffer ? voiceEnergy(source.buffer, time) : 0;
   }
 
@@ -855,8 +982,18 @@ export class HorrorAudio {
       osc.stop(now + 1.3);
     }
 
-    // Eerie whispered ghostly laugh syllables ("he-he-he...") using formant-filtered noise + breathy pitch
-    if (this.noiseBuffer) {
+    // Play real crying-laughing female voice burst on Ghost-Wall trigger (fallback to filtered noise if not yet decoded)
+    if (this.laughBuffer && !this.isMuted) {
+      const src = ctx.createBufferSource();
+      src.buffer = this.laughBuffer;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.001, now + 0.08);
+      g.gain.linearRampToValueAtTime(0.75, now + 0.18);
+      g.gain.setValueAtTime(0.75, now + 2.3);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 3.0);
+      src.connect(g).connect(this.masterGain);
+      src.start(now + 0.08, 0, Math.min(3.1, this.laughBuffer.duration));
+    } else if (this.noiseBuffer) {
       const syllables = [0.12, 0.3, 0.48, 0.68];
       syllables.forEach((offset, idx) => {
         const t = now + offset;
@@ -884,9 +1021,24 @@ export class HorrorAudio {
    * Shrill eerie female ghost laugh when grabbing a fake bridal shoe in the West Wing.
    */
   public playFakeShoeLaugh(): void {
-    if (!this.ctx || !this.masterGain) return;
+    if (!this.ctx || !this.masterGain || this.isMuted) return;
     const ctx = this.ctx;
     const now = ctx.currentTime;
+
+    // Prefer our real Gemini 3.8 crying-laughing Ghost Bride audio instead of robotic synth!
+    if (this.laughBuffer) {
+      const src = ctx.createBufferSource();
+      src.buffer = this.laughBuffer;
+      src.playbackRate.value = 1.0 + Math.random() * 0.03;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.88, now + 0.08);
+      g.gain.setValueAtTime(0.88, now + 2.6);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 3.4);
+      src.connect(g).connect(this.masterGain);
+      src.start(now, 0, Math.min(3.5, this.laughBuffer.duration));
+      return;
+    }
 
     const syllables = [
       { t: 0.0, f0: 980, f1: 720, d: 0.16 },
@@ -976,9 +1128,9 @@ export class HorrorAudio {
   }
 
   // Each recording contains one whole movement of the clapper, including its rebound.
-  public playBrideStepChime(intensity = 0.7, delaySec = 0): void {
+  public playBrideStepChime(intensity = 0.7, delaySec = 0, omen = false): void {
     const ctx = this.ctx;
-    if (!ctx || !this.brideBellFilter || this.isMuted) return;
+    if (!ctx || !this.masterGain || !this.brideBellFilter || this.isMuted) return;
     const strong = intensity > 0.5 && Math.random() < (intensity > 0.8 ? 0.65 : 0.34);
     const buffer = strong ? this.swingBell ?? this.softBell : this.softBell ?? this.swingBell;
     if (!buffer) return;
@@ -988,7 +1140,7 @@ export class HorrorAudio {
     source.playbackRate.value = 0.982 + Math.random() * 0.036;
     const gain = ctx.createGain();
     gain.gain.value = intensity * (0.61 + Math.random() * 0.1) * (this.patrolVoice ? 0.58 : 1);
-    source.connect(gain).connect(this.brideBellFilter);
+    source.connect(gain).connect(omen ? this.masterGain : this.brideBellFilter);
     this.ringingBells.set(source, gain);
     source.onended = () => {
       this.ringingBells.delete(source);

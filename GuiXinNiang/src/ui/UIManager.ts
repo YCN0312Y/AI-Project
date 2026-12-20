@@ -470,6 +470,16 @@ export class UIManager {
     }
   }
 
+  public beginCapture(): void {
+    this.hud.classList.add('hidden');
+    this.mobileControls.classList.add('hidden');
+    this.redVeilOverlay.classList.remove('wearing');
+    this.setLookBackVisuals(0, false);
+    document.documentElement.style.setProperty('--assimilation', '0');
+    document.documentElement.style.setProperty('--breath-fx', '0');
+    this.clearMessage();
+  }
+
   public showBrideCloseUp(): void {
     this.hud.classList.add('bride-closeup');
   }

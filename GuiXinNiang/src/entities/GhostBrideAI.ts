@@ -79,6 +79,17 @@ export class GhostBrideAI {
   public readonly expression: BrideExpression;
   private readonly localGaze = new THREE.Vector3();
   private pursuing = false;
+  private apparition = 0;
+  private stillTime = 0;
+  private nextSpasm = 3.7;
+  private spasm = 0;
+  private leanSide = 1;
+  private doorwayTime = 0;
+  private doorwayCooldown = 0;
+  private retreatTime = 0;
+  private lunge = 0;
+  private veilHorror = false;
+  private tracking = false;
   private readonly drape: THREE.Bone;
   private readonly faceLight: THREE.PointLight;
   private readonly tasselLeft: THREE.Group;
@@ -229,7 +240,7 @@ export class GhostBrideAI {
     this.tasselRight = portrait.right;
 
     this.faceLight = new THREE.PointLight(0xc4d4e0, 0.42, 2.8, 1.75);
-    this.faceLight.position.set(0, 0.14, 0.56);
+    this.faceLight.position.set(-0.17, 0.025, 0.52);
     this.headGroup.add(this.faceLight);
 
     this.group.visible = false;
@@ -286,24 +297,27 @@ export class GhostBrideAI {
     const t = elapsed;
     const surge = Math.max(0, Math.sin(2.24 * t + 0.84 * Math.sin(t * 1.37))) ** 3;
     const drift = Math.sin(t * 0.83 + 0.7 * Math.sin(t * 1.41));
-    const lift = 0.033 * Math.sin(1.14 * t + Math.sin(t * 0.76))
+    const frozen = this.stillTime > 0;
+    const jerk = Math.sin(this.spasm * 46) * this.spasm / 0.56;
+    const lift = frozen ? 0 : 0.033 * Math.sin(1.14 * t + Math.sin(t * 0.76))
       + 0.018 * Math.sin(2.06 * t + 1.2) - 0.043 * surge * this.glide;
     const attack = smoothstep(this.reach, 0, 1);
-    const lean = this.glide * (0.1 + surge * 0.055) + 0.225 * attack;
+    const lean = frozen ? 0 : this.glide * (0.1 + surge * 0.055) + 0.225 * attack + this.lunge * 0.13;
     const advance = this.glide * surge * (0.12 + 0.055 * attack);
-    const roll = 0.027 * drift - 0.086 * this.turn;
+    const peek = Math.sin(this.doorwayTime * Math.PI / 1.52);
+    const roll = frozen ? 0.21 * peek * this.leanSide : 0.027 * drift - 0.086 * this.turn;
     const waist = this.costume.train.position.y;
     const height = 0.29 + this.altitude + lift - 0.046 * attack;
     this.model.rotation.set(lean, 0, roll);
     this.model.position.set(
-      0.057 * drift + waist * Math.sin(roll),
+      (frozen ? 0 : 0.057 * drift) + waist * Math.sin(roll),
       height + waist * (1 - Math.cos(lean)),
       advance - waist * Math.sin(lean)
     );
 
     // Lead turns with the gaze. Keep the face level (and lock onto elevated players while rising).
-    this.headGroup.rotation.y = 0.52 * this.turn;
-    const pitch = (listening ? 0.22 : pursuing ? 0.08 : 0.016) + elevPitch;
+    this.headGroup.rotation.y = 0.52 * this.turn - 0.86 * peek * this.leanSide;
+    const pitch = (listening ? 0.26 : pursuing ? 0.17 : frozen ? 0.36 : 0.016) + elevPitch;
     this.headGroup.rotation.x = damp(this.headGroup.rotation.x, pitch - lean, 10, dt);
     const { train, ankles, hems } = this.costume;
     train.rotation.x = damp(train.rotation.x, 0.075 * this.clothLag + 0.017 * attack - 0.05 * surge, 3.5, dt);
@@ -324,15 +338,15 @@ export class GhostBrideAI {
       const phase = 3.06 * t + 0.66 * Math.sin(1.8 * t) - delay;
       return 0.14 + 0.76 * smoothstep(Math.sin(phase) + 0.24 * surge, -0.67, 1);
     };
-    this.leftArm.pose(attack, curl(0.1), lean, trail + 0.04 * drift, Math.sin(2.07 * t) - 0.35);
-    this.rightArm.pose(attack, curl(1.42), lean, trail - 0.04 * drift, Math.sin(1.86 * t + 1.2) + 0.35);
+    this.leftArm.pose(attack, curl(0.1), lean, trail + 0.04 * drift + 0.14 * jerk, Math.sin(2.07 * t) - 0.35, 0, Math.max(0, jerk));
+    this.rightArm.pose(attack, curl(1.42), lean, trail - 0.04 * drift - 0.08 * jerk, Math.sin(1.86 * t + 1.2) + 0.35, 0, Math.max(0, -jerk));
 
     this.shadow.visible = true;
     this.shadow.position.x = 0.057 * drift;
     this.shadow.position.z = advance - 0.6 * Math.sin(lean + train.rotation.x);
     this.shadow.scale.setScalar(Math.max(0.52, 1 + lift * 1.4 - this.altitude * 0.32));
     this.shadow.material.opacity = Math.max(0.14, 0.61 - lift * 1.8 - this.altitude * 0.34);
-    this.faceLight.position.set(0, 0.14 + 0.028 * attack, 0.56 + 0.3 * attack);
+    this.faceLight.position.set(-0.17, 0.025 - 0.06 * attack, 0.52 + 0.3 * attack);
   }
 
   private poseGrab(): void {
@@ -351,7 +365,7 @@ export class GhostBrideAI {
     this.altitude = 0;
     this.turn = 0;
     this.closeTime = 0;
-    this.faceLight.position.set(0, 0.14, 0.56);
+    this.faceLight.position.set(-0.17, 0.025, 0.52);
     this.faceLight.intensity = 0.56;
     this.poseGrab();
   }
@@ -381,7 +395,21 @@ export class GhostBrideAI {
   }
 
   public get isPatrolling(): boolean {
-    return this.group.visible && this.state === 'patrolling' && !this.pursuing && this.closeTime < 0;
+    return this.group.visible && this.state === 'patrolling' && !this.pursuing && this.closeTime < 0 && !this.stillTime;
+  }
+
+  // Start the prelude during dormancy without delaying any patrol.
+  public get omen(): number {
+    if (this.state === 'dormant') return Math.max(0, 5 - this.stateTimer);
+    if (this.state === 'warning') return 10 - this.stateTimer;
+    return this.apparition > 0 ? 11.2 - this.apparition : 0;
+  }
+
+  public get voiceMood() {
+    if (this.state === 'listening') return 'listen';
+    if (this.state === 'CHASE_EVACUATION') return 'escape';
+    if (this.pursuing) return this.tracking ? 'found' : 'search';
+    return this.state === 'patrolling' && this.apparition === 0 ? 'patrol' : 'silent';
   }
 
   public animateExpression(dt: number, player: THREE.Vector3, voice: number): void {
@@ -399,7 +427,7 @@ export class GhostBrideAI {
       x = THREE.MathUtils.clamp(68 * local.x / depth, -24, 24);
       y = THREE.MathUtils.clamp(52 * (eyeY - pivotY - local.y) / depth, -7, 8);
     }
-    this.expression.update(dt, mood, x, y, voice, this.closeTime);
+    this.expression.update(dt, mood, x, y, voice, this.closeTime, this.veilHorror);
   }
 
   public enterEvacuationChase(
@@ -408,6 +436,7 @@ export class GhostBrideAI {
     minZ = -20.95
   ): void {
     this.closeTime = -1;
+    this.apparition = this.spasm = this.stillTime = 0;
     this.turn = 0;
     this.altitude = 0;
     this.state = 'CHASE_EVACUATION';
@@ -425,6 +454,10 @@ export class GhostBrideAI {
   }
 
   public reset(): void {
+    this.doorwayTime = this.doorwayCooldown = this.retreatTime = this.lunge = 0;
+    this.apparition = this.spasm = this.stillTime = 0;
+    this.nextSpasm = 3.7;
+    this.veilHorror = this.tracking = false;
     this.state = 'dormant';
     this.pursuing = false;
     this.expression.still(false);
@@ -455,6 +488,7 @@ export class GhostBrideAI {
     if (this.state === 'CHASE_EVACUATION') return;
     this.hasPeekedThisPatrol = false;
     this.alertBoost = 1.28;
+    this.apparition = this.stillTime = 0;
 
     this.activeRoute =
       room === 'west'
@@ -658,6 +692,12 @@ export class GhostBrideAI {
     let pursuing = this.state === 'CHASE_EVACUATION';
     let pursuitDistance: number | null = null;
 
+    this.veilHorror = isWearingVeil;
+    this.doorwayTime = Math.max(0,this.doorwayTime - dt);
+    this.doorwayCooldown = Math.max(0,this.doorwayCooldown - dt);
+    this.apparition = Math.max(0, this.apparition - dt);
+    this.stillTime = Math.max(0, this.stillTime - dt);
+    this.spasm = Math.max(0, this.spasm - dt);
     const isInsideHide = Boolean(activeHidingSpot && activeHidingSpot.isInside);
 
     if (this.spotCooldown > 0) this.spotCooldown -= dt;
@@ -677,7 +717,9 @@ export class GhostBrideAI {
       this.twitchAngle = THREE.MathUtils.lerp(this.twitchAngle, 0, Math.min(1, dt * 8));
 
       const baseTilt = this.state === 'listening' ? 0.2 : 0.045 * Math.sin(elapsed * 1.3) + this.reach * 0.1;
-      this.headGroup.rotation.z = baseTilt + this.twitchAngle;
+      const kink = this.stillTime > 0 ? 0.44 * this.leanSide : 0;
+      this.headGroup.rotation.z = THREE.MathUtils.damp(this.headGroup.rotation.z,
+        baseTilt + this.twitchAngle + kink, kink ? 34 : 7, dt);
 
       const closeFactor = dist < 5 ? 1 : 0;
       this.faceLight.intensity =
@@ -714,7 +756,8 @@ export class GhostBrideAI {
           this.group.visible = true;
           this.group.position.set(0, 0.0, this.startZ);
           this.group.rotation.y = 0;
-          this.chimeTimer = 0.35;
+          this.apparition = this.stillTime = 1.2;
+          this.chimeTimer = 0.38;
         }
         break;
       }
@@ -725,6 +768,8 @@ export class GhostBrideAI {
           ? '沈红绫正在附近游荡……'
           : '沈红绫正在大宅巡逻！快躲进木衣柜或床底！';
 
+        // Let the figure materialise at the altar before starting the pursuit.
+        if (this.apparition > 0 && dist > 3.4) break;
         if (
           isInsideHide &&
           activeHidingSpot &&
@@ -802,11 +847,35 @@ export class GhostBrideAI {
           break;
         }
 
+        // Sensing stays active during each rigid pause.
+        const {x,z} = this.group.position;
+        const doorZ = x < 0 ? -11.2 : z < -4 ? -8 : -1.6;
+        if (this.doorwayCooldown === 0 && Math.abs(Math.abs(x)-1.31) < 0.15 &&
+            Math.abs(z-doorZ) < 0.37) {
+          // Stay on the corridor side of the door leaf while tilting into view.
+          this.leanSide = x < 0 ? -1 : 1;
+          this.stillTime = this.doorwayTime = 1.52;
+          this.doorwayCooldown = 8;
+          this.nextSpasm = 4.2;
+        }
+        this.nextSpasm -= dt;
+        if (this.nextSpasm <= 0) {
+          this.nextSpasm = 5.8 + Math.random() * 6;
+          this.spasm = 0.56;
+          this.leanSide *= -1;
+          this.stillTime = 0.72 + Math.random() * 0.65;
+        }
+        if (this.stillTime > 0) break;
         if (this.activeRoute.length === 0) {
           this.activeRoute = this.patrolRoutes[0];
           this.routeIdx = 0;
         }
         const wp = this.activeRoute[this.routeIdx];
+        // A chase can interrupt the return after the final waypoint.
+        if (!wp) {
+          this.state = 'returning';
+          break;
+        }
         const dx = wp.x - this.group.position.x;
         const dz = wp.z - this.group.position.z;
         const wpDist = Math.hypot(dx, dz);
@@ -815,6 +884,7 @@ export class GhostBrideAI {
           this.routeIdx += 1;
           if (this.routeIdx >= this.activeRoute.length) {
             this.state = 'returning';
+            this.retreatTime = 1.45;
           }
         } else {
           // Ease across a waypoint, then sweep away without a footfall.
@@ -915,7 +985,9 @@ export class GhostBrideAI {
           this.stateTimer = Math.max(8.5, nextCooldown);
           this.suspicion = 0;
         } else {
-          this.glideToward({ x: 0, z: this.startZ }, glideSpeed * 1.15, dt);
+          this.retreatTime = Math.max(0, this.retreatTime - dt);
+          if (this.retreatTime > 0) this.turnToward(-dx, -dz, dt);
+          this.glideToward({ x: 0, z: this.startZ }, glideSpeed * 1.15, dt, this.retreatTime === 0);
         }
         break;
       }
@@ -936,9 +1008,13 @@ export class GhostBrideAI {
       }
     }
 
+    if (pursuing || this.state !== 'patrolling') this.stillTime = this.spasm = this.doorwayTime = 0;
+    const near = pursuitDistance === null ? 0 : 1 - THREE.MathUtils.smoothstep(dist,1.37,2.25);
+    this.lunge = THREE.MathUtils.damp(this.lunge,near,14,dt);
+    this.tracking = pursuitDistance !== null;
     this.pursuing = pursuing;
     if (this.group.visible) {
-      if (!caughtPlayer) this.updateChime(dt, dist, evacSpeedMultiplier);
+      if (!caughtPlayer && !this.stillTime) this.updateChime(dt, dist, evacSpeedMultiplier);
       // When pursuing an elevated player (standing on tables, benches, stove, chests, etc.),
       // smoothly levitate upward to match the player's eye height (capped safely below 3.5m ceiling)!
       const targetEyeY =

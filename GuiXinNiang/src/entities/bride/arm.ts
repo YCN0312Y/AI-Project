@@ -184,11 +184,12 @@ export function buildArm(parent: THREE.Group, m: BridePalette, side: Side) {
   forearm.attach(elbow);
   const digits = buildHand(wrist, m, side);
 
-  function pose(reach: number, grasp: number, lean: number, trail: number, drift: number, close = 0) {
+  function pose(reach: number, grasp: number, lean: number, trail: number, drift: number, close = 0, twitch = 0) {
     // At the end of a lunge the elbows bend outward. Both hands stay visible
     // beside the face instead of crossing the camera near plane.
     const extension = reach * (1 - close) * (1 - grasp);
     shoulder.position.z = extension * 0.047;
+    shoulder.position.y = twitch * 0.033;
     const upper = 1.21 + lean + 0.26 * grasp + 0.15 * drift - 0.61 * close;
     const lower = 1.87 + lean - 0.11 * grasp + 0.049 * drift + 0.65 * close;
     shoulder.rotation.set(lerp(trail, -upper, reach), -side * reach * (0.163 + 0.155 * grasp - 0.18 * close),
@@ -201,7 +202,7 @@ export function buildArm(parent: THREE.Group, m: BridePalette, side: Side) {
     for (const mesh of cloth) mesh.morphTargetInfluences![0] = reach;
     for (const mesh of digits) {
       mesh.morphTargetInfluences![0] = reach * (1 - grasp);
-      mesh.morphTargetInfluences![1] = reach * grasp;
+      mesh.morphTargetInfluences![1] = reach * grasp + (1 - reach) * twitch * 0.78;
     }
   }
   pose(0, 0, 0, 0, 0);

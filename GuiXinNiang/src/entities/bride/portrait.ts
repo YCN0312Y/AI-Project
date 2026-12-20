@@ -11,16 +11,41 @@ export const pivotY = 1.528;
 
 function hair(b: Parts, m: BridePalette) {
   // Scalp with a centre part, low at the temples and long at the nape.
-  b.add(m.hair, surface(58, 18, (u, v) => {
+  b.add(m.hair, surface(104, 18, (u, v) => {
     const a = (u - 0.5) * tau;
-    const fringe = 1.683 - 0.035 * sin(a) ** 2 - 0.012 * Math.exp(-abs(a * 9));
+    const fringe = 1.687 - 0.035 * sin(a) ** 2 - 0.007 * Math.exp(-abs(a * 6))
+      + 0.0013 * sin(31 * a);
     const y = lerp(1.754, lerp(1.37, fringe, smoothstep(cos(a), -0.12, 0.69)), v);
     const r = Math.sqrt(Math.max(0, 1 - (Math.max(0, y - 1.624) / 0.13) ** 2));
     const w = 0.094 * r + 0.013 * smoothstep(1.6 - y, 0, 0.15);
     return { p: [w * sin(a), y, 0.115 * r * cos(a) - 0.003], shade: 0.6 + 0.23 * sin(a * 31 + v * 3) };
   }, true));
 
+  // Fine locks pinned under the crown. Separate curved strands stand clear
+  // of the moving eyelids and sweep over the nose as the head turns.
+  for (const i of [-1, 0, 1, 2]) {
+    const dx = i * 0.0011;
+    const sweep = i === -1 ? -0.004 : 0;
+    const strand: Point[] = [
+      [-0.014 + 3 * dx, 1.705, 0.092], [0.001 + dx + sweep, 1.669, 0.108],
+      [0.008 + 2 * dx + sweep, 1.636, 0.11], [0.012 + dx, 1.614, 0.108],
+      [0.009 + dx * 0.65, 1.593, 0.114], [0.002 - dx * 1.5, 1.577, 0.121],
+      [-0.013 - dx, 1.558, 0.124], [-0.034 + 3 * dx, 1.541 - 0.01 * i, 0.108],
+      [-0.049 + dx, 1.514, 0.084],
+    ];
+    const length = [7, 9, 8, 5][i + 1];
+    b.add(m.hair, thread(strand.slice(0, length), i === 0 ? 0.0011 : 0.00041, 0.00007, 36, 4));
+  }
   for (const s of sides) {
+    for (let i = 0; i < 4; i++) {
+      const x = 0.04 + 0.004 * sin(2 * i + s);
+      b.add(m.hair, thread([
+        [s * 0.011, 1.696, 0.1], [s * (0.021 + 0.004 * i), 1.654, 0.102],
+        [s * (x + 0.009), 1.613, 0.091], [s * (0.053 + 0.001 * i), 1.577, 0.089],
+        [s * (x + 0.016 + 0.006 * sin(i)), 1.534, 0.077],
+        [s * (x + 0.015), 1.475 + 0.017 * i, 0.064],
+      ], i % 2 ? 0.00052 : 0.00086, 0.00008, 25, 4));
+    }
     // Curved locks with ridged strand highlights, tapering into separated ends.
     function lock(knots: Point[], width: number, tilt: number, phase: number) {
       const line = new THREE.CatmullRomCurve3(knots.map(([x, y, z]) => new THREE.Vector3(s * x, y, z)));

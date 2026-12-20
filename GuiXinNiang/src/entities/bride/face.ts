@@ -53,22 +53,26 @@ function sculpt(band: Band, shape: Shape) {
     const eye = smoothstep(ex, 94, 102) * (1 - smoothstep(ex, 272, 280)) * front;
     const closed = shape === Shape.Blink;
     const lid = profile(lids, ex, 1), lower = profile(lids, ex, 3);
-    const seam = lerp(lid, lower, 0.81);
-    const top = lerp(eyeLine, closed ? seam : lid, eye);
-    const bottom = lerp(eyeLine, closed ? seam : lower, eye);
+    // Open the right eye further. Keep the painted lash line on the new rim
+    // and bring both lids to a shared seam even during an asymmetric stare.
+    const irisMask = bell((ex - 188) / 64);
+    const seam = lerp(lid, lower, 0.78);
+    const top = lerp(eyeLine, closed ? seam : lid - (s > 0 ? 13 : 1) * irisMask, eye);
+    const bottom = lerp(eyeLine, closed ? seam : lower + 5 * irisMask, eye);
     const alertLid = lerp(eyeLine, profile(lids, ex, 2), eye);
 
     const lx = s * 324 - 6;
     const rad = abs(lx);
     const lip = front * (1 - smoothstep(rad, 130, 285));
-    const pull = 88 * lip * clamp(lx / 130, -1, 1);
+    const pull = (s > 0 ? 72 : 58) * lip * clamp(lx / 130, -1, 1);
     const wide = abs(lx + pull);
     const seal = 745 - 4 * bell((rad - 36) / 22) + 15 * smoothstep(rad, 40, 135) * lip;
     const upper = lerp(seal, profile(grin, wide, 1), lip);
     const teeth = lip * (profile(grin, wide, 2) - profile(grin, wide, 1));
     const jaw = 89 * (1 - smoothstep(rad, 20, 138)) * front;
-    const curl = shape === Shape.Smirk ? (s < 0 ? -1 : 1) * 19 * bell((rad - 114) / 53) * front : 0;
-    const lipTop = (smiling ? upper : seal) + curl;
+    const corner = bell((rad - 149) / 72) * front;
+    const curl = shape === Shape.Smirk ? -Math.sign(s) * 24 * corner : 0;
+    const lipTop = (smiling ? upper + (s > 0 ? -6 : 49) * corner : seal) + curl;
     const lipBase = lipTop + (smiling ? teeth : 0);
 
     // Keep the eyes, nose and chin anchored while concentrating samples at the lips.
@@ -80,11 +84,14 @@ function sculpt(band: Band, shape: Shape) {
       const mask = 1 - smoothstep(offset, 0, 100);
       p = eyeLine - offset + (top - eyeLine) * mask;
       textureY = eyeLine - offset + ((smiling ? alertLid : lerp(eyeLine, lid, eye)) - eyeLine) * mask;
-      if (shape === Shape.Brow) p -= 29 * bell((p - 215) / 49) * bell((ex - 144) / 113) * front * smoothstep(offset, 0, 42);
+      if (shape === Shape.Brow) {
+        const lift = s < 0 ? 45 : 19;
+        p -= lift * bell((p - 215) / 59) * bell((ex - 131) / 114) * front * smoothstep(offset, 0, 42);
+      }
     } else if (band === Band.Eye) {
       p = textureY = lerp(top, bottom, v);
       region = 1;
-      shade = 0.8 + 0.32 * sin(PI * v);
+      shade = 0.15 + 0.98 * sin(PI * v) ** 0.72;
     } else if (band === Band.Cheek) {
       const h = v * v * (3 - 2 * v);
       const y0 = lerp(eyeLine, 745, 0.32 * v + 0.68 * h);
@@ -99,7 +106,7 @@ function sculpt(band: Band, shape: Shape) {
       p = lipTop + (smiling ? teeth * enamel : 0);
       textureY = upper + teeth * enamel;
       region = -1 - v;
-      shade = v <= 0.5 ? 0.74 + 0.86 * sin(PI * enamel) : 0.64;
+      shade = v <= 0.5 ? 0.82 + 1.15 * sin(PI * enamel) : 0.5;
       lipWeight = 1;
     } else {
       lipWeight = 1 - smoothstep(v, 0, 0.77);
@@ -128,7 +135,8 @@ function sculpt(band: Band, shape: Shape) {
       const lips = 0.006 * bell((margin - 22) / 29) * bell(rad / 93);
       const cheek = (smiling ? 0.0105 : 0.008) * bell((d - 0.043) / 0.024) * bell((y - (smiling ? 1.581 : 1.577)) / 0.02);
       const cornea = 0.005 * bell((d - 0.032) / 0.015) * bell((y - eyeY) / 0.007);
-      z += front * (bridge + nose + alae + lips + cheek + cornea - 0.008 * socket);
+      const hollow = 0.004 * bell((d - 0.047) / 0.018) * bell((y - 1.548) / 0.021);
+      z += front * (bridge + nose + alae + lips + cheek + cornea - 0.01 * socket - hollow);
       if (band === Band.Eye && !closed) z -= 0.0005 * sin(v * PI) * eye;
       if (band === Band.Mouth) {
         z -= (smiling ? 0.0024 * teeth / 30 : opening ? 0.005 * jaw / 89 : 0) * sin(v * PI);
@@ -142,8 +150,8 @@ function sculpt(band: Band, shape: Shape) {
     }
     if (opening && band === Band.Mouth) drop = (Math.max(0, 2 * v - 1) - 0.08) * jaw / py;
     if (opening && band === Band.Cheek) drop = -0.08 * jaw * lipWeight / py;
-    const light = (0.54 + 0.46 * smoothstep(c, 0.22, 0.92)) * (1 - 0.26 * socket)
-      * (1 - 0.6 * smoothstep(y, 1.645, 1.696)) * (0.6 + 0.4 * smoothstep(y, 1.486, 1.504));
+    const light = (0.36 + 0.64 * smoothstep(c, 0.36, 0.94)) * (1 - 0.41 * socket)
+      * (1 - 0.72 * smoothstep(y, 1.639, 1.693)) * (0.45 + 0.55 * smoothstep(y, 1.486, 1.51));
     return {
       p: [x, y - drop, z], shade: light * shade,
       uv: [0.25 + clamp(uvX / 1536, -0.246, 0.246), vMap],
@@ -213,28 +221,71 @@ export function buildFace(parent: THREE.Group, m: BridePalette) {
       uniform vec2 gaze;
       varying vec3 vPaint;
       varying vec2 vCornea;
+
+      // Iris fibres, a clouded limbal ring and a contracted pupil. Only the
+      // cornea moves with the gaze. The red corners stay under the eyelids.
+      vec3 ghostEye(vec2 pixel) {
+        vec2 socket = pixel - vec2(sign(pixel.x) * 186., 307.);
+        vec2 local = socket - gaze;
+        float r = length(local);
+        float angle = atan(local.y, local.x + 0.0001);
+        float grain = sin(63. * angle + 0.17 * r) * sin(29. * angle - 0.12 * r);
+        float rim = smoothstep(26., 42., r) * (1. - smoothstep(42., 48., r));
+        vec3 iris = vec3(0.22, 0.245, 0.23) * (1. - 0.38 * rim + 0.19 * grain);
+        vec3 sclera = mix(vec3(0.32, 0.24, 0.23), vec3(0.105, 0.012, 0.015),
+                          smoothstep(25., 82., abs(socket.x)));
+        vec3 eye = mix(iris, sclera, smoothstep(40., 49., r));
+        float pupil = mix(10., 7.6, makeup);
+        float aa = clamp(fwidth(r) * 0.55, 0.85, 9.);
+        eye *= smoothstep(pupil - aa, pupil + aa, r);
+        vec2 glint = local - vec2(-8., 10.);
+        return eye + vec3(0.76, 0.9, 1.) * exp(-dot(glint, glint) / 7.);
+      }
     ` + shader.fragmentShader.replace('#include <map_fragment>', `
       vec3 pigment;
+      float wet = 0.;
+      vec3 sheen = vec3(0.);
       if (vPaint.z > 0.5) {
-        // Sample only the exposed part of the curved eyeball under the lids.
-        vec2 iris = vCornea;
-        float centre = 1.0 - smoothstep(42., 82., abs(abs(iris.x) - 190.));
-        iris -= gaze * centre;
-        vec2 coords = vec2(0.75 + iris.x / 1536., 1. - iris.y / 1024.);
-        pigment = texture2D(map, coords).rgb;
-        vec2 glint = vec2(abs(iris.x - 4.) - 190., iris.y - 311.);
-        pigment.r *= mix(0.56, 1., makeup);
-        pigment += vec3(0.65, 0.014, 0.008) * makeup * exp(-dot(glint, glint) / 15.);
+        pigment = ghostEye(vCornea);
+        wet = 0.88;
+        sheen = pigment * vColor * vec3(0.11, 0.16, 0.2);
       } else if (vPaint.z < -0.5) {
         vec3 enamel = texture2D(map, vPaint.xy).rgb;
         float floorLight = smoothstep(1.69, 1.93, -vPaint.z) * (1. - smoothstep(0., 140., abs(vCornea.x)));
         vec3 inside = vec3(0.012, 0.001, 0.002) + floorLight * vec3(0.065, 0.005, 0.008);
         pigment = mix(enamel, inside, smoothstep(1.48, 1.56, -vPaint.z));
       } else {
-        pigment = mix(texture2D(map, vMapUv).rgb, texture2D(map, vPaint.xy).rgb, makeup);
+        vec3 rest = texture2D(map, vMapUv).rgb;
+        vec3 grin = texture2D(map, vPaint.xy).rgb;
+        // Separate the old rouge from the pallor using the painted red channel.
+        // Anchor the tear tracks to cheek UVs so they follow the moving skin.
+        vec2 skin = (vMapUv - vec2(0.25, 1.)) * vec2(1536., -1024.);
+        float cheek = smoothstep(604., 668., skin.y) * smoothstep(122., 198., abs(skin.x));
+        pigment = mix(rest, grin, makeup * (1. - cheek));
+        float red = smoothstep(0.36, 0.76, 1. - pigment.g / max(pigment.r, 0.001));
+        vec2 hollow = (vec2(abs(skin.x), skin.y) - vec2(183., 334.)) / vec2(137., 96.);
+        float shadow = exp(-dot(hollow, hollow));
+        pigment *= mix(vec3(0.63, 0.76, 0.8), vec3(0.72, 0.24, 0.24), red);
+        pigment *= 1. - shadow * vec3(0.46, 0.71, 0.63);
+        float t = skin.y - 345.;
+        float side = step(0., skin.x);
+        float path = mix(237., 228., side) + t * (0.042 + 0.058 * side)
+                     + 2.3 * sin(t * 0.069 + side) + 1.2 * sin(t * 0.156);
+        float width = mix(11., 5., smoothstep(0., 168., t)) + 1.6 * sin(t * 0.102);
+        float edge = abs(skin.x) - path;
+        float track = smoothstep(-3., 24., t) * (1. - smoothstep(208., 238., t - 56. * side));
+        float tear = track * (1. - smoothstep(width * 0.36, width + 3., abs(edge)));
+        pigment = mix(pigment, vec3(0.096, 0.003, 0.006), tear * 0.9);
+        wet = max(red * 0.61, tear);
+        float line = edge + 0.38 * width;
+        sheen = vec3(0.29, 0.22, 0.2) * exp(-line * line / 2.) * tear *
+                smoothstep(0.51, 0.96, sin(t * 0.28 + side) * sin(t * 0.117));
       }
       diffuseColor.rgb *= pigment;
-    `).replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance *= pigment;');
+    `).replace('#include <roughnessmap_fragment>', `
+      #include <roughnessmap_fragment>
+      roughnessFactor = mix(roughnessFactor, 0.21, wet);
+    `).replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance = totalEmissiveRadiance * pigment + sheen;');
   };
 
   function pose(smile: number, jaw: number, blink: number, brow: number, smirk: number, x: number, y: number) {
