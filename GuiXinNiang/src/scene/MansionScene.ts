@@ -1645,8 +1645,8 @@ export class MansionScene {
   ): void {
     void darkWoodMat;
     void redLacquerMat;
-    const sx = -2.35;
-    const sz = 0.35;
+    const sx = -2.25;
+    const sz = 1.05;
 
     // 1. Hand-painted embroidered crimson bridal silk square texture with golden border & "囍" motif!
     const canvas = document.createElement('canvas');
