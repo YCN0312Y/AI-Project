@@ -44,6 +44,8 @@ export class HorrorAudio {
   private masterGain: GainNode | null = null;
   private windFilter: BiquadFilterNode | null = null;
   private windGain: GainNode | null = null;
+  private veilDroneGain: GainNode | null = null;
+  private veilRingGain: GainNode | null = null;
   private noiseBuffer: AudioBuffer | null = null;
 
   private isUnlocked = false;
@@ -230,6 +232,47 @@ export class HorrorAudio {
 
     this.windFilter = filter;
     this.windGain = windGain;
+
+    // Underworld Red Veil Drone: beating deep sub-bass (41Hz + 43.4Hz) + distant hollow spectral ringing
+    const droneGain = ctx.createGain();
+    droneGain.gain.value = 0;
+    const droneLp = ctx.createBiquadFilter();
+    droneLp.type = 'lowpass';
+    droneLp.frequency.value = 145;
+    droneLp.connect(droneGain);
+    droneGain.connect(this.ambience);
+
+    for (const [f, type] of [
+      [41.0, 'sawtooth'],
+      [43.4, 'sine'],
+      [82.5, 'triangle'],
+    ] as [number, OscillatorType][]) {
+      const o = ctx.createOscillator();
+      o.type = type;
+      o.frequency.value = f;
+      o.connect(droneLp);
+      o.start();
+    }
+    this.veilDroneGain = droneGain;
+
+    // Subtle eerie hollow spirit-world resonance (beating dissonant phantom overtone)
+    const ringGain = ctx.createGain();
+    ringGain.gain.value = 0;
+    const ringBp = ctx.createBiquadFilter();
+    ringBp.type = 'bandpass';
+    ringBp.frequency.value = 930;
+    ringBp.Q.value = 8;
+    ringBp.connect(ringGain);
+    ringGain.connect(this.ambience);
+
+    for (const rf of [922, 947]) {
+      const ro = ctx.createOscillator();
+      ro.type = 'sine';
+      ro.frequency.value = rf;
+      ro.connect(ringBp);
+      ro.start();
+    }
+    this.veilRingGain = ringGain;
   }
 
   private setupBrideSpatialAudio(ctx: AudioContext): void {
@@ -343,10 +386,21 @@ export class HorrorAudio {
 
     // Adjust ambient wind color based on red veil & hiding/holding-breath muffle
     if (this.windFilter && this.windGain) {
-      const targetFreq = isMuffled ? 115 : isWearingVeil ? 240 + assimilation * 1.1 : 185;
-      const targetVol = isMuffled ? 0.16 : isWearingVeil ? 0.34 : 0.26;
-      this.windFilter.frequency.setTargetAtTime(targetFreq, now, 0.25);
-      this.windGain.gain.setTargetAtTime(targetVol, now, 0.25);
+      const targetFreq = isMuffled ? 115 : isWearingVeil ? 275 + assimilation * 1.4 : 185;
+      const targetVol = isMuffled ? 0.14 : isWearingVeil ? 0.34 : 0.2;
+      this.windFilter.frequency.setTargetAtTime(targetFreq, now, 0.22);
+      this.windGain.gain.setTargetAtTime(targetVol, now, 0.22);
+    }
+
+    // Swell oppressive underworld drone & hollow spectral resonance whenever wearing the Red Veil!
+    const veilIntensity = Math.min(1, assimilation / 100);
+    if (this.veilDroneGain) {
+      const targetDrone = isWearingVeil ? 0.16 + veilIntensity * 0.15 : 0;
+      this.veilDroneGain.gain.setTargetAtTime(targetDrone, now, isWearingVeil ? 0.35 : 0.12);
+    }
+    if (this.veilRingGain) {
+      const targetRing = isWearingVeil ? 0.015 + veilIntensity * 0.024 : 0;
+      this.veilRingGain.gain.setTargetAtTime(targetRing, now, isWearingVeil ? 0.45 : 0.1);
     }
 
     // Dynamic heartbeat: active whenever wearing the red veil OR assimilation > 12%
@@ -437,6 +491,33 @@ export class HorrorAudio {
     gain.connect(this.masterGain);
 
     src.start(now, Math.random() * 2.0, 0.36);
+
+    // Chilling underworld pressure drop + hollow spectral bell shiver when lowering the Red Veil!
+    if (wearing) {
+      const dropOsc = this.ctx.createOscillator();
+      const dropGain = this.ctx.createGain();
+      dropOsc.type = 'sine';
+      dropOsc.frequency.setValueAtTime(165, now);
+      dropOsc.frequency.exponentialRampToValueAtTime(48, now + 0.65);
+      dropGain.gain.setValueAtTime(0.001, now);
+      dropGain.gain.linearRampToValueAtTime(0.26, now + 0.05);
+      dropGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.72);
+      dropOsc.connect(dropGain).connect(this.masterGain);
+      dropOsc.start(now);
+      dropOsc.stop(now + 0.75);
+
+      const chime = this.ctx.createOscillator();
+      const chimeGain = this.ctx.createGain();
+      chime.type = 'triangle';
+      chime.frequency.setValueAtTime(612, now + 0.04);
+      chime.frequency.exponentialRampToValueAtTime(558, now + 0.95);
+      chimeGain.gain.setValueAtTime(0.0001, now + 0.04);
+      chimeGain.gain.linearRampToValueAtTime(0.065, now + 0.12);
+      chimeGain.gain.exponentialRampToValueAtTime(0.0001, now + 1.05);
+      chime.connect(chimeGain).connect(this.masterGain);
+      chime.start(now + 0.04);
+      chime.stop(now + 1.1);
+    }
   }
 
   /**

@@ -91,31 +91,35 @@ body {
       transparent 1px,
       transparent 5px
     ),
-    /* Subtle diagonal satin luster */
+    /* Subtle diagonal blood-satin luster */
     linear-gradient(
       125deg,
-      rgba(168, 14, 20, 0.34) 0%,
-      rgba(96, 6, 12, 0.44) 48%,
-      rgba(148, 12, 18, 0.36) 72%,
-      rgba(56, 2, 6, 0.54) 100%
+      rgba(135, 8, 14, 0.36) 0%,
+      rgba(68, 2, 8, 0.54) 48%,
+      rgba(122, 6, 12, 0.38) 72%,
+      rgba(32, 0, 4, 0.72) 100%
     ),
-    /* Soft radial vignette keeping center readable for Layer 1 blood clues */
+    /* Deep claustrophobic underworld crimson-black vignette keeping center clear for Layer 1 horrors */
     radial-gradient(
-      circle at 50% 46%,
-      rgba(110, 8, 14, 0.24) 0%,
-      rgba(86, 4, 10, 0.48) 62%,
-      rgba(42, 0, 4, 0.78) 100%
+      ellipse at 50% 47%,
+      rgba(90, 4, 10, 0.16) 0%,
+      rgba(66, 2, 8, 0.48) 54%,
+      rgba(22, 0, 3, 0.88) 86%,
+      rgba(8, 0, 1, 0.96) 100%
     );
-  animation: silkBreathing 4.5s ease-in-out infinite;
+  box-shadow: inset 0 0 120px rgba(12, 0, 2, 0.92);
+  animation: silkBreathing 3.4s ease-in-out infinite;
 }
 
 @keyframes silkBreathing {
   0%,
   100% {
-    filter: brightness(1);
+    filter: brightness(0.94);
+    transform: scale(1);
   }
   50% {
-    filter: brightness(1.08);
+    filter: brightness(1.06);
+    transform: scale(1.018);
   }
 }
 

@@ -108,15 +108,19 @@ export class MansionScene {
   private readonly spiritPulseMeshes: THREE.Mesh[] = [];
 
   private readonly normalFogColor = new THREE.Color(0x10181c);
-  private readonly veilFogColor = new THREE.Color(0x220a0d);
+  private readonly veilFogColor = new THREE.Color(0x140205);
   private readonly evacFogColor = new THREE.Color(0x260306);
   private readonly normalLanternColor = new THREE.Color(0xff5830);
+  private readonly veilLanternColor = new THREE.Color(0xc40e18);
   private readonly bloodLanternColor = new THREE.Color(0xff1a1a);
   private readonly normalHemiSky = new THREE.Color(0x688999);
+  private readonly veilHemiSky = new THREE.Color(0x3f060c);
   private readonly evacHemiSky = new THREE.Color(0x4a080d);
   private readonly normalHemiGround = new THREE.Color(0x22272c);
+  private readonly veilHemiGround = new THREE.Color(0x120103);
   private readonly evacHemiGround = new THREE.Color(0x180204);
   private readonly normalDirColor = new THREE.Color(0x6d93a3);
+  private readonly veilDirColor = new THREE.Color(0x780c14);
   private readonly evacDirColor = new THREE.Color(0x660b10);
   private readonly tempColor = new THREE.Color();
   private readonly doorBoundsTemp = new THREE.Box3();
@@ -2003,8 +2007,11 @@ export class MansionScene {
     };
     const dread = (1 - dim(-13));
     // Animate precariously swaying corridor lanterns & sputtering candlelight
-    const turbAmp = 1 + lanternTurbulence * 1.9 + bloodLerp * 0.9;
-    const turbSpeed = 1 + lanternTurbulence * 0.9 + bloodLerp * 0.45;
+    // Wearing the Red Veil intensifies underworld drafts, crimson shift & sudden erratic lamp blackouts!
+    const veilFlickerBoost = this.inspectLightMode ? 0 : veilBlend;
+    const veilPulse = 1 + Math.sin(elapsed * 3.1) * 0.12 * veilFlickerBoost;
+    const turbAmp = 1 + lanternTurbulence * 1.9 + bloodLerp * 0.9 + veilFlickerBoost * 1.15;
+    const turbSpeed = 1 + lanternTurbulence * 0.9 + bloodLerp * 0.45 + veilFlickerBoost * 0.55;
     for (const lantern of this.lanterns) {
       // Rolling wind-gust envelope + occasional creaking rope shudder jolt!
       const gustEnv = 0.62 + 0.38 * Math.sin(elapsed * 0.48 + lantern.phase * 1.9);
@@ -2031,31 +2038,53 @@ export class MansionScene {
       lantern.pivot.rotation.x = swayX;
       lantern.pivot.rotation.y = twistY;
 
-      // Erratic dying-flame sputter & intermittent brief dimming
+      // Erratic dying-flame sputter & intermittent brief dimming (much sharper blackouts under Red Veil!)
       const sputterGate = Math.pow(
         Math.max(0, Math.sin(elapsed * 0.58 + lantern.phase * 3.1) * Math.sin(elapsed * 4.9 + lantern.phase)),
-        6
+        veilFlickerBoost > 0.3 ? 4 : 6
       );
-      const sputterDip = 1 - sputterGate * 0.72;
+      const sputterDip = 1 - sputterGate * (0.72 + veilFlickerBoost * 0.2);
       const microFlicker =
         1 +
-        Math.sin(elapsed * (8.5 + lanternTurbulence * 12) + lantern.phase) *
-          (0.08 + lanternTurbulence * 0.16) +
-        Math.sin(elapsed * 19.3 + lantern.phase * 2.1) * (0.05 + lanternTurbulence * 0.1);
+        Math.sin(elapsed * (8.5 + lanternTurbulence * 12 + veilFlickerBoost * 8) + lantern.phase) *
+          (0.08 + lanternTurbulence * 0.16 + veilFlickerBoost * 0.14) +
+        Math.sin(elapsed * 19.3 + lantern.phase * 2.1) * (0.05 + lanternTurbulence * 0.1 + veilFlickerBoost * 0.08);
 
-      const finalMult = Math.max(0.14, sputterDip * microFlicker) * blackoutFactor * (1 + heartbeatPulse * 0.42)
-        * dim(lantern.pivot.position.z);
+      const veilDim = 1 - veilFlickerBoost * 0.34;
+      const finalMult =
+        Math.max(0.08, sputterDip * microFlicker) *
+        blackoutFactor *
+        veilDim *
+        veilPulse *
+        (1 + heartbeatPulse * 0.42) *
+        dim(lantern.pivot.position.z);
       if (lantern.light) {
-        lantern.light.color.lerpColors(this.normalLanternColor, this.bloodLanternColor, bloodLerp);
+        this.tempColor.lerpColors(this.normalLanternColor, this.veilLanternColor, veilFlickerBoost * 0.92);
+        lantern.light.color.lerpColors(this.tempColor, this.bloodLanternColor, bloodLerp);
         lantern.light.intensity = lantern.baseIntensity * finalMult;
       }
-      lantern.glowMat.emissiveIntensity = lantern.baseEmissive * Math.max(omen ? 0.01 : 0.18, finalMult);
+      lantern.glowMat.emissiveIntensity = lantern.baseEmissive * Math.max(omen ? 0.01 : 0.14, finalMult);
     }
 
-    for (const extra of this.extraRedLights) {
-      extra.light.color.lerpColors(extra.baseColor, this.bloodLanternColor, bloodLerp);
+    for (let ei = 0; ei < this.extraRedLights.length; ei++) {
+      const extra = this.extraRedLights[ei];
+      this.tempColor.lerpColors(extra.baseColor, this.veilLanternColor, veilFlickerBoost * 0.88);
+      extra.light.color.lerpColors(this.tempColor, this.bloodLanternColor, bloodLerp);
+      const roomSputter =
+        veilFlickerBoost > 0.05
+          ? 1 -
+            veilFlickerBoost *
+              (0.36 +
+                0.38 *
+                  Math.pow(
+                    Math.max(0, Math.sin(elapsed * 0.85 + ei * 2.3) * Math.sin(elapsed * 6.4 + ei * 1.7)),
+                    4
+                  ))
+          : 1.0;
       extra.light.intensity =
-        extra.baseIntensity * dim(extra.light.position.z) *
+        extra.baseIntensity *
+        roomSputter *
+        dim(extra.light.position.z) *
         (inEvac ? blackoutFactor * (0.72 + heartbeatPulse * 0.38) : 1.0);
     }
 
@@ -2087,15 +2116,17 @@ export class MansionScene {
       // Sync unstable sputtering flicker onto both the glowing silk shade & its swinging PointLight!
       const sputterGate = Math.pow(
         Math.max(0, Math.sin(elapsed * 0.52 + lamp.phase * 2.9) * Math.sin(elapsed * 5.4 + lamp.phase)),
-        6
+        veilFlickerBoost > 0.3 ? 4 : 6
       );
-      const sputterDip = 1 - sputterGate * 0.74;
+      const sputterDip = 1 - sputterGate * (0.74 + veilFlickerBoost * 0.2);
       const microFlicker =
         1 +
-        Math.sin(elapsed * 9.2 + lamp.phase) * 0.07 +
-        Math.sin(elapsed * 21.1 + lamp.phase * 1.7) * 0.05;
+        Math.sin(elapsed * (9.2 + veilFlickerBoost * 8) + lamp.phase) * (0.07 + veilFlickerBoost * 0.14) +
+        Math.sin(elapsed * 21.1 + lamp.phase * 1.7) * (0.05 + veilFlickerBoost * 0.08);
       const lampFactor =
-        Math.max(0.16, sputterDip * microFlicker) * dim(lamp.worldZ) *
+        Math.max(0.08, sputterDip * microFlicker) *
+        (1 - veilFlickerBoost * 0.32) *
+        dim(lamp.worldZ) *
         (inEvac ? blackoutFactor * (0.72 + heartbeatPulse * 0.38) : 1.0);
 
       lamp.glowMat.emissiveIntensity = lamp.baseEmissive * lampFactor;
@@ -2113,12 +2144,12 @@ export class MansionScene {
     }
 
     // 2. Smooth fog & ambient blood-night transition (zero heavy post-processing!)
-    this.tempColor.lerpColors(this.normalFogColor, this.veilFogColor, veilBlend * 0.85);
+    this.tempColor.lerpColors(this.normalFogColor, this.veilFogColor, veilBlend);
     if (inEvac) {
       this.fog.color.lerpColors(this.tempColor, this.evacFogColor, bloodLerp);
       // Reduce effective visibility distance to ~48% via FogExp2 density ramp
       const baseEvacDensity = THREE.MathUtils.lerp(0.082, 0.168, bloodLerp);
-      this.fog.density = baseEvacDensity + veilBlend * 0.014;
+      this.fog.density = baseEvacDensity + veilBlend * 0.022;
 
       this.hemiLight.color.lerpColors(this.normalHemiSky, this.evacHemiSky, bloodLerp);
       this.hemiLight.groundColor.lerpColors(this.normalHemiGround, this.evacHemiGround, bloodLerp);
@@ -2135,13 +2166,14 @@ export class MansionScene {
       this.moonDirLight.color.set(0xfff5ea);
       this.moonDirLight.intensity = 1.65;
     } else {
+      // Wearing the Red Veil plunges EVERY room into suffocating blood-indigo fog & dim haunted lighting!
       this.fog.color.copy(this.tempColor);
-      this.fog.density = 0.082 + veilBlend * 0.022;
-      this.hemiLight.color.copy(this.normalHemiSky);
-      this.hemiLight.groundColor.copy(this.normalHemiGround);
-      this.hemiLight.intensity = 0.88 * (1 - 0.7 * dread);
-      this.moonDirLight.color.copy(this.normalDirColor);
-      this.moonDirLight.intensity = 0.58 * (1 - 0.81 * dread);
+      this.fog.density = 0.082 + veilBlend * 0.056;
+      this.hemiLight.color.lerpColors(this.normalHemiSky, this.veilHemiSky, veilBlend);
+      this.hemiLight.groundColor.lerpColors(this.normalHemiGround, this.veilHemiGround, veilBlend);
+      this.hemiLight.intensity = THREE.MathUtils.lerp(0.88, 0.34, veilBlend) * (1 - 0.7 * dread);
+      this.moonDirLight.color.lerpColors(this.normalDirColor, this.veilDirColor, veilBlend);
+      this.moonDirLight.intensity = THREE.MathUtils.lerp(0.58, 0.24, veilBlend) * (1 - 0.81 * dread);
     }
     (this.scene.background as THREE.Color).copy(this.fog.color);
 
