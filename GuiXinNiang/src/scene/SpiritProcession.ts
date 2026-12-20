@@ -142,8 +142,9 @@ function createSpectralHeadWithHairGeometry(): {
   faceGeo: THREE.BufferGeometry;
   hairGeo: THREE.BufferGeometry;
 } {
-  // Smooth oval skull oriented so +Z faces forward cleanly
+  // Smooth oval skull oriented so painted face center (u=0.5, originally +X) points straight forward (+Z)!
   const faceGeo = new THREE.SphereGeometry(0.118, 18, 14);
+  faceGeo.rotateY(-PI / 2);
   faceGeo.scale(0.86, 1.08, 0.94);
 
   // Flowing long black hair cap + back/side tresses draping down past shoulders
@@ -500,10 +501,8 @@ export class SpiritProcession {
   private readonly heads: THREE.InstancedMesh;
   private readonly headHairs: THREE.InstancedMesh;
   private readonly poses: THREE.Object3D[] = [];
-  private readonly stray = new THREE.Group();
   private wears = 0;
   private worn = false;
-  private linger = 0;
   private elapsed = 0;
   private realityRevealed = false;
   private readonly lanternFaces: THREE.Mesh[] = [];
@@ -565,16 +564,6 @@ export class SpiritProcession {
       pose.rotation.order = 'YXZ';
       this.poses.push(pose);
     }
-
-    // A single witness briefly stays in the ordinary world after the second unveiling.
-    this.stray.add(new THREE.Mesh(robeGeo, robeMat));
-    const strayHead = new THREE.Mesh(faceGeo, ghostFaceMat);
-    const strayHair = new THREE.Mesh(hairGeo, ghostHairMat);
-    strayHead.position.y = 1.54;
-    strayHair.position.y = 1.54;
-    this.stray.add(strayHead, strayHair);
-    this.stray.visible = false;
-    scene.add(this.stray);
 
     // 2. Haunted Pale Faces Pressing Inside Corridor Lanterns
     const lanternHeadGeo = createEffigyHeadGeometry().rotateY(-PI / 2);
@@ -1109,31 +1098,20 @@ export class SpiritProcession {
     }
     if (revealed) {
       this.group.visible = true;
-      this.stray.visible = false;
     }
   }
 
   reset() {
-    this.wears = this.linger = 0;
-    this.worn = this.group.visible = this.stray.visible = false;
+    this.wears = 0;
+    this.worn = this.group.visible = false;
     this.setRealityRevealed(false);
   }
 
   update(dt: number, wearing: boolean, eye: THREE.Vector3, escape: boolean) {
     const showSpiritWorld = wearing || this.realityRevealed;
     if (wearing && !this.worn) this.wears++;
-    if (!wearing && this.worn && this.wears === 2 && !escape && !this.realityRevealed) {
-      const witness = this.poses.reduce((best, p) =>
-        p.position.distanceToSquared(eye) < best.position.distanceToSquared(eye) ? p : best
-      );
-      this.stray.position.set(witness.position.x, 0, witness.position.z);
-      this.stray.rotation.y = witness.rotation.y;
-      this.linger = 2.4;
-    }
     this.worn = wearing;
     this.group.visible = showSpiritWorld;
-    this.linger = showSpiritWorld || escape ? 0 : Math.max(0, this.linger - dt);
-    this.stray.visible = this.linger > 0;
     if (!showSpiritWorld) return;
 
     this.elapsed += dt;
