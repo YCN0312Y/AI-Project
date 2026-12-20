@@ -99,6 +99,9 @@ class GhostBrideGame {
       onSpotPlayer: () => {
         this.audio.playSpotSting();
       },
+      onWardrobeSlam: (breaching) => {
+        this.audio.playWardrobeSlam(breaching);
+      },
     }, this.mansion.getBrideObstacles());
 
     this.controller = new FirstPersonController(this.camera, this.canvas, {
@@ -345,8 +348,8 @@ class GhostBrideGame {
     this.controller.active = true;
     this.ui.setPhase('EVACUATION');
     this.syncObjectives();
-    this.ui.setWarningBanner('吉时已到，生门已封——切莫回头', true);
-    this.ui.showMessage('血夜降临！红门槛结界已散，院门敞开——切莫回头，立刻向外狂奔！', 4800);
+    this.ui.setWarningBanner('幻境已碎，阴宅现形——吉时已到，切莫回头', true);
+    this.ui.showMessage('三件信物破阵，幻境彻底崩塌！洁净喜宅全是虚妄——红门槛结界已散，快冲向大门，切莫回头！', 5200);
   }
 
   /**
@@ -488,8 +491,25 @@ class GhostBrideGame {
         this.controller.exitHidingSpot(spot);
         this.ui.showMessage(`你小心翼翼地离开了${spot.name}。`, 2200);
       } else {
+        // Test if Ghost Bride was chasing or saw the player enter THIS wooden wardrobe BEFORE moving camera inside!
+        const hideReaction = this.exploreMode
+          ? 'none'
+          : this.bride.onPlayerEnteredHidingSpot(
+              spot,
+              this.camera.position,
+              this.mansion.wallOccluders
+            );
         this.controller.enterHidingSpot(spot);
-        this.ui.showMessage(spot.peekHint, 4000);
+        if (hideReaction === 'breaching') {
+          this.ui.showMessage(`糟了！她早就记住了${spot.name}——她正冲过来扯开柜门！`, 3400);
+        } else if (hideReaction === 'angry_mark') {
+          this.ui.showMessage(
+            `她亲眼看见你躲进了${spot.name}！她正在外面发怒记住这里（本次无需屏息），下次被追切勿再进同一个木柜！`,
+            4800
+          );
+        } else {
+          this.ui.showMessage(spot.peekHint, 4000);
+        }
       }
       return;
     }

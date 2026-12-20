@@ -40,7 +40,7 @@ import {
 } from './MansionWingsBuilder';
 import { buildFrontWingExpansion } from './MansionFrontWingsBuilder';
 import { createRedStringCopperKeyModel } from './RelicModels';
-import { optimizeStaticMansionScene } from './SceneOptimizer';
+import { mergeGroupMeshesLocal, optimizeStaticMansionScene } from './SceneOptimizer';
 import { SpiritProcession } from './SpiritProcession';
 
 interface SwayingLantern {
@@ -136,7 +136,10 @@ export class MansionScene {
   private redThreadGroup!: THREE.Group;
   private redThreadMat!: THREE.MeshBasicMaterial;
   private isEvacuationActive = false;
+  private realityRevealed = false;
   public inspectLightMode = false;
+  public readonly illusionGroup = new THREE.Group();
+  public readonly realityChaosGroup = new THREE.Group();
 
   constructor() {
     this.scene = new THREE.Scene();
@@ -227,6 +230,9 @@ export class MansionScene {
       metalness: 0.1,
     });
 
+    this.scene.add(this.illusionGroup);
+    this.scene.add(this.realityChaosGroup);
+
     this.buildCourtyard(stoneMat, courtyardBrickMat, darkWoodMat, roofTileMat, brassMat);
     this.buildMainGateAndThreshold(
       courtyardBrickMat,
@@ -254,6 +260,8 @@ export class MansionScene {
     // V1.3 Loop-shaped mansion expansion: West Wing, East Wing, Backyard Corridor & Front Wing Expansion (Zones A & B)
     const wingCtx = {
       scene: this.scene,
+      illusionGroup: this.illusionGroup,
+      realityChaosGroup: this.realityChaosGroup,
       colliders: this.colliders,
       interactables: this.interactables,
       wallOccluders: this.wallOccluders,
@@ -303,6 +311,9 @@ export class MansionScene {
     }
     this.registerPrecariousRoomLamps();
     this.randomizeV13Puzzles();
+    // Place true chaotic clutter on LAYER_SPIRIT initially (only seen under Red Veil until 3/3 submission!)
+    this.realityChaosGroup.traverse((o) => o.layers.set(LAYER_SPIRIT));
+    this.realityChaosGroup.visible = false;
     this.batchStaticMansionGeometry();
     this.spirits = new SpiritProcession(this.scene, this.lanterns.map(l => l.pivot));
   }
@@ -313,6 +324,8 @@ export class MansionScene {
    */
   private batchStaticMansionGeometry(): void {
     const protectedRoots = new Set<THREE.Object3D>([
+      this.illusionGroup,
+      this.realityChaosGroup,
       this.redThreadGroup,
       this.outerGateLeftPivot,
       this.outerGateRightPivot,
@@ -343,6 +356,12 @@ export class MansionScene {
     }
 
     optimizeStaticMansionScene(this.scene, protectedRoots);
+    // Batch each dual-world group internally so mobile draw calls remain minimal!
+    mergeGroupMeshesLocal(this.illusionGroup);
+    this.realityChaosGroup.visible = true;
+    mergeGroupMeshesLocal(this.realityChaosGroup);
+    this.realityChaosGroup.traverse((o) => o.layers.set(LAYER_SPIRIT));
+    this.realityChaosGroup.visible = false;
   }
 
   // The bride can pass through door leaves and the red seal. Wall segments on
@@ -823,21 +842,21 @@ export class MansionScene {
     carpet.receiveShadow = true;
     this.scene.add(carpet);
 
-    // Scattered red paper wedding petals / confetti scraps along the corridor floor
+    // Scattered red paper scraps & messy funeral petals along corridor floor (True chaotic reality ONLY!)
     const petalMat = new THREE.MeshStandardMaterial({
       color: 0xa41216,
       roughness: 0.85,
       side: THREE.DoubleSide,
     });
-    const petalGeo = new THREE.PlaneGeometry(0.06, 0.045);
-    for (let i = 0; i < 42; i++) {
-      const px = Math.sin(i * 17.3) * 1.35;
-      const pz = 3.2 - (i / 42) * 18.2 + Math.cos(i * 7.1) * 0.25;
+    const petalGeo = new THREE.PlaneGeometry(0.065, 0.05);
+    for (let i = 0; i < 48; i++) {
+      const px = Math.sin(i * 17.3) * 1.38;
+      const pz = 3.2 - (i / 48) * 18.2 + Math.cos(i * 7.1) * 0.25;
       const petal = new THREE.Mesh(petalGeo, petalMat);
       petal.rotation.x = -Math.PI / 2;
       petal.rotation.z = (i * 1.17) % (Math.PI * 2);
       petal.position.set(px, 0.013, pz);
-      this.scene.add(petal);
+      this.realityChaosGroup.add(petal);
     }
 
     // Ceiling planks (world-scale UVs!)
@@ -1543,6 +1562,7 @@ export class MansionScene {
       mesh.rotation.y = rotY;
       // CRITICAL: Only render on LAYER_SPIRIT (Camera Layer 1)
       mesh.layers.set(LAYER_SPIRIT);
+      mesh.userData.isSpiritClue = true;
       this.scene.add(mesh);
       this.spiritPulseMeshes.push(mesh);
 
@@ -1859,10 +1879,33 @@ export class MansionScene {
     this.revealEastScroll();
   }
 
+  /**
+   * Shatters the tidy fake illusion once 3/3 relics are submitted:
+   * hides the neat illusion furniture and reveals the true chaotic haunted reality permanently in LAYER_WORLD!
+   * (The evacuation escape red thread stays on LAYER_SPIRIT so Red Veil is still required to break Ghost-Wall.)
+   */
+  public setRealityRevealed(revealed: boolean): void {
+    this.realityRevealed = revealed;
+    const targetLayer = revealed ? LAYER_WORLD : LAYER_SPIRIT;
+    this.realityChaosGroup.traverse((o) => o.layers.set(targetLayer));
+    for (const f of this.spiritFloaters) {
+      f.obj.traverse((o) => o.layers.set(targetLayer));
+    }
+    for (const m of this.spiritPulseMeshes) {
+      if (m.userData.isSpiritClue) {
+        m.layers.set(targetLayer);
+      }
+    }
+    this.illusionGroup.visible = !revealed;
+    this.realityChaosGroup.visible = revealed;
+    this.spirits.setRealityRevealed(revealed);
+  }
+
   public setEvacuationMode(active: boolean): void {
     this.isEvacuationActive = active;
     this.outerGateBlocker.disabled = active;
     this.redThreadGroup.visible = active;
+    this.setRealityRevealed(active);
 
     if (active) {
       this.setThresholdSealed(false);
@@ -2142,6 +2185,12 @@ export class MansionScene {
         );
       }
     }
+
+    // Toggle Fake Clean Illusion vs True Chaotic Reality smoothly!
+    // Unveiled before 3/3 -> neat clean illusion; Wearing Red Veil OR after 3/3 submission -> chaotic haunted reality!
+    const showingReality = this.realityRevealed || veilBlend >= 0.35;
+    this.illusionGroup.visible = !showingReality;
+    this.realityChaosGroup.visible = this.realityRevealed || veilBlend > 0.02;
 
     // 2. Smooth fog & ambient blood-night transition (zero heavy post-processing!)
     this.tempColor.lerpColors(this.normalFogColor, this.veilFogColor, veilBlend);

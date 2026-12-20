@@ -40,6 +40,10 @@ export interface WingMaterials {
 
 export interface WingBuildContext {
   scene: THREE.Scene;
+  /** Neat, tidy props visible ONLY in the fake unveiled illusion (hidden under Red Veil or after 3/3 reveal) */
+  illusionGroup: THREE.Group;
+  /** Chaotic, ransacked, messy props visible ONLY in the true reality (under Red Veil or permanently after 3/3 reveal) */
+  realityChaosGroup: THREE.Group;
   colliders: AABB[];
   interactables: Interactable[];
   wallOccluders: THREE.Object3D[];
@@ -1008,7 +1012,7 @@ export function buildMansionWings(
   bannerCloth.rotation.y = 0.25;
   ctx.scene.add(bannerPole, bannerArm, bannerCloth);
 
-  // F) Scattered yellow joss paper sheets across the East Wing floorboards
+  // F) Scattered yellow joss paper sheets across the East Wing floorboards (True chaotic reality only!)
   const scrapGeo = new THREE.PlaneGeometry(0.11, 0.085);
   for (const [sx, sz, rot] of [
     [3.4, -9.8, 0.4],
@@ -1019,12 +1023,16 @@ export function buildMansionWings(
     [4.8, -14.5, 2.7],
     [6.1, -9.4, 0.3],
     [3.2, -11.4, 1.5],
+    [4.4, -12.3, 0.9],
+    [6.4, -10.8, 2.4],
+    [2.9, -13.9, 1.7],
+    [5.5, -14.8, 0.5],
   ]) {
     const sc = new THREE.Mesh(scrapGeo, jossPaperMat);
     sc.rotation.x = -Math.PI / 2;
     sc.rotation.z = rot;
     sc.position.set(sx, 0.012, sz);
-    ctx.scene.add(sc);
+    ctx.realityChaosGroup.add(sc);
   }
 
   // East Wing Offering Altar (供案) with 3 Interactive Red Candlesticks (左西 / 中堂 / 右东)

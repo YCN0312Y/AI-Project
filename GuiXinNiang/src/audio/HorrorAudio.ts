@@ -578,6 +578,38 @@ export class HorrorAudio {
     osc.stop(now + 0.48);
   }
 
+  /**
+   * Heavy furious wooden cabinet slam / door-rip bang when Ghost Bride remembers or breaches a wardrobe!
+   */
+  public playWardrobeSlam(breaching: boolean): void {
+    if (!this.ctx || !this.masterGain || this.isMuted) return;
+    const now = this.ctx.currentTime;
+
+    // Deep resonant wooden door thump
+    this.playThump(now, breaching ? 155 : 120, 32, breaching ? 0.36 : 0.28, breaching ? 1.05 : 0.85);
+    if (!breaching) {
+      // Second angry pound 0.22s later when marking the remembered wardrobe
+      this.playThump(now + 0.22, 132, 34, 0.24, 0.78);
+    }
+
+    // Splintering wood creak / violent door swing noise burst
+    if (this.noiseBuffer) {
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(breaching ? 680 : 420, now);
+      bp.frequency.exponentialRampToValueAtTime(breaching ? 260 : 180, now + 0.32);
+      bp.Q.value = 1.8;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(breaching ? 0.65 : 0.38, now + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+      src.connect(bp).connect(g).connect(this.masterGain);
+      src.start(now, Math.random() * 1.5, 0.4);
+    }
+  }
+
   private async preloadGuiLai(): Promise<void> {
     if (!this.ctx || this.guiLaiBuffer || this.guiLaiLoading) return;
     this.guiLaiLoading = true;

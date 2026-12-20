@@ -12,6 +12,8 @@ export type BrideState =
   | 'warning'
   | 'patrolling'
   | 'listening'
+  | 'angry_mark'
+  | 'breaching'
   | 'returning'
   | 'CHASE_EVACUATION';
 
@@ -30,6 +32,7 @@ export interface BrideCallbacks {
   onWarningStart: () => void;
   onBrideStepChime: (volume: number) => void;
   onSpotPlayer: () => void;
+  onWardrobeSlam?: (breaching: boolean) => void;
 }
 
 function createHoverShadow() {
@@ -109,6 +112,11 @@ export class GhostBrideAI {
   private lastSeenPos = new THREE.Vector3();
   private chaseMemoryTimer = 0;
   private alertBoost = 1.0;
+  /** Wooden wardrobes where the Ghost Bride has ALREADY witnessed the player hide while chased/seen */
+  private readonly rememberedWardrobes = new Set<string>();
+  private targetWardrobe: HidingSpot | null = null;
+  private angrySlamTriggered = false;
+  private breachDoorOpened = false;
   private readonly startZ = -15.0;
 
   // Human-like 120° vision cone + rear awareness raycaster (reused, zero GC, 10Hz cached)
@@ -408,6 +416,7 @@ export class GhostBrideAI {
   public get voiceMood() {
     if (this.state === 'listening') return 'listen';
     if (this.state === 'CHASE_EVACUATION') return 'escape';
+    if (this.state === 'angry_mark' || this.state === 'breaching') return 'found';
     if (this.pursuing) return this.tracking ? 'found' : 'search';
     return this.state === 'patrolling' && this.apparition === 0 ? 'patrol' : 'silent';
   }
@@ -416,12 +425,13 @@ export class GhostBrideAI {
     if (!this.group.visible) return;
     const close = this.closeTime >= 0;
     const escape = this.state === 'CHASE_EVACUATION';
+    const furious = this.state === 'angry_mark' || this.state === 'breaching';
     const listening = this.state === 'listening';
-    const mood = close ? 'caught' : escape ? 'chase' : listening ? 'listen' : this.pursuing ? 'hunt' : 'idle';
+    const mood = close ? 'caught' : escape || furious ? 'chase' : listening ? 'listen' : this.pursuing ? 'hunt' : 'idle';
     let x = 7 * this.turn, y = 0;
     if (mood !== 'idle') {
       // Don't betray a hidden player's position. Use the same target as the AI.
-      const target = close || escape ? player : listening ? this.peekTargetPos : this.lastSeenPos;
+      const target = close || escape ? player : listening || furious ? this.peekTargetPos : this.lastSeenPos;
       const local = this.headGroup.worldToLocal(this.localGaze.copy(target));
       const depth = Math.max(0.25, local.z - 0.09);
       x = THREE.MathUtils.clamp(68 * local.x / depth, -24, 24);
@@ -478,10 +488,79 @@ export class GhostBrideAI {
     this.routeCycle = 0;
     this.chaseMemoryTimer = 0;
     this.alertBoost = 1.0;
+    this.rememberedWardrobes.clear();
+    this.targetWardrobe = null;
+    this.angrySlamTriggered = false;
+    this.breachDoorOpened = false;
     this.group.visible = false;
     this.group.position.set(0, 0.0, this.startZ);
     this.group.rotation.y = 0;
     this.headGroup.rotation.set(0, 0, 0);
+  }
+
+  /**
+   * Called the instant the player climbs into a hiding spot.
+   * Implements Wardrobe Memory & Breach Kill:
+   * - Stealthy hide (NOT chased AND NOT seen entering): returns 'none'. Even if this wardrobe was
+   *   remembered earlier, she will NOT rip open the door; normal listening + breath-holding applies!
+   * - Witnessed hide (chased OR seen entering a wooden wardrobe):
+   *   * 1st time for this wardrobe: remembers it and gets angry outside (no breath-holding required!).
+   *   * 2nd+ time for this SAME wardrobe: charges straight in, rips both doors open & kills the player!
+   */
+  public onPlayerEnteredHidingSpot(
+    spot: HidingSpot,
+    playerPos: THREE.Vector3,
+    wallOccluders: THREE.Object3D[]
+  ): 'none' | 'angry_mark' | 'breaching' {
+    // Only wooden wardrobes with double doors participate in wardrobe memory / door-breach kill
+    if (!spot.doorPivotLeft || !spot.doorPivotRight) return 'none';
+    if (!this.group.visible) return 'none';
+    if (
+      this.state === 'dormant' ||
+      this.state === 'warning' ||
+      this.state === 'CHASE_EVACUATION'
+    ) {
+      return 'none';
+    }
+
+    const dx = playerPos.x - this.group.position.x;
+    const dz = playerPos.z - this.group.position.z;
+    const dist = Math.hypot(dx, dz);
+    const brideForwardX = Math.sin(this.group.rotation.y);
+    const brideForwardZ = Math.cos(this.group.rotation.y);
+    const dot = dist > 0.001 ? (dx * brideForwardX + dz * brideForwardZ) / dist : 1;
+
+    const directSawEntering =
+      dist < 24 &&
+      (dist < 3.6 || dot > 0.35) &&
+      this.hasLineOfSight(playerPos, wallOccluders);
+    const wasChased = this.pursuing || this.chaseMemoryTimer > 0;
+
+    if (!wasChased && !directSawEntering) {
+      return 'none';
+    }
+
+    this.targetWardrobe = spot;
+    this.peekStandPos.copy(spot.outsidePos);
+    this.peekTargetPos.copy(spot.insidePos);
+    this.chaseMemoryTimer = 0;
+    this.suspicion = 0;
+    this.hasPeekedThisPatrol = true;
+
+    if (this.rememberedWardrobes.has(spot.id)) {
+      // 2nd+ time chased/seen into the SAME remembered wardrobe -> RIP DOORS OPEN & KILL!
+      this.state = 'breaching';
+      this.breachDoorOpened = false;
+      this.stateTimer = 0.52;
+      return 'breaching';
+    }
+
+    // 1st time chased/seen into this wardrobe -> REMEMBER & GET ANGRY (NO breath-holding required!)
+    this.rememberedWardrobes.add(spot.id);
+    this.state = 'angry_mark';
+    this.angrySlamTriggered = false;
+    this.stateTimer = 3.2;
+    return 'angry_mark';
   }
 
   public alertToRoom(room: 'west' | 'east'): void {
@@ -940,6 +1019,91 @@ export class GhostBrideAI {
         this.stateTimer -= dt;
         if (this.stateTimer <= 0) {
           this.state = 'patrolling';
+        }
+        break;
+      }
+
+      case 'angry_mark': {
+        // 1st time chased/seen into this wardrobe: she remembers it & vents anger outside — NO breath-holding needed!
+        lanternTurbulence = 1.2;
+        this.suspicion = 0;
+        const spot = this.targetWardrobe;
+        if (!isInsideHide || !spot || activeHidingSpot?.id !== spot.id) {
+          this.targetWardrobe = null;
+          this.lastSeenPos.copy(playerPos);
+          this.chaseMemoryTimer = 2.6;
+          this.state = 'patrolling';
+          break;
+        }
+
+        const standDist = Math.hypot(
+          this.peekStandPos.x - this.group.position.x,
+          this.peekStandPos.z - this.group.position.z
+        );
+        if (standDist > 0.38) {
+          this.glideToward(this.peekStandPos, glideSpeed * 1.35, dt);
+          warningText = `她看见你钻进${spot.name}了！正怒气冲冲地朝木柜飘来……`;
+        } else {
+          const lookDx = this.peekTargetPos.x - this.group.position.x;
+          const lookDz = this.peekTargetPos.z - this.group.position.z;
+          this.turnToward(lookDx, lookDz, dt);
+          if (!this.angrySlamTriggered) {
+            this.angrySlamTriggered = true;
+            this.callbacks.onWardrobeSlam?.(false);
+          }
+          // Subtle angry twitch outside the closed wardrobe without opening it
+          this.spasm = Math.max(this.spasm, 0.22);
+          warningText = `她愤怒地记住了${spot.name}（本次无需屏息）——下次再被追躲进来，她会直接扯开门杀你！`;
+          this.stateTimer -= dt;
+          if (this.stateTimer <= 0) {
+            this.targetWardrobe = null;
+            this.state = 'patrolling';
+          }
+        }
+        break;
+      }
+
+      case 'breaching': {
+        // 2nd+ time chased/seen into the SAME remembered wardrobe: rush up, rip both doors open & KILL!
+        lanternTurbulence = 1.45;
+        pursuing = true;
+        const spot = this.targetWardrobe;
+        if (!isInsideHide || !spot || activeHidingSpot?.id !== spot.id) {
+          this.targetWardrobe = null;
+          if (!isInsideHide && dist < 1.38 && this.hasLineOfSight(playerPos, wallOccluders)) {
+            caughtPlayer = true;
+          } else {
+            this.lastSeenPos.copy(playerPos);
+            this.chaseMemoryTimer = 2.8;
+            this.state = 'patrolling';
+          }
+          break;
+        }
+
+        const standDist = Math.hypot(
+          this.peekStandPos.x - this.group.position.x,
+          this.peekStandPos.z - this.group.position.z
+        );
+        if (standDist > 0.42 && !this.breachDoorOpened) {
+          this.glideToward(this.peekStandPos, glideSpeed * 1.5, dt);
+          warningText = `她早记住${spot.name}了！正径直扑来要扯开柜门！`;
+        } else {
+          const lookDx = this.peekTargetPos.x - this.group.position.x;
+          const lookDz = this.peekTargetPos.z - this.group.position.z;
+          this.turnToward(lookDx, lookDz, dt);
+          // Violently fling BOTH wooden wardrobe doors wide open & hold them open!
+          spot.doorOpenAmount = 1.65;
+          if (!this.breachDoorOpened) {
+            this.breachDoorOpened = true;
+            this.callbacks.onWardrobeSlam?.(true);
+            this.callbacks.onSpotPlayer();
+          }
+          warningText = `「找到你了！」${spot.name}的柜门被她一把猛地扯开——！`;
+          this.stateTimer -= dt;
+          if (this.stateTimer <= 0) {
+            this.targetWardrobe = null;
+            caughtPlayer = true;
+          }
         }
         break;
       }

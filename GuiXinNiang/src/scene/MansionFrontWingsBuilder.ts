@@ -327,8 +327,11 @@ function createEightImmortalTable(woodMat: THREE.Material): THREE.Group {
 }
 
 /**
- * Builds a ransacked, chaotic Chinese Wedding Reception / Guest Parlor (凌乱喜宴会客厅)
- * inside the open West Hall merged directly with the Main Corridor!
+ * Builds the Dual-World Guest Parlor (会客厅):
+ * - FAKE UNVEILED ILLUSION (`ctx.illusionGroup`): Spotless, neat, dignified Chinese wedding banquet hall
+ *   with straight aligned tables, tidy upright Taishi chairs, crisp scroll/couplets & intact porcelain!
+ * - TRUE REALITY UNDER RED VEIL / AFTER 3/3 SUBMIT (`ctx.realityChaosGroup`): Ransacked, chaotic aftermath
+ *   with toppled chairs, overturned bowls, blood-wine spills, shattered porcelain shards & scattered joss paper!
  */
 function buildChaoticGuestParlor(ctx: WingBuildContext, mats: WingMaterials): void {
   const parlorWoodMat = new THREE.MeshStandardMaterial({
@@ -354,64 +357,18 @@ function buildChaoticGuestParlor(ctx: WingBuildContext, mats: WingMaterials): vo
     roughness: 0.78,
     side: THREE.DoubleSide,
   });
+  const altarClothMat = new THREE.MeshStandardMaterial({
+    map: createAltarClothTexture(),
+    roughness: 0.78,
+    side: THREE.DoubleSide,
+  });
+  const bowlGeo = new THREE.CylinderGeometry(0.075, 0.04, 0.05, 12);
 
-  // 1. Main Banquet Eight-Immortal Table (歪斜主宾八仙桌 + 喜宴残席) at (-4.9, 0, -2.5)
+  // =========================================================================
+  // 1. SHARED STRUCTURAL TABLES & COLLIDERS (cleanly aligned in both worlds)
+  // =========================================================================
   const mainTable = createEightImmortalTable(parlorWoodMat);
   mainTable.position.set(-4.9, 0, -2.5);
-  mainTable.rotation.y = 0.16; // Slightly shoved askew during panic!
-
-  // Crooked red embroidered runner draped askew across the banquet table
-  const cloth = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.12, 1.46),
-    new THREE.MeshStandardMaterial({ map: createAltarClothTexture(), roughness: 0.78, side: THREE.DoubleSide })
-  );
-  cloth.rotation.x = -Math.PI / 2;
-  cloth.rotation.z = 0.18;
-  cloth.position.set(0.06, 0.848, 0.08);
-  mainTable.add(cloth);
-
-  // Cluttered spilled feast dishes: knocked-over wine jugs, scattered bowls, cups, chopsticks & crooked candle!
-  const jug1 = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.052, 0.18, 10), redWineMat);
-  jug1.position.set(-0.22, 0.89, 0.12);
-  jug1.rotation.set(Math.PI / 2, 0.4, 0.65); // Knocked sideways!
-  const jug2 = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.052, 0.18, 10), redWineMat);
-  jug2.position.set(0.32, 0.93, -0.24);
-  // Dark spilled wine puddle near knocked jug
-  const puddle = new THREE.Mesh(
-    new THREE.CircleGeometry(0.24, 14),
-    new THREE.MeshStandardMaterial({ color: 0x2a0406, roughness: 0.18, metalness: 0.3 })
-  );
-  puddle.rotation.x = -Math.PI / 2;
-  puddle.position.set(-0.14, 0.85, 0.24);
-  mainTable.add(jug1, jug2, puddle);
-
-  // Scattered bowls & cups (some upright, some overturned!)
-  const bowlGeo = new THREE.CylinderGeometry(0.075, 0.04, 0.05, 12);
-  for (const [bx, bz, flipped] of [
-    [-0.38, -0.32, false],
-    [0.18, 0.34, true],
-    [0.44, 0.05, false],
-    [-0.08, -0.42, true],
-    [-0.45, 0.28, false],
-  ] as [number, number, boolean][]) {
-    const bowl = new THREE.Mesh(bowlGeo, porcelainMat);
-    bowl.position.set(bx, 0.868, bz);
-    if (flipped) bowl.rotation.x = Math.PI;
-    mainTable.add(bowl);
-  }
-
-  // Scattered chopsticks & tilted red candle
-  for (let c = 0; c < 6; c++) {
-    const chop = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.005, 0.24, 5), mats.darkWoodMat);
-    chop.rotation.set(Math.PI / 2, 0, (c * 1.1) % Math.PI);
-    chop.position.set(-0.3 + c * 0.12, 0.85, -0.18 + ((c * 19) % 5) * 0.1);
-    mainTable.add(chop);
-  }
-  const crookedCandle = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.024, 0.22, 8), redWineMat);
-  crookedCandle.position.set(0.05, 0.93, -0.04);
-  crookedCandle.rotation.set(0.35, 0, -0.25);
-  mainTable.add(crookedCandle);
-
   ctx.scene.add(mainTable);
   ctx.colliders.push({
     id: 'parlor-main-table',
@@ -422,46 +379,9 @@ function buildChaoticGuestParlor(ctx: WingBuildContext, mats: WingMaterials): vo
     maxY: 0.84,
   });
 
-  // 2. Chaotic Taishi Chairs around Main Banquet Table (some shoved back, one TOPPLED FLAT on its side!)
-  const chairSpecs: { x: number; z: number; rotY: number; toppled?: boolean }[] = [
-    { x: -4.8, z: -3.85, rotY: 0.42 }, // Shoved back north
-    { x: -3.55, z: -2.2, rotY: -1.15, toppled: true }, // Knocked sideways onto the floor!
-    { x: -5.25, z: -1.15, rotY: 2.72 }, // Pushed askew south
-    { x: -6.15, z: -2.85, rotY: 1.92 }, // Angled west
-  ];
-  chairSpecs.forEach((cs, idx) => {
-    const ch = createTaishiChairModel(parlorWoodMat, mats.redLacquerMat);
-    if (cs.toppled) {
-      // Toppled flat onto its side!
-      ch.position.set(cs.x, 0.27, cs.z);
-      ch.rotation.set(0, cs.rotY, Math.PI / 2);
-    } else {
-      ch.position.set(cs.x, 0, cs.z);
-      ch.rotation.y = cs.rotY;
-    }
-    ctx.scene.add(ch);
-    ctx.colliders.push({
-      id: `parlor-chair-${idx}`,
-      minX: cs.x - 0.34,
-      maxX: cs.x + 0.34,
-      minZ: cs.z - 0.34,
-      maxZ: cs.z + 0.34,
-      maxY: cs.toppled ? 0.42 : 0.5,
-    });
-  });
-
-  // 3. Front Reception Tea Table + Pair of Taishi Chairs (1 upright, 1 toppled!) at (-5.2, 0, +1.55)
   const teaTable = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.56, 0.68), parlorWoodMat);
   teaTable.position.set(-5.2, 0.28, 1.55);
-  teaTable.rotation.y = -0.18;
-  // Spilled teacup & teapot on tea table
-  const teapot = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 8), blueVaseMat);
-  teapot.scale.set(1, 0.78, 1);
-  teapot.position.set(-5.05, 0.62, 1.48);
-  const spilledCup = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.025, 0.048, 10), porcelainMat);
-  spilledCup.position.set(-5.42, 0.59, 1.66);
-  spilledCup.rotation.z = Math.PI / 2;
-  ctx.scene.add(teaTable, teapot, spilledCup);
+  ctx.scene.add(teaTable);
   ctx.colliders.push({
     id: 'parlor-tea-table',
     minX: -5.7,
@@ -471,69 +391,13 @@ function buildChaoticGuestParlor(ctx: WingBuildContext, mats: WingMaterials): vo
     maxY: 0.56,
   });
 
-  const teaChairL = createTaishiChairModel(parlorWoodMat, mats.redLacquerMat);
-  teaChairL.position.set(-6.35, 0, 1.65);
-  teaChairL.rotation.y = 1.32;
-  const teaChairR = createTaishiChairModel(parlorWoodMat, mats.redLacquerMat);
-  teaChairR.position.set(-4.05, 0.27, 1.85);
-  teaChairR.rotation.set(Math.PI / 2, -0.5, 0.35); // Toppled backward onto floor!
-  ctx.scene.add(teaChairL, teaChairR);
-
-  // 4. Long Reception Console Table (西墙条案), Crooked Wall Scroll & Toppled Shattered Vase!
   ctx.addBox(0.62, 0.88, 2.55, parlorWoodMat, -7.65, 0.44, -2.5, {
     colliderId: 'parlor-console-table',
   });
-  // Crooked Chinese ink landscape hanging scroll above console table (倾斜中堂字画!)
-  const scrollArt = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.18, 1.58),
-    new THREE.MeshStandardMaterial({ map: createHangingScrollArtTexture(), roughness: 0.82 })
-  );
-  scrollArt.rotation.y = Math.PI / 2;
-  scrollArt.rotation.x = 0.14; // Noticeably crooked as if knocked askew!
-  scrollArt.position.set(-8.04, 2.02, -2.5);
-  ctx.scene.add(scrollArt);
 
-  // Crooked antique couplets flanking the scroll
-  const pCoup1 = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.24, 1.35),
-    new THREE.MeshStandardMaterial({ map: createCoupletTexture('高朋满座贺良宵'), roughness: 0.82 })
-  );
-  pCoup1.rotation.y = Math.PI / 2;
-  pCoup1.rotation.x = -0.06;
-  pCoup1.position.set(-8.04, 1.98, -3.55);
-  const pCoup2 = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.24, 1.35),
-    new THREE.MeshStandardMaterial({ map: createCoupletTexture('红烛摇风醉故人'), roughness: 0.82 })
-  );
-  pCoup2.rotation.y = Math.PI / 2;
-  pCoup2.rotation.x = 0.09;
-  pCoup2.position.set(-8.04, 1.92, -1.45);
-  ctx.scene.add(pCoup1, pCoup2);
-
-  // Toppled blue-and-white porcelain vase on console + shattered ceramic shards on floor below!
-  const vase = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.11, 0.36, 12), blueVaseMat);
-  vase.position.set(-7.58, 0.99, -1.75);
-  vase.rotation.set(0.35, 0.4, Math.PI / 2);
-  ctx.scene.add(vase);
-
-  for (let s = 0; s < 14; s++) {
-    const shard = new THREE.Mesh(
-      new THREE.ConeGeometry(0.04 + (s % 3) * 0.015, 0.014, 3),
-      s % 2 === 0 ? blueVaseMat : porcelainMat
-    );
-    shard.position.set(
-      -6.95 + Math.sin(s * 2.7) * 0.42,
-      0.01,
-      -1.7 + Math.cos(s * 3.1) * 0.48
-    );
-    shard.rotation.y = s * 0.9;
-    ctx.scene.add(shard);
-  }
-
-  // 5. Knocked-Askew Wooden Bench & Leaning Half-Toppled Vintage Screen in North-West Corner
+  // Straight neat wooden bench along north parlor area
   const bench = new THREE.Group();
   bench.position.set(-3.45, 0, -5.85);
-  bench.rotation.y = -0.52;
   const benchSeat = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.055, 0.32), parlorWoodMat);
   benchSeat.position.y = 0.46;
   const bLegL = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.46, 0.28), parlorWoodMat);
@@ -544,20 +408,14 @@ function buildChaoticGuestParlor(ctx: WingBuildContext, mats: WingMaterials): vo
   ctx.scene.add(bench);
   ctx.colliders.push({
     id: 'parlor-bench',
-    minX: -4.05,
-    maxX: -2.85,
-    minZ: -6.35,
-    maxZ: -5.35,
+    minX: -4.16,
+    maxX: -2.74,
+    minZ: -6.05,
+    maxZ: -5.65,
     maxY: 0.48,
   });
 
-  // Leaning wooden divider panel tucked into far NW corner (-7.55, 0, -7.8)
-  const fallenPanel = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.92, 1.32), parlorWoodMat);
-  fallenPanel.position.set(-7.62, 0.94, -7.65);
-  fallenPanel.rotation.set(0.08, 0.42, -0.22);
-  ctx.scene.add(fallenPanel);
-
-  // 6. Hideable Antique Carved Wardrobe against West Wing South Wall (-6.15, 0, -8.12, facing +Z!)
+  // Hideable Antique Carved Wardrobe against West Wing South Wall (-6.15, 0, -8.12, facing +Z!)
   createSlattedWardrobe(ctx, mats, {
     id: 'parlor-wardrobe',
     name: '会客厅老木衣柜',
@@ -566,19 +424,225 @@ function buildChaoticGuestParlor(ctx: WingBuildContext, mats: WingMaterials): vo
     facing: '+z',
   });
 
-  // 7. Messy Floor Clutter: Scattered Joss Paper, Torn Crimson Silk Ribbons, Rolled Wine Bottles & Bowls!
+  // Shared colliders for the 4 banquet chairs (consistent in both illusion & reality)
+  const chairColliderPositions: [number, number][] = [
+    [-4.9, -3.72],
+    [-3.68, -2.5],
+    [-4.9, -1.28],
+    [-6.12, -2.5],
+  ];
+  chairColliderPositions.forEach(([cx, cz], idx) => {
+    ctx.colliders.push({
+      id: `parlor-chair-${idx}`,
+      minX: cx - 0.32,
+      maxX: cx + 0.32,
+      minZ: cz - 0.32,
+      maxZ: cz + 0.32,
+      maxY: 0.48,
+    });
+  });
+
+  // =========================================================================
+  // 2. FAKE CLEAN & TIDY ILLUSION PROPS (`ctx.illusionGroup` — Unveiled only!)
+  // =========================================================================
+  const neatCloth = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.38), altarClothMat);
+  neatCloth.rotation.x = -Math.PI / 2;
+  neatCloth.position.set(-4.9, 0.848, -2.5);
+  ctx.illusionGroup.add(neatCloth);
+
+  // Neat upright wedding wine jugs, 4 symmetrical upright bowls & centered upright candle
+  for (const [jx, jz] of [
+    [-5.06, -2.56],
+    [-4.74, -2.44],
+  ]) {
+    const jug = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.052, 0.18, 10), redWineMat);
+    jug.position.set(jx, 0.935, jz);
+    ctx.illusionGroup.add(jug);
+  }
+  for (const [bx, bz] of [
+    [-4.9, -2.96],
+    [-4.44, -2.5],
+    [-4.9, -2.04],
+    [-5.36, -2.5],
+  ]) {
+    const bowl = new THREE.Mesh(bowlGeo, porcelainMat);
+    bowl.position.set(bx, 0.87, bz);
+    ctx.illusionGroup.add(bowl);
+  }
+  const neatCandle = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.024, 0.22, 8), redWineMat);
+  neatCandle.position.set(-4.9, 0.955, -2.5);
+  ctx.illusionGroup.add(neatCandle);
+
+  // 4 Neat symmetrical upright Taishi chairs squared cleanly around the banquet table
+  const neatChairs: [number, number, number][] = [
+    [-4.9, -3.72, 0],
+    [-3.68, -2.5, -Math.PI / 2],
+    [-4.9, -1.28, Math.PI],
+    [-6.12, -2.5, Math.PI / 2],
+  ];
+  for (const [cx, cz, ry] of neatChairs) {
+    const ch = createTaishiChairModel(parlorWoodMat, mats.redLacquerMat);
+    ch.position.set(cx, 0, cz);
+    ch.rotation.y = ry;
+    ctx.illusionGroup.add(ch);
+  }
+
+  // Neat tea service & 2 upright chairs flanking the front tea table
+  const neatTeapot = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 8), blueVaseMat);
+  neatTeapot.scale.set(1, 0.78, 1);
+  neatTeapot.position.set(-5.2, 0.62, 1.55);
+  const neatCupL = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.025, 0.048, 10), porcelainMat);
+  neatCupL.position.set(-5.42, 0.585, 1.55);
+  const neatCupR = neatCupL.clone();
+  neatCupR.position.set(-4.98, 0.585, 1.55);
+  ctx.illusionGroup.add(neatTeapot, neatCupL, neatCupR);
+
+  const neatTeaChairL = createTaishiChairModel(parlorWoodMat, mats.redLacquerMat);
+  neatTeaChairL.position.set(-6.12, 0, 1.55);
+  neatTeaChairL.rotation.y = Math.PI / 2;
+  const neatTeaChairR = createTaishiChairModel(parlorWoodMat, mats.redLacquerMat);
+  neatTeaChairR.position.set(-4.28, 0, 1.55);
+  neatTeaChairR.rotation.y = -Math.PI / 2;
+  ctx.illusionGroup.add(neatTeaChairL, neatTeaChairR);
+
+  // Perfectly straight landscape wall scroll, aligned festive couplets & intact upright vases on console
+  const scrollMat = new THREE.MeshStandardMaterial({ map: createHangingScrollArtTexture(), roughness: 0.82 });
+  const neatScroll = new THREE.Mesh(new THREE.PlaneGeometry(1.18, 1.58), scrollMat);
+  neatScroll.rotation.y = Math.PI / 2;
+  neatScroll.position.set(-8.04, 2.02, -2.5);
+  const coupMat1 = new THREE.MeshStandardMaterial({ map: createCoupletTexture('高朋满座贺良宵'), roughness: 0.82 });
+  const coupMat2 = new THREE.MeshStandardMaterial({ map: createCoupletTexture('红烛摇风醉故人'), roughness: 0.82 });
+  const neatCoup1 = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 1.35), coupMat1);
+  neatCoup1.rotation.y = Math.PI / 2;
+  neatCoup1.position.set(-8.04, 1.98, -3.55);
+  const neatCoup2 = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 1.35), coupMat2);
+  neatCoup2.rotation.y = Math.PI / 2;
+  neatCoup2.position.set(-8.04, 1.98, -1.45);
+  const neatVase1 = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.11, 0.36, 12), blueVaseMat);
+  neatVase1.position.set(-7.62, 1.06, -1.75);
+  const neatVase2 = neatVase1.clone();
+  neatVase2.position.set(-7.62, 1.06, -3.25);
+  // Upright standing wooden screen in NW corner
+  const neatScreen = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.92, 1.32), parlorWoodMat);
+  neatScreen.position.set(-7.68, 0.96, -7.65);
+  neatScreen.rotation.y = 0.28;
+  ctx.illusionGroup.add(neatScroll, neatCoup1, neatCoup2, neatVase1, neatVase2, neatScreen);
+
+  // =========================================================================
+  // 3. TRUE CHAOTIC RANSACKED REALITY (`ctx.realityChaosGroup` — Veil / 3/3!)
+  // =========================================================================
+  const chaosCloth = new THREE.Mesh(new THREE.PlaneGeometry(1.12, 1.46), altarClothMat);
+  chaosCloth.rotation.x = -Math.PI / 2;
+  chaosCloth.rotation.z = 0.24;
+  chaosCloth.position.set(-4.84, 0.848, -2.42);
+  ctx.realityChaosGroup.add(chaosCloth);
+
+  const knockedJug = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.052, 0.18, 10), redWineMat);
+  knockedJug.position.set(-5.12, 0.89, -2.38);
+  knockedJug.rotation.set(Math.PI / 2, 0.4, 0.65);
+  const puddle = new THREE.Mesh(
+    new THREE.CircleGeometry(0.28, 14),
+    new THREE.MeshStandardMaterial({ color: 0x3b0306, roughness: 0.18, metalness: 0.3 })
+  );
+  puddle.rotation.x = -Math.PI / 2;
+  puddle.position.set(-5.04, 0.851, -2.26);
+  ctx.realityChaosGroup.add(knockedJug, puddle);
+
+  for (const [bx, bz, flipped] of [
+    [-5.28, -2.82, false],
+    [-4.72, -2.16, true],
+    [-4.46, -2.45, false],
+    [-4.98, -2.92, true],
+    [-5.35, -2.22, true],
+  ] as [number, number, boolean][]) {
+    const bowl = new THREE.Mesh(bowlGeo, porcelainMat);
+    bowl.position.set(bx, 0.868, bz);
+    if (flipped) bowl.rotation.x = Math.PI;
+    ctx.realityChaosGroup.add(bowl);
+  }
+  for (let c = 0; c < 6; c++) {
+    const chop = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.005, 0.24, 5), mats.darkWoodMat);
+    chop.rotation.set(Math.PI / 2, 0, (c * 1.1) % Math.PI);
+    chop.position.set(-5.2 + c * 0.12, 0.85, -2.68 + ((c * 19) % 5) * 0.1);
+    ctx.realityChaosGroup.add(chop);
+  }
+  const crookedCandle = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.024, 0.22, 8), redWineMat);
+  crookedCandle.position.set(-4.85, 0.91, -2.54);
+  crookedCandle.rotation.set(0.55, 0, -0.45);
+  ctx.realityChaosGroup.add(crookedCandle);
+
+  // Chaotic shoved & toppled Taishi chairs around the banquet & tea tables!
+  const chaosChairSpecs: { x: number; z: number; rotY: number; toppled?: boolean }[] = [
+    { x: -4.8, z: -3.85, rotY: 0.42 },
+    { x: -3.55, z: -2.2, rotY: -1.15, toppled: true },
+    { x: -5.25, z: -1.15, rotY: 2.72 },
+    { x: -6.15, z: -2.85, rotY: 1.92 },
+  ];
+  for (const cs of chaosChairSpecs) {
+    const ch = createTaishiChairModel(parlorWoodMat, mats.redLacquerMat);
+    if (cs.toppled) {
+      ch.position.set(cs.x, 0.27, cs.z);
+      ch.rotation.set(0, cs.rotY, Math.PI / 2);
+    } else {
+      ch.position.set(cs.x, 0, cs.z);
+      ch.rotation.y = cs.rotY;
+    }
+    ctx.realityChaosGroup.add(ch);
+  }
+
+  const chaosTeapot = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 8), blueVaseMat);
+  chaosTeapot.scale.set(1, 0.78, 1);
+  chaosTeapot.position.set(-5.05, 0.62, 1.48);
+  const spilledCup = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.025, 0.048, 10), porcelainMat);
+  spilledCup.position.set(-5.42, 0.59, 1.66);
+  spilledCup.rotation.z = Math.PI / 2;
+  const chaosTeaChairL = createTaishiChairModel(parlorWoodMat, mats.redLacquerMat);
+  chaosTeaChairL.position.set(-6.35, 0, 1.65);
+  chaosTeaChairL.rotation.y = 1.32;
+  const chaosTeaChairR = createTaishiChairModel(parlorWoodMat, mats.redLacquerMat);
+  chaosTeaChairR.position.set(-4.05, 0.27, 1.85);
+  chaosTeaChairR.rotation.set(Math.PI / 2, -0.5, 0.35);
+  ctx.realityChaosGroup.add(chaosTeapot, spilledCup, chaosTeaChairL, chaosTeaChairR);
+
+  // Crooked couplets, knocked-over vase, 14 shattered porcelain shards & leaning broken screen
+  const cCoup1 = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 1.35), coupMat1);
+  cCoup1.rotation.y = Math.PI / 2;
+  cCoup1.rotation.x = -0.14;
+  cCoup1.position.set(-8.04, 1.94, -3.55);
+  const cCoup2 = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 1.35), coupMat2);
+  cCoup2.rotation.y = Math.PI / 2;
+  cCoup2.rotation.x = 0.16;
+  cCoup2.position.set(-8.04, 1.88, -1.45);
+  const knockedVase = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.11, 0.36, 12), blueVaseMat);
+  knockedVase.position.set(-7.58, 0.99, -1.75);
+  knockedVase.rotation.set(0.35, 0.4, Math.PI / 2);
+  const fallenPanel = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.92, 1.32), parlorWoodMat);
+  fallenPanel.position.set(-7.62, 0.94, -7.65);
+  fallenPanel.rotation.set(0.08, 0.42, -0.24);
+  ctx.realityChaosGroup.add(cCoup1, cCoup2, knockedVase, fallenPanel);
+
+  for (let s = 0; s < 14; s++) {
+    const shard = new THREE.Mesh(
+      new THREE.ConeGeometry(0.04 + (s % 3) * 0.015, 0.014, 3),
+      s % 2 === 0 ? blueVaseMat : porcelainMat
+    );
+    shard.position.set(-6.95 + Math.sin(s * 2.7) * 0.42, 0.01, -1.7 + Math.cos(s * 3.1) * 0.48);
+    shard.rotation.y = s * 0.9;
+    ctx.realityChaosGroup.add(shard);
+  }
+
+  // Scattered joss paper, torn crimson silk ribbons, rolled wine bottles & overturned bowls on floor (Chaos reality only!)
   const paperGeo = new THREE.PlaneGeometry(0.16, 0.2);
-  for (let i = 0; i < 34; i++) {
+  for (let i = 0; i < 42; i++) {
     const px = -7.5 + ((i * 1.73) % 5.1);
     const pz = -7.2 + ((i * 2.91) % 10.2);
-    const slip = new THREE.Mesh(paperGeo, i % 4 === 0 ? silkScrapMat : paperYellowMat);
+    const slip = new THREE.Mesh(paperGeo, i % 3 === 0 ? silkScrapMat : paperYellowMat);
     slip.rotation.x = -Math.PI / 2;
     slip.rotation.z = (i * 1.37) % (Math.PI * 2);
     slip.position.set(px, 0.012 + (i % 3) * 0.002, pz);
-    ctx.scene.add(slip);
+    ctx.realityChaosGroup.add(slip);
   }
 
-  // Scattered overturned bowls & rolled wine bottles across the parlor floor
   for (const [fx, fz, isBottle] of [
     [-3.85, -0.85, true],
     [-6.45, -4.4, false],
@@ -590,23 +654,22 @@ function buildChaoticGuestParlor(ctx: WingBuildContext, mats: WingMaterials): vo
       const bot = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.052, 0.18, 10), redWineMat);
       bot.position.set(fx, 0.048, fz);
       bot.rotation.set(Math.PI / 2, 0, fx * 2.1);
-      ctx.scene.add(bot);
+      ctx.realityChaosGroup.add(bot);
     } else {
       const bw = new THREE.Mesh(bowlGeo, porcelainMat);
       bw.position.set(fx, 0.03, fz);
       bw.rotation.set(Math.PI * 0.85, fz, 0.2);
-      ctx.scene.add(bw);
+      ctx.realityChaosGroup.add(bw);
     }
   }
 
-  // Interactive narrative clue on the ransacked banquet table
   ctx.interactables.push({
     id: 'clue-parlor-feast',
     type: 'clue',
-    label: '查看凌乱喜宴残席',
+    label: '查看会客厅八仙喜桌',
     position: new THREE.Vector3(-4.9, 0.95, -2.5),
     radius: 2.3,
-    message: '满地碎瓷、倒地的太师椅与打翻的喜酒……当年宾客似乎在拜堂那一刻仓皇四散而逃。',
+    message: '表面看似杯盘整齐的喜宴，可披上红盖头再看——满地碎瓷、倒椅与血酒，全都是仓皇逃命的惨状……',
   });
 }
 
