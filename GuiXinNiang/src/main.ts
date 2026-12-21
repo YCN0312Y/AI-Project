@@ -181,6 +181,8 @@ class GhostBrideGame {
     window.visualViewport?.addEventListener('resize', onViewportResize);
 
     this.ui.setPhase('title');
+    // Pre-warm one 3D frame so shaders compile immediately; pause 3D rendering while on the dedicated Title Screen
+    this.renderer.render(this.mansion.scene, this.camera);
     if (import.meta.env.DEV && new URLSearchParams(window.location.search).get('explore') === '1') {
       this.toggleExploreMode(true);
     }
@@ -271,6 +273,7 @@ class GhostBrideGame {
 
   private startGame(): void {
     this.audio.unlock();
+    this.audio.playBrideStepChime(0.36);
 
     this.runElapsed = 0;
     this.phase = 'playing';
@@ -1343,12 +1346,8 @@ class GhostBrideGame {
       });
     }
     } else if (this.phase === 'title') {
-      this.camera.position.set(
-        Math.sin(this.elapsed * 0.25) * 0.22,
-        1.64 + Math.sin(this.elapsed * 0.6) * 0.03,
-        6.6
-      );
-      this.camera.rotation.set(-0.02, Math.sin(this.elapsed * 0.2) * 0.06, 0);
+      // Dedicated full-screen Start Game Menu is opaque; keep 3D scene dormant until the player enters
+      return;
     } else if (this.phase === 'gameover' || this.phase === 'victory') {
       this.audio.update(dt, false, 0, true);
     }

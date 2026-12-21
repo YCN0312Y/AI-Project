@@ -70,8 +70,10 @@ export class UIManager {
   private readonly interactPrompt: HTMLElement;
   private readonly messageToast: HTMLElement;
   private readonly muteBtn: HTMLButtonElement;
+  private readonly titleMuteBtn: HTMLButtonElement | null;
   private readonly debugExploreBtn: HTMLButtonElement | null;
   private readonly debugLightBtn: HTMLButtonElement | null;
+  private startFadeTimer: number | null = null;
 
   private readonly touchVeilBtn: HTMLButtonElement;
   private readonly touchInteractBtn: HTMLButtonElement;
@@ -130,6 +132,7 @@ export class UIManager {
     this.interactPrompt = document.getElementById('interact-prompt')!;
     this.messageToast = document.getElementById('message-toast')!;
     this.muteBtn = document.getElementById('btn-mute') as HTMLButtonElement;
+    this.titleMuteBtn = document.getElementById('btn-title-mute') as HTMLButtonElement | null;
     this.debugExploreBtn = document.getElementById('btn-debug-explore') as HTMLButtonElement | null;
     this.debugLightBtn = document.getElementById('btn-debug-light') as HTMLButtonElement | null;
 
@@ -208,6 +211,8 @@ export class UIManager {
     btnPauseRestart.addEventListener('click', () => callbacks.onRestart());
     btnRestart.addEventListener('click', () => callbacks.onRestart());
     document.getElementById('btn-quit')?.addEventListener('click', () => callbacks.onQuit());
+    document.getElementById('btn-pause-title')?.addEventListener('click', () => callbacks.onQuit());
+    document.getElementById('btn-victory-title')?.addEventListener('click', () => callbacks.onQuit());
     document.getElementById('btn-tutorial')?.addEventListener('click', () => callbacks.onOpenTutorial(true));
     document.getElementById('btn-pause-tutorial')?.addEventListener('click', () => callbacks.onOpenTutorial(false));
     const btnHudTut = document.getElementById('btn-hud-tutorial');
@@ -266,11 +271,15 @@ export class UIManager {
       this.rotatePrompt.classList.add('hidden');
     });
 
-    this.muteBtn.addEventListener('click', (e) => {
+    const toggleMute = (e: Event) => {
       e.stopPropagation();
       const muted = callbacks.onToggleMute();
-      this.muteBtn.textContent = muted ? '音效：关' : '音效：开';
-    });
+      const label = muted ? '音效：关' : '音效：开';
+      this.muteBtn.textContent = label;
+      if (this.titleMuteBtn) this.titleMuteBtn.textContent = label;
+    };
+    this.muteBtn.addEventListener('click', toggleMute);
+    this.titleMuteBtn?.addEventListener('click', toggleMute);
 
     const btnFullscreen = document.getElementById('btn-fullscreen') as HTMLButtonElement | null;
     if (btnFullscreen) {
@@ -402,7 +411,24 @@ export class UIManager {
     if (phase !== 'EVACUATION') {
       this.evacVeilAlert.classList.add('hidden');
     }
-    this.startScreen.classList.toggle('hidden', phase !== 'title');
+
+    const isTitle = phase === 'title';
+    document.body.classList.toggle('on-title', isTitle);
+    if (this.startFadeTimer !== null) {
+      window.clearTimeout(this.startFadeTimer);
+      this.startFadeTimer = null;
+    }
+    if (isTitle) {
+      this.startScreen.classList.remove('hidden', 'entering');
+    } else if (!this.startScreen.classList.contains('hidden')) {
+      this.startScreen.classList.add('entering');
+      this.startFadeTimer = window.setTimeout(() => {
+        this.startScreen.classList.add('hidden');
+        this.startScreen.classList.remove('entering');
+        this.startFadeTimer = null;
+      }, 540);
+    }
+
     this.pauseScreen.classList.toggle('hidden', phase !== 'paused');
     this.gameoverScreen.classList.toggle('hidden', phase !== 'gameover');
     this.victoryScreen.classList.toggle('hidden', phase !== 'victory');

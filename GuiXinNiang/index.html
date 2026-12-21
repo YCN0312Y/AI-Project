@@ -138,29 +138,54 @@
         </div>
       </div>
 
-      <!-- Title / Start Screen -->
-      <div id="start-screen" class="overlay-screen">
-        <div class="title-card">
-          <div class="seal-mark">冥婚 · 沈府</div>
-          <h1 class="game-title">鬼 新 娘</h1>
-          <p class="game-subtitle">GHOST BRIDE · 民国中式恐怖</p>
-          <p class="story-intro">
-            子夜青雾封宅，朱漆门槛之内灯笼摇曳。<br />
-            披上红盖头可窥见墙上阴界血字，却会令同化值持续攀升……
-          </p>
-          <div class="controls-summary" id="controls-summary">
-            <div><strong>PC 端：</strong>WASD 移动 · Space 跳跃 · 鼠标视角 · F 红盖头 · E 交互 · Shift 屏息</div>
-            <div><strong>手机端：</strong>左半屏摇杆 · 右半屏转视角 · 右下角红盖头 / 交互 / 屏息 / 跳跃</div>
+      <!-- Full-Screen Dedicated Chinese Horror Start Game Menu -->
+      <div id="start-screen" class="start-screen">
+        <!-- Full-bleed atmospheric Ghost Bride hero artwork (1:1 aspect, zero 3D scene bleed-through) -->
+        <div class="start-backdrop" aria-hidden="true">
+          <div class="start-hero-art"></div>
+          <div class="start-mist-mask"></div>
+          <div class="start-top-trim"></div>
+          <div class="start-lantern start-lantern-left"><span>囍</span></div>
+          <div class="start-lantern start-lantern-right"><span>囍</span></div>
+          <div class="start-embers">
+            <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
           </div>
-          <div class="btn-row">
-            <button id="btn-start" class="primary-btn" type="button">开始游戏</button>
-            <button id="btn-tutorial" class="secondary-btn tut-entry-btn" type="button">
-              新手教程
-              <span class="tut-new-badge" id="tut-new-badge">必看</span>
-            </button>
-            <!-- DEV_ONLY_START -->
-            <button id="btn-start-explore" class="secondary-btn" type="button">浏览地图（无鬼）</button>
-            <!-- DEV_ONLY_END -->
+          <div class="start-vertical-seal">子夜启门 · 莫望鬼轿</div>
+        </div>
+
+        <div class="start-content">
+          <div class="start-menu-panel">
+            <div class="seal-mark start-seal">青槐村 · 冥婚旧事</div>
+            <h1 class="start-game-title">鬼 新 娘</h1>
+            <p class="start-game-subtitle">G H O S T &nbsp; B R I D E</p>
+            <div class="start-divider" aria-hidden="true"></div>
+            <p class="start-tagline">
+              子夜青雾封宅，朱漆门槛之内红烛摇曳。<br />
+              披上红盖头窥破虚妄，寻回三件信物——切记，<strong>逃离时莫回头</strong>。
+            </p>
+
+            <div class="start-actions">
+              <button id="btn-start" class="start-primary-btn" type="button">
+                <span class="start-btn-label">开 始 游 戏</span>
+                <span class="start-btn-sub">踏入沈府老宅</span>
+              </button>
+
+              <div class="start-secondary-row">
+                <button id="btn-tutorial" class="start-sub-btn tut-entry-btn" type="button">
+                  新手教程
+                  <span class="tut-new-badge" id="tut-new-badge">必看</span>
+                </button>
+                <button id="btn-title-mute" class="start-sub-btn" type="button">音效：开</button>
+                <!-- DEV_ONLY_START -->
+                <button id="btn-start-explore" class="start-sub-btn start-dev-btn" type="button">浏览地图</button>
+                <!-- DEV_ONLY_END -->
+              </div>
+            </div>
+
+            <div class="start-footer-hint" id="controls-summary">
+              <span>PC：WASD 移动 · Space 跳跃 · F 红盖头 · E 交互 · Shift 屏息</span>
+              <span>手机：左半屏摇杆 · 右半屏转视角 · 右下角盖头 / 交互 / 屏息</span>
+            </div>
           </div>
         </div>
       </div>
@@ -174,6 +199,7 @@
             <button id="btn-resume" class="primary-btn" type="button">继续探索</button>
             <button id="btn-pause-tutorial" class="secondary-btn" type="button">新手教程</button>
             <button id="btn-pause-restart" class="secondary-btn" type="button">重新开始</button>
+            <button id="btn-pause-title" class="secondary-btn" type="button">返回主界面</button>
           </div>
         </div>
       </div>
@@ -229,7 +255,10 @@
             身后的沈宅与唢呐长音渐渐湮没在青雾深处，你成功逃离了青槐村！
           </p>
           <div class="victory-stats" id="victory-stats">逃脱耗时：00:00</div>
-          <button id="btn-victory-restart" class="primary-btn" type="button">再玩一次</button>
+          <div class="btn-row">
+            <button id="btn-victory-restart" class="primary-btn" type="button">再玩一次</button>
+            <button id="btn-victory-title" class="secondary-btn" type="button">返回主界面</button>
+          </div>
         </div>
       </div>
 
