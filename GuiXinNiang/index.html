@@ -86,7 +86,7 @@
           <div class="hud-top-right-btns">
             <button id="btn-hud-tutorial" class="icon-btn" type="button" title="新手教程">教程</button>
             <button id="btn-fullscreen" class="icon-btn" type="button" title="切换全屏">全屏</button>
-            <button id="btn-mute" class="icon-btn" type="button" title="静音切换">音效：开</button>
+            <button id="btn-hud-settings" class="icon-btn" type="button" title="游戏设置">⚙ 设置</button>
           </div>
           <div class="pc-hint" id="pc-hint">
             <span>WASD 移动</span>
@@ -175,6 +175,7 @@
                   新手教程
                   <span class="tut-new-badge" id="tut-new-badge">必看</span>
                 </button>
+                <button id="btn-title-fullscreen" class="start-sub-btn" type="button">全屏</button>
                 <button id="btn-title-mute" class="start-sub-btn" type="button">音效：开</button>
                 <!-- DEV_ONLY_START -->
                 <button id="btn-start-explore" class="start-sub-btn start-dev-btn" type="button">浏览地图</button>
@@ -197,9 +198,53 @@
           <p class="story-intro">点击下方按钮重新锁定视角并继续探索老宅。</p>
           <div class="btn-row">
             <button id="btn-resume" class="primary-btn" type="button">继续探索</button>
+            <button id="btn-pause-settings" class="secondary-btn" type="button">游戏设置</button>
             <button id="btn-pause-tutorial" class="secondary-btn" type="button">新手教程</button>
             <button id="btn-pause-restart" class="secondary-btn" type="button">重新开始</button>
             <button id="btn-pause-title" class="secondary-btn" type="button">返回主界面</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- In-Game Settings Modal (Audio Toggle, Master Volume & Fullscreen) -->
+      <div id="settings-screen" class="overlay-screen hidden">
+        <div class="title-card settings-card">
+          <button id="btn-settings-close" class="tut-close-btn" type="button" aria-label="关闭设置">✕</button>
+          <div class="seal-mark">沈府 · 选项</div>
+          <h2 class="overlay-heading settings-heading">游 戏 设 置</h2>
+
+          <div class="settings-list">
+            <div class="settings-row">
+              <div class="settings-label-group">
+                <span class="settings-label">游戏音效</span>
+                <span class="settings-desc" id="settings-sound-desc">阴乐、鬼新娘语音、铃铛与环境声</span>
+              </div>
+              <button id="btn-settings-mute" class="settings-switch on" type="button" role="switch" aria-checked="true">
+                <span class="switch-track"><span class="switch-thumb"></span></span>
+                <span class="switch-text" id="settings-mute-text">开启</span>
+              </button>
+            </div>
+
+            <div class="settings-row">
+              <div class="settings-label-group">
+                <span class="settings-label">主音量</span>
+                <span class="settings-desc" id="settings-vol-value">100%</span>
+              </div>
+              <input id="settings-vol-slider" class="settings-slider" type="range" min="0" max="100" step="5" value="100" aria-label="主音量" />
+            </div>
+
+            <div class="settings-row" id="settings-fullscreen-row">
+              <div class="settings-label-group">
+                <span class="settings-label">画面模式</span>
+                <span class="settings-desc">沉浸全屏显示</span>
+              </div>
+              <button id="btn-settings-fullscreen" class="secondary-btn settings-inline-btn" type="button">全屏</button>
+            </div>
+          </div>
+
+          <div class="btn-row settings-footer-btns">
+            <button id="btn-settings-resume" class="primary-btn" type="button">继续探索</button>
+            <button id="btn-settings-title" class="secondary-btn" type="button">返回主界面</button>
           </div>
         </div>
       </div>

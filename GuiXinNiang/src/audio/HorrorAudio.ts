@@ -73,6 +73,7 @@ export class HorrorAudio {
 
   private isUnlocked = false;
   private isMuted = false;
+  private masterVolume = 1.0;
   private heartbeatTimer = 0.2;
 
   // 3D HRTF spatial audio chain attached to the Ghost Bride's live world position
@@ -134,7 +135,7 @@ export class HorrorAudio {
     if (!this.ctx) {
       this.ctx = new AudioCtx();
       this.masterGain = this.ctx.createGain();
-      this.masterGain.gain.value = this.isMuted ? 0 : 1.0;
+      this.masterGain.gain.value = this.isMuted ? 0 : this.masterVolume;
 
       // Soft master limiter so boosted eerie ghost voices stay loud & clear without clipping
       const limiter = this.ctx.createDynamicsCompressor();
@@ -187,15 +188,34 @@ export class HorrorAudio {
       this.stopPatrolVoice();
     }
     if (this.masterGain && this.ctx) {
-      this.masterGain.gain.setTargetAtTime(muted ? 0 : 1.0, this.ctx.currentTime, 0.08);
+      this.masterGain.gain.setTargetAtTime(muted ? 0 : this.masterVolume, this.ctx.currentTime, 0.08);
     }
     if (this.guiLaiFallbackEl) {
       this.guiLaiFallbackEl.muted = muted;
+      this.guiLaiFallbackEl.volume = this.masterVolume;
     }
   }
 
   public getMuted(): boolean {
     return this.isMuted;
+  }
+
+  public setVolume(vol: number): void {
+    this.masterVolume = Math.max(0, Math.min(1, vol));
+    if (this.masterVolume > 0 && this.isMuted) {
+      this.isMuted = false;
+    }
+    if (this.masterGain && this.ctx) {
+      this.masterGain.gain.setTargetAtTime(this.isMuted ? 0 : this.masterVolume, this.ctx.currentTime, 0.05);
+    }
+    if (this.guiLaiFallbackEl) {
+      this.guiLaiFallbackEl.muted = this.isMuted;
+      this.guiLaiFallbackEl.volume = this.masterVolume;
+    }
+  }
+
+  public getVolume(): number {
+    return this.masterVolume;
   }
 
   private createNoiseBuffer(ctx: AudioContext, durationSec: number): AudioBuffer {

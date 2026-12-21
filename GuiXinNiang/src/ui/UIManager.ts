@@ -9,11 +9,14 @@ export interface UICallbacks {
   onQuit: () => void;
   onOpenTutorial: (fromTitle: boolean) => void;
   onTutorialClosed: () => void;
+  onOpenSettings: () => void;
+  onSettingsClosed: (resumeImmediately: boolean) => void;
   onToggleVeil: () => void;
   onInteract: () => void;
   onJump: () => void;
   onHoldBreathChange: (holding: boolean) => void;
   onToggleMute: () => boolean;
+  onSetVolume: (vol: number) => { muted: boolean; volume: number };
   onDebugEvacuation: () => void;
   onToggleExploreMode: () => void;
   onToggleInspectLight: () => void;
@@ -33,6 +36,7 @@ export class UIManager {
 
   private readonly startScreen: HTMLElement;
   private readonly pauseScreen: HTMLElement;
+  private readonly settingsScreen: HTMLElement;
   private readonly gameoverScreen: HTMLElement;
   private readonly victoryScreen: HTMLElement;
   private readonly rotatePrompt: HTMLElement;
@@ -69,11 +73,15 @@ export class UIManager {
   private readonly crosshair: HTMLElement;
   private readonly interactPrompt: HTMLElement;
   private readonly messageToast: HTMLElement;
-  private readonly muteBtn: HTMLButtonElement;
   private readonly titleMuteBtn: HTMLButtonElement | null;
+  private readonly settingsMuteBtn: HTMLButtonElement | null;
+  private readonly settingsMuteText: HTMLElement | null;
+  private readonly settingsVolSlider: HTMLInputElement | null;
+  private readonly settingsVolValue: HTMLElement | null;
   private readonly debugExploreBtn: HTMLButtonElement | null;
   private readonly debugLightBtn: HTMLButtonElement | null;
   private startFadeTimer: number | null = null;
+  private _settingsOpen = false;
 
   private readonly touchVeilBtn: HTMLButtonElement;
   private readonly touchInteractBtn: HTMLButtonElement;
@@ -96,6 +104,7 @@ export class UIManager {
 
     this.startScreen = document.getElementById('start-screen')!;
     this.pauseScreen = document.getElementById('pause-screen')!;
+    this.settingsScreen = document.getElementById('settings-screen')!;
     this.gameoverScreen = document.getElementById('gameover-screen')!;
     this.victoryScreen = document.getElementById('victory-screen')!;
     this.rotatePrompt = document.getElementById('rotate-prompt')!;
@@ -131,8 +140,11 @@ export class UIManager {
     this.crosshair = document.getElementById('crosshair')!;
     this.interactPrompt = document.getElementById('interact-prompt')!;
     this.messageToast = document.getElementById('message-toast')!;
-    this.muteBtn = document.getElementById('btn-mute') as HTMLButtonElement;
     this.titleMuteBtn = document.getElementById('btn-title-mute') as HTMLButtonElement | null;
+    this.settingsMuteBtn = document.getElementById('btn-settings-mute') as HTMLButtonElement | null;
+    this.settingsMuteText = document.getElementById('settings-mute-text');
+    this.settingsVolSlider = document.getElementById('settings-vol-slider') as HTMLInputElement | null;
+    this.settingsVolValue = document.getElementById('settings-vol-value');
     this.debugExploreBtn = document.getElementById('btn-debug-explore') as HTMLButtonElement | null;
     this.debugLightBtn = document.getElementById('btn-debug-light') as HTMLButtonElement | null;
 
@@ -215,12 +227,47 @@ export class UIManager {
     document.getElementById('btn-victory-title')?.addEventListener('click', () => callbacks.onQuit());
     document.getElementById('btn-tutorial')?.addEventListener('click', () => callbacks.onOpenTutorial(true));
     document.getElementById('btn-pause-tutorial')?.addEventListener('click', () => callbacks.onOpenTutorial(false));
+    document.getElementById('btn-pause-settings')?.addEventListener('click', () => callbacks.onOpenSettings());
     const btnHudTut = document.getElementById('btn-hud-tutorial');
     btnHudTut?.addEventListener('touchstart', (e) => e.stopPropagation());
     btnHudTut?.addEventListener('click', (e) => {
       e.stopPropagation();
       callbacks.onOpenTutorial(false);
     });
+    const btnHudSettings = document.getElementById('btn-hud-settings');
+    btnHudSettings?.addEventListener('touchstart', (e) => e.stopPropagation());
+    btnHudSettings?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      callbacks.onOpenSettings();
+    });
+
+    // Settings modal close / resume / return to title
+    document.getElementById('btn-settings-close')?.addEventListener('click', () => {
+      this.closeSettings();
+      callbacks.onSettingsClosed(this.isTouchDevice);
+    });
+    document.getElementById('btn-settings-resume')?.addEventListener('click', () => {
+      this.closeSettings();
+      callbacks.onSettingsClosed(true);
+    });
+    document.getElementById('btn-settings-title')?.addEventListener('click', () => {
+      this.closeSettings();
+      callbacks.onQuit();
+    });
+    this.settingsScreen.addEventListener('click', (e) => {
+      if (e.target === this.settingsScreen) {
+        this.closeSettings();
+        callbacks.onSettingsClosed(this.isTouchDevice);
+      }
+    });
+    window.addEventListener('keydown', (e) => {
+      if (this._settingsOpen && e.code === 'Escape') {
+        e.preventDefault();
+        this.closeSettings();
+        callbacks.onSettingsClosed(false);
+      }
+    });
+
     btnVictoryRestart.addEventListener('click', () => callbacks.onRestart());
 
     btnDebugEvac?.addEventListener('touchstart', (e) => {
@@ -271,52 +318,87 @@ export class UIManager {
       this.rotatePrompt.classList.add('hidden');
     });
 
+    const syncAudioUI = (muted: boolean, volPercent?: number) => {
+      if (this.titleMuteBtn) {
+        this.titleMuteBtn.textContent = muted ? '音效：关' : '音效：开';
+      }
+      if (this.settingsMuteBtn) {
+        this.settingsMuteBtn.classList.toggle('on', !muted);
+        this.settingsMuteBtn.setAttribute('aria-checked', String(!muted));
+      }
+      if (this.settingsMuteText) {
+        this.settingsMuteText.textContent = muted ? '静音' : '开启';
+      }
+      if (typeof volPercent === 'number') {
+        if (this.settingsVolSlider) this.settingsVolSlider.value = String(volPercent);
+        if (this.settingsVolValue) this.settingsVolValue.textContent = muted ? '已静音' : `${volPercent}%`;
+      } else if (this.settingsVolValue && this.settingsVolSlider) {
+        this.settingsVolValue.textContent = muted ? '已静音' : `${this.settingsVolSlider.value}%`;
+      }
+    };
+
     const toggleMute = (e: Event) => {
       e.stopPropagation();
       const muted = callbacks.onToggleMute();
-      const label = muted ? '音效：关' : '音效：开';
-      this.muteBtn.textContent = label;
-      if (this.titleMuteBtn) this.titleMuteBtn.textContent = label;
+      syncAudioUI(muted);
     };
-    this.muteBtn.addEventListener('click', toggleMute);
     this.titleMuteBtn?.addEventListener('click', toggleMute);
+    this.settingsMuteBtn?.addEventListener('click', toggleMute);
+    this.settingsVolSlider?.addEventListener('input', () => {
+      const pct = Number(this.settingsVolSlider?.value ?? 100);
+      const res = callbacks.onSetVolume(pct / 100);
+      syncAudioUI(res.muted, Math.round(res.volume * 100));
+    });
 
-    const btnFullscreen = document.getElementById('btn-fullscreen') as HTMLButtonElement | null;
-    if (btnFullscreen) {
-      const docEl = document.documentElement as HTMLElement & {
-        webkitRequestFullscreen?: () => Promise<void>;
-      };
-      const doc = document as Document & {
-        webkitExitFullscreen?: () => Promise<void>;
-        webkitFullscreenElement?: Element | null;
-      };
-      const canFullscreen = Boolean(docEl.requestFullscreen || docEl.webkitRequestFullscreen);
-      if (!canFullscreen) {
-        btnFullscreen.classList.add('hidden');
-      } else {
-        const syncFsLabel = () => {
-          const isFs = Boolean(document.fullscreenElement || doc.webkitFullscreenElement);
-          btnFullscreen.textContent = isFs ? '退出全屏' : '全屏';
-        };
-        document.addEventListener('fullscreenchange', syncFsLabel);
-        btnFullscreen.addEventListener('touchstart', (e) => e.stopPropagation());
-        btnFullscreen.addEventListener('click', async (e) => {
-          e.stopPropagation();
-          try {
-            const isFs = Boolean(document.fullscreenElement || doc.webkitFullscreenElement);
-            if (isFs) {
-              if (document.exitFullscreen) await document.exitFullscreen();
-              else if (doc.webkitExitFullscreen) await doc.webkitExitFullscreen();
-            } else {
-              if (docEl.requestFullscreen) await docEl.requestFullscreen();
-              else if (docEl.webkitRequestFullscreen) await docEl.webkitRequestFullscreen();
-            }
-          } catch {
-            // Ignore browser fullscreen denial
-          }
-          syncFsLabel();
+    // Unified Fullscreen toggle synced across Start Screen, HUD, and Settings Modal
+    const fsBtns = [
+      document.getElementById('btn-fullscreen') as HTMLButtonElement | null,
+      document.getElementById('btn-title-fullscreen') as HTMLButtonElement | null,
+      document.getElementById('btn-settings-fullscreen') as HTMLButtonElement | null,
+    ].filter((b): b is HTMLButtonElement => Boolean(b));
+    const settingsFsRow = document.getElementById('settings-fullscreen-row');
+
+    const docEl = document.documentElement as HTMLElement & {
+      webkitRequestFullscreen?: () => Promise<void>;
+    };
+    const doc = document as Document & {
+      webkitExitFullscreen?: () => Promise<void>;
+      webkitFullscreenElement?: Element | null;
+    };
+    const canFullscreen = Boolean(docEl.requestFullscreen || docEl.webkitRequestFullscreen);
+    if (!canFullscreen) {
+      fsBtns.forEach((b) => b.classList.add('hidden'));
+      settingsFsRow?.classList.add('hidden');
+    } else {
+      const syncFsLabel = () => {
+        const isFs = Boolean(document.fullscreenElement || doc.webkitFullscreenElement);
+        const label = isFs ? '退出全屏' : '全屏';
+        fsBtns.forEach((b) => {
+          b.textContent = label;
         });
-      }
+      };
+      document.addEventListener('fullscreenchange', syncFsLabel);
+      document.addEventListener('webkitfullscreenchange', syncFsLabel);
+      const onFsClick = async (e: Event) => {
+        e.stopPropagation();
+        try {
+          const isFs = Boolean(document.fullscreenElement || doc.webkitFullscreenElement);
+          if (isFs) {
+            if (document.exitFullscreen) await document.exitFullscreen();
+            else if (doc.webkitExitFullscreen) await doc.webkitExitFullscreen();
+          } else {
+            if (docEl.requestFullscreen) await docEl.requestFullscreen();
+            else if (docEl.webkitRequestFullscreen) await docEl.webkitRequestFullscreen();
+          }
+        } catch {
+          // Ignore browser fullscreen denial
+        }
+        syncFsLabel();
+      };
+      fsBtns.forEach((b) => {
+        b.addEventListener('touchstart', (e) => e.stopPropagation());
+        b.addEventListener('click', onFsClick);
+      });
     }
 
     // Touch action buttons (prevent canvas touch look/joystick interference)
@@ -406,7 +488,36 @@ export class UIManager {
     this.checkOrientation();
   }
 
+  public get isSettingsOpen(): boolean {
+    return this._settingsOpen;
+  }
+
+  public openSettings(muted: boolean, volume: number): void {
+    this._settingsOpen = true;
+    const pct = Math.round(volume * 100);
+    if (this.settingsMuteBtn) {
+      this.settingsMuteBtn.classList.toggle('on', !muted);
+      this.settingsMuteBtn.setAttribute('aria-checked', String(!muted));
+    }
+    if (this.settingsMuteText) {
+      this.settingsMuteText.textContent = muted ? '静音' : '开启';
+    }
+    if (this.settingsVolSlider) {
+      this.settingsVolSlider.value = String(pct);
+    }
+    if (this.settingsVolValue) {
+      this.settingsVolValue.textContent = muted ? '已静音' : `${pct}%`;
+    }
+    this.settingsScreen.classList.remove('hidden');
+  }
+
+  public closeSettings(): void {
+    this._settingsOpen = false;
+    this.settingsScreen.classList.add('hidden');
+  }
+
   public setPhase(phase: GamePhase): void {
+    this.closeSettings();
     this.hud.classList.remove('bride-closeup');
     if (phase !== 'EVACUATION') {
       this.evacVeilAlert.classList.add('hidden');

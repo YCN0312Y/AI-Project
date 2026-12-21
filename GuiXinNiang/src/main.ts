@@ -142,6 +142,8 @@ class GhostBrideGame {
       onQuit: () => this.quitToTitle(),
       onOpenTutorial: (fromTitle) => this.openTutorial(fromTitle),
       onTutorialClosed: () => this.handleTutorialClosed(),
+      onOpenSettings: () => this.openSettings(),
+      onSettingsClosed: (resumeNow) => this.handleSettingsClosed(resumeNow),
       onToggleVeil: () => this.handleToggleVeil(),
       onInteract: () => this.handleInteract(),
       onJump: () => this.controller.triggerJump(),
@@ -150,6 +152,10 @@ class GhostBrideGame {
         const next = !this.audio.getMuted();
         this.audio.setMuted(next);
         return next;
+      },
+      onSetVolume: (vol) => {
+        this.audio.setVolume(vol);
+        return { muted: this.audio.getMuted(), volume: this.audio.getVolume() };
       },
       onDebugEvacuation: () => this.triggerDebugEvacuation(),
       onToggleExploreMode: () => this.toggleExploreMode(),
@@ -536,8 +542,26 @@ class GhostBrideGame {
     }
   }
 
+  private openSettings(): void {
+    if (this.capture.active) return;
+    if (this.phase === 'playing' || this.phase === 'EVACUATION') {
+      this.phaseBeforePause = this.phase;
+      this.phase = 'paused';
+      this.controller.active = false;
+      this.controller.exitPointerLock();
+      this.ui.setPhase('paused');
+    }
+    this.ui.openSettings(this.audio.getMuted(), this.audio.getVolume());
+  }
+
+  private handleSettingsClosed(resumeImmediately: boolean): void {
+    if (this.phase === 'paused' && resumeImmediately) {
+      this.resumeGame();
+    }
+  }
+
   private togglePause(): void {
-    if (this.capture.active || this.ui.tutorial.visible) return;
+    if (this.capture.active || this.ui.tutorial.visible || this.ui.isSettingsOpen) return;
     if (
       (this.phase === 'playing' || this.phase === 'EVACUATION') &&
       !this.evacuation.isSequenceLocked()

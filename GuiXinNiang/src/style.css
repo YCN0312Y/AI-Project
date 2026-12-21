@@ -1199,7 +1199,7 @@ body.touch-mode #message-toast {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  width: min(360px, 100%);
+  width: min(390px, 100%);
   margin-bottom: 24px;
 }
 
@@ -1272,16 +1272,17 @@ body.touch-mode #message-toast {
 }
 
 .start-sub-btn {
-  flex: 1 1 110px;
+  flex: 1 1 92px;
   font-family: inherit;
-  font-size: 14px;
-  letter-spacing: 0.16em;
-  text-indent: 0.16em;
-  padding: 11px 14px;
+  font-size: 13px;
+  letter-spacing: 0.14em;
+  text-indent: 0.14em;
+  padding: 11px 10px;
   color: #efe2c8;
   background: rgba(16, 10, 12, 0.78);
   border: 1px solid rgba(208, 166, 86, 0.45);
   cursor: pointer;
+  white-space: nowrap;
   transition: background-color 0.18s ease, border-color 0.18s ease, transform 0.1s ease;
 }
 
@@ -1774,6 +1775,128 @@ body.touch-mode #message-toast {
   cursor: not-allowed;
 }
 
+/* =========================================================
+   In-Game Settings Modal (游戏设置弹窗)
+   ========================================================= */
+#settings-screen {
+  z-index: 62;
+  background: rgba(6, 5, 8, 0.86);
+  backdrop-filter: blur(5px);
+}
+
+.settings-card {
+  position: relative;
+  width: min(460px, 92vw);
+  padding: 26px 26px 22px;
+  border-color: rgba(217, 167, 74, 0.58);
+}
+
+.settings-heading {
+  font-size: clamp(22px, 4.5vw, 30px) !important;
+  color: #f6e4bc;
+  margin-bottom: 18px !important;
+}
+
+.settings-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 22px;
+  text-align: left;
+}
+
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 12px 14px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(198, 156, 77, 0.25);
+}
+
+.settings-label-group {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.settings-label {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: #f4e2bc;
+}
+
+.settings-desc {
+  font-size: 11px;
+  color: rgba(222, 214, 196, 0.65);
+}
+
+.settings-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px 6px 8px;
+  background: rgba(18, 14, 16, 0.85);
+  border: 1px solid rgba(198, 156, 77, 0.45);
+  color: #f3e4c4;
+  font-family: inherit;
+  font-size: 13px;
+  letter-spacing: 0.1em;
+  cursor: pointer;
+  transition: border-color 0.18s ease, background-color 0.18s ease;
+}
+
+.settings-switch.on {
+  border-color: rgba(232, 184, 92, 0.78);
+  background: rgba(112, 14, 18, 0.55);
+}
+
+.switch-track {
+  position: relative;
+  width: 36px;
+  height: 20px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.16);
+  transition: background-color 0.2s ease;
+}
+
+.settings-switch.on .switch-track {
+  background: #c81b22;
+}
+
+.switch-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #f6e4bc;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.65);
+  transition: transform 0.2s ease;
+}
+
+.settings-switch.on .switch-thumb {
+  transform: translateX(16px);
+}
+
+.settings-slider {
+  width: 155px;
+  accent-color: #d9262c;
+  cursor: pointer;
+}
+
+.settings-inline-btn {
+  padding: 6px 16px !important;
+  font-size: 13px !important;
+}
+
+.settings-footer-btns {
+  margin-top: 4px;
+}
+
 /* Compact adjustments for landscape mobile screens with small height (prevents ALL HUD overlaps!) */
 @media (max-height: 520px) {
   .hud-top-left {
@@ -1993,6 +2116,25 @@ body.touch-mode #message-toast {
   .start-sub-btn {
     font-size: 12px;
     padding: 7px 10px;
+  }
+  .settings-card {
+    padding: 14px 18px 14px;
+    max-height: 92vh;
+    overflow-y: auto;
+  }
+  .settings-heading {
+    font-size: 18px !important;
+    margin-bottom: 10px !important;
+  }
+  .settings-list {
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .settings-row {
+    padding: 8px 10px;
+  }
+  .settings-label {
+    font-size: 13px;
   }
 }
 
