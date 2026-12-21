@@ -120,6 +120,7 @@ class GhostBrideGame {
       onWardrobeGrab: () => {
         this.audio.playCaughtScreech();
       },
+      isVoicePlaying: () => this.audio.isBrideSpeaking(),
     }, this.mansion.getBrideObstacles());
 
     this.controller = new FirstPersonController(this.camera, this.canvas, {

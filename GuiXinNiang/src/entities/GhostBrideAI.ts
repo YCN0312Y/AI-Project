@@ -38,6 +38,7 @@ export interface BrideCallbacks {
   onWardrobeRoar?: () => number | void;
   onWardrobeThreat?: () => number | void;
   onWardrobeGrab?: () => void;
+  isVoicePlaying?: () => boolean;
 }
 
 function createHoverShadow() {
@@ -1578,29 +1579,37 @@ export class GhostBrideAI {
             this.wardrobeShake = 0.75;
             this.callbacks.onWardrobeSlam?.('rattle');
           }
-          // Phase 2: Furious doorway ROAR at 3.60s — wait for the FULL roar voice clip to finish!
-          if (this.angrySlamStep === 6 && this.angryAnimTime >= 3.6) {
+          // Phase 2: Furious doorway ROAR at 3.60s — wait for any prior voice to finish, then play full roar!
+          if (this.angrySlamStep === 6 && this.angryAnimTime >= 3.6 && !this.callbacks.isVoicePlaying?.()) {
             this.angrySlamStep = 7;
             spot.rattleAmount = 0.7;
             this.wardrobeShake = 0.88;
             const roarDur = this.callbacks.onWardrobeRoar?.();
             const safeRoarDur = typeof roarDur === 'number' && roarDur > 0.5 ? roarDur : 5.5;
-            this.angryRoarEndAt = this.angryAnimTime + Math.max(2.6, safeRoarDur - 0.25);
+            this.angryRoarEndAt = this.angryAnimTime + Math.max(2.6, safeRoarDur);
           }
           // Sustain subtle sonic tremor during peak roar
           if (this.angryAnimTime >= 3.65 && this.angryAnimTime < this.angryRoarEndAt - 0.35) {
             this.wardrobeShake = Math.max(this.wardrobeShake, 0.3);
           }
-          // Phase 3: Only AFTER roar finishes completely -> speak full venomous threat & wait until last word ends!
-          if (this.angrySlamStep === 7 && this.angryAnimTime >= this.angryRoarEndAt + 0.18) {
+          // Phase 3: Only AFTER roar audio has completely finished -> speak full venomous threat!
+          if (
+            this.angrySlamStep === 7 &&
+            this.angryAnimTime >= this.angryRoarEndAt + 0.15 &&
+            !this.callbacks.isVoicePlaying?.()
+          ) {
             this.angrySlamStep = 8;
             const threatDur = this.callbacks.onWardrobeThreat?.();
             const safeThreatDur = typeof threatDur === 'number' && threatDur > 1.0 ? threatDur : 8.8;
             this.angryThreatEndAt = this.angryAnimTime + safeThreatDur + 0.45;
           }
 
-          // Once threat speech is 100% finished -> leave DIRECTLY (returning), skip patrolling empty rooms!
-          if (this.angrySlamStep === 8 && this.angryAnimTime >= this.angryThreatEndAt) {
+          // Once threat audio is 100% finished -> leave DIRECTLY (returning), skip patrolling empty rooms!
+          if (
+            this.angrySlamStep === 8 &&
+            this.angryAnimTime >= this.angryThreatEndAt &&
+            !this.callbacks.isVoicePlaying?.()
+          ) {
             this.targetWardrobe = null;
             this.angryAnimTime = -1;
             this.routeIdx = this.activeRoute.length;

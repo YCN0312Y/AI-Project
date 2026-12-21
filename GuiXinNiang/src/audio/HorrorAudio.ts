@@ -864,12 +864,20 @@ export class HorrorAudio {
     }
   }
 
-  private playLine(key: Line, volume: number, spatial = true): void {
+  /** Returns true while Ghost Bride is actively speaking any voice line or chase laugh. */
+  public isBrideSpeaking(): boolean {
+    return this.patrolVoice !== null || this.laugh !== null;
+  }
+
+  private playLine(key: Line, volume: number, spatial = true, force = false): void {
     const ctx = this.ctx;
     const target = spatial ? this.patrolPanner : this.masterGain;
     if (!ctx || !target || !this.dialogue || ctx.state !== 'running' || this.isMuted) return;
-    this.stopPatrolVoice();
-    this.stopChaseLaugh();
+    if (!force && this.isBrideSpeaking()) return;
+    if (force) {
+      this.stopPatrolVoice();
+      this.stopChaseLaugh();
+    }
     const [offset, length] = lines[key];
     const source = ctx.createBufferSource(), gain = ctx.createGain();
     source.buffer = this.dialogue;
@@ -1003,7 +1011,7 @@ export class HorrorAudio {
   }
 
   public whisperAfterCapture(): void {
-    this.playLine('finally', 1.45, false);
+    this.playLine('finally', 1.45, false, true);
   }
 
   public updateBrideVoice(mood: Mood, omen: number, holding: boolean): void {
@@ -1012,33 +1020,36 @@ export class HorrorAudio {
     const now = ctx.currentTime;
     const previous = this.mood;
     this.mood = mood;
-    this.setAtmosphere(omen > 0 && omen < 10 ? 0.055 : 1);
-    if (omen >= 2 && omen < 5 && this.omenTime < 2) this.playLine('cry', 1.15, false);
+    // Only dim ambient wind after warning music actually begins (no pre-music voice!)
+    this.setAtmosphere(omen >= 5 && omen < 10 ? 0.055 : 1);
     if (omen >= 8 && omen < 10 && this.omenTime < 8) this.playBrideStepChime(0.83, 0, true);
     this.omenTime = omen;
     if (this.isMuted) return;
+
+    // NEVER cut off an ongoing voice line when mood changes! Wait until she finishes speaking.
     if (previous !== mood) {
-      if (previous !== 'silent') this.stopPatrolVoice();
       this.nextPatrolAt = Math.max(this.nextPatrolAt, now + 0.85);
-      if (mood === 'listen') {
-        this.playLine(holding ? 'breath' : this.choose(['hear','inside']), 1.35);
-      } else if (mood === 'found' && now >= this.nextCall) {
-        this.nextCall = now + 6;
-        this.playLine(this.choose(['found','here','run']), 1.55);
-      } else if (mood === 'search' && now >= this.nextSearch) {
-        this.nextSearch = now + 14;
-        this.playLine('heard', 1.35);
-      } else if (mood === 'escape') {
+      if (mood === 'escape') {
         this.nextThreat = now + 0.28;
+      } else if (!this.isBrideSpeaking()) {
+        if (mood === 'listen') {
+          this.playLine(holding ? 'breath' : this.choose(['hear', 'inside']), 1.35);
+        } else if (mood === 'found' && now >= this.nextCall) {
+          this.nextCall = now + 6;
+          this.playLine(this.choose(['found', 'here', 'run']), 1.55);
+        } else if (mood === 'search' && now >= this.nextSearch) {
+          this.nextSearch = now + 14;
+          this.playLine('heard', 1.35);
+        }
       }
     }
-    if (mood === 'escape' && !this.laugh && !this.patrolVoice && now >= this.nextThreat) {
+    if (mood === 'escape' && !this.isBrideSpeaking() && now >= this.nextThreat) {
       this.nextThreat = now + 10;
-      this.playLine(this.choose(['leave','stay','wedding']), 1.5, false);
+      this.playLine(this.choose(['leave', 'stay', 'wedding']), 1.5, false);
     }
-    if (mood !== 'patrol' || this.patrolVoice || now < this.nextPatrolAt) return;
+    if (mood !== 'patrol' || this.isBrideSpeaking() || now < this.nextPatrolAt) return;
     if (this.dialogue && this.patrolIndex++ % 4 !== 0) {
-      this.playLine(this.choose(['veil','marry','night']), 1.35);
+      this.playLine(this.choose(['veil', 'marry', 'night']), 1.35);
       this.nextPatrolAt = now + 17 + Math.random() * 6;
       return;
     }
@@ -1054,7 +1065,7 @@ export class HorrorAudio {
 
   private playOriginalPatrol(): void {
     const ctx = this.ctx;
-    if (!ctx || !this.patrolBuffer || !this.patrolPanner) return;
+    if (!ctx || !this.patrolBuffer || !this.patrolPanner || this.isBrideSpeaking()) return;
     const now = ctx.currentTime;
     const source = ctx.createBufferSource();
     source.buffer = this.patrolBuffer;
