@@ -207,6 +207,7 @@ export class TutorialModal {
       } else if (e.code === 'Escape') {
         e.preventDefault();
         e.stopPropagation();
+        e.stopImmediatePropagation();
         this.close();
       }
     });

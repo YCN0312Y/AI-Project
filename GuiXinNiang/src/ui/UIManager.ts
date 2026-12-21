@@ -227,7 +227,6 @@ export class UIManager {
     document.getElementById('btn-tutorial')?.addEventListener('click', () => callbacks.onOpenTutorial(true));
     document.getElementById('btn-pause-settings')?.addEventListener('click', () => callbacks.onOpenSettings());
     document.getElementById('btn-settings-tutorial')?.addEventListener('click', () => {
-      this.closeSettings();
       callbacks.onOpenTutorial(false);
     });
     const btnHudSettings = document.getElementById('btn-hud-settings');
@@ -257,7 +256,7 @@ export class UIManager {
       }
     });
     window.addEventListener('keydown', (e) => {
-      if (this._settingsOpen && e.code === 'Escape') {
+      if (this._settingsOpen && !this.tutorial.visible && e.code === 'Escape') {
         e.preventDefault();
         this.closeSettings();
         callbacks.onSettingsClosed(false);

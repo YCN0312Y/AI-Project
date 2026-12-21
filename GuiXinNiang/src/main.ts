@@ -535,6 +535,8 @@ class GhostBrideGame {
   }
 
   private handleTutorialClosed(): void {
+    // If opened from Settings modal, stay right in the Settings screen!
+    if (this.ui.isSettingsOpen) return;
     // On mobile (no ESC pause needed), closing mid-game tutorial can resume immediately;
     // on PC, staying on pause screen lets player click "继续探索" to re-lock pointer cleanly.
     if (this.phase === 'paused' && this.controller.isTouchDevice) {
