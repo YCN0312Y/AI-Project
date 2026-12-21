@@ -579,34 +579,62 @@ export class HorrorAudio {
   }
 
   /**
-   * Heavy furious wooden cabinet slam / door-rip bang when Ghost Bride remembers or breaches a wardrobe!
+   * Realistic wooden door impact + long fingernails-gouging-wood scrape (angry_mark)
+   * or violent double-door rip bang (breaching).
    */
   public playWardrobeSlam(breaching: boolean): void {
     if (!this.ctx || !this.masterGain || this.isMuted) return;
     const now = this.ctx.currentTime;
 
-    // Deep resonant wooden door thump
-    this.playThump(now, breaching ? 155 : 120, 32, breaching ? 0.36 : 0.28, breaching ? 1.05 : 0.85);
-    if (!breaching) {
-      // Second angry pound 0.22s later when marking the remembered wardrobe
-      this.playThump(now + 0.22, 132, 34, 0.24, 0.78);
-    }
+    // 1. Resonant hollow wooden cabinet door impact thump
+    this.playThump(now, breaching ? 155 : 118, 32, breaching ? 0.36 : 0.22, breaching ? 1.08 : 0.78);
 
-    // Splintering wood creak / violent door swing noise burst
     if (this.noiseBuffer) {
+      // 2. Impact wood crack burst
       const src = this.ctx.createBufferSource();
       src.buffer = this.noiseBuffer;
       const bp = this.ctx.createBiquadFilter();
       bp.type = 'bandpass';
-      bp.frequency.setValueAtTime(breaching ? 680 : 420, now);
-      bp.frequency.exponentialRampToValueAtTime(breaching ? 260 : 180, now + 0.32);
+      bp.frequency.setValueAtTime(breaching ? 680 : 480, now);
+      bp.frequency.exponentialRampToValueAtTime(breaching ? 240 : 190, now + 0.22);
       bp.Q.value = 1.8;
       const g = this.ctx.createGain();
       g.gain.setValueAtTime(0.001, now);
-      g.gain.linearRampToValueAtTime(breaching ? 0.65 : 0.38, now + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+      g.gain.linearRampToValueAtTime(breaching ? 0.68 : 0.34, now + 0.018);
+      g.gain.exponentialRampToValueAtTime(0.001, now + (breaching ? 0.36 : 0.22));
       src.connect(bp).connect(g).connect(this.masterGain);
       src.start(now, Math.random() * 1.5, 0.4);
+
+      // 3. For angry claw-rake: realistic 0.52s sharp nails-raking-down-wood scrape!
+      if (!breaching) {
+        const scratchStart = now + 0.035;
+        const scratchDur = 0.54;
+        const sSrc = this.ctx.createBufferSource();
+        sSrc.buffer = this.noiseBuffer;
+
+        const highScrape = this.ctx.createBiquadFilter();
+        highScrape.type = 'bandpass';
+        highScrape.frequency.setValueAtTime(2450, scratchStart);
+        highScrape.frequency.exponentialRampToValueAtTime(1020, scratchStart + scratchDur);
+        highScrape.Q.value = 5.4;
+
+        const woodBody = this.ctx.createBiquadFilter();
+        woodBody.type = 'bandpass';
+        woodBody.frequency.setValueAtTime(760, scratchStart);
+        woodBody.frequency.exponentialRampToValueAtTime(380, scratchStart + scratchDur);
+        woodBody.Q.value = 3.2;
+
+        const sg = this.ctx.createGain();
+        sg.gain.setValueAtTime(0.001, scratchStart);
+        sg.gain.linearRampToValueAtTime(0.32, scratchStart + 0.06);
+        sg.gain.setValueAtTime(0.26, scratchStart + 0.34);
+        sg.gain.exponentialRampToValueAtTime(0.001, scratchStart + scratchDur);
+
+        sSrc.connect(highScrape).connect(sg);
+        sSrc.connect(woodBody).connect(sg);
+        sg.connect(this.masterGain);
+        sSrc.start(scratchStart, Math.random() * 1.2, scratchDur + 0.05);
+      }
     }
   }
 

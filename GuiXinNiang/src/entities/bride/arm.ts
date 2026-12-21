@@ -205,6 +205,34 @@ export function buildArm(parent: THREE.Group, m: BridePalette, side: Side) {
       mesh.morphTargetInfluences![1] = reach * grasp + (1 - reach) * twitch * 0.78;
     }
   }
+  /**
+   * Direct anatomical arm pose for realistic asymmetric actions (e.g. winding up & raking claws
+   * diagonally down a closed wooden wardrobe door) while keeping silk sleeve drape natural.
+   */
+  function poseScratch(
+    pitch: number,
+    outwardYaw: number,
+    roll: number,
+    elbowFlex: number,
+    wristPitch: number,
+    splay: number,
+    clawCurl: number,
+    shoulderLift = 0
+  ) {
+    shoulder.position.z = clamp(pitch / 2.0, 0, 1) * 0.036;
+    shoulder.position.y = shoulderLift;
+    shoulder.rotation.set(-pitch, side * outwardYaw, side * roll, 'YXZ');
+    elbow.rotation.x = -elbowFlex;
+    elbow.rotation.y = -side * (0.14 + 0.12 * clamp(outwardYaw, -0.4, 0.5));
+    wrist.rotation.set(wristPitch, -side * 0.84, side * 0.2, 'XYZ');
+    const sleeveLift = clamp(pitch / 1.45, 0, 1);
+    for (const mesh of cloth) mesh.morphTargetInfluences![0] = sleeveLift;
+    for (const mesh of digits) {
+      mesh.morphTargetInfluences![0] = clamp(splay, 0, 1);
+      mesh.morphTargetInfluences![1] = clamp(clawCurl, 0, 1);
+    }
+  }
+
   pose(0, 0, 0, 0, 0);
-  return { pose, wrist };
+  return { pose, poseScratch, wrist };
 }
