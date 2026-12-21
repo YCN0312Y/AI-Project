@@ -732,14 +732,14 @@ export function createAntiqueWardrobeModel(): {
   const bloodMarkMat = getWardrobeBloodMarkMaterial();
   const bloodMarkL = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.72), bloodMarkMat);
   bloodMarkL.rotation.y = -Math.PI / 2;
-  bloodMarkL.position.set(-frameT / 2 - 0.022, doorH * 0.62, doorW * 0.56);
+  bloodMarkL.position.set(-0.042, doorH * 0.62, doorW * 0.56);
   bloodMarkL.visible = false;
   doorPivotLeft.add(bloodMarkL);
 
   const bloodMarkR = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.72), bloodMarkMat);
   bloodMarkR.rotation.y = -Math.PI / 2;
   bloodMarkR.scale.x = -1;
-  bloodMarkR.position.set(-frameT / 2 - 0.022, doorH * 0.58, -doorW * 0.56);
+  bloodMarkR.position.set(-0.042, doorH * 0.58, -doorW * 0.56);
   bloodMarkR.visible = false;
   doorPivotRight.add(bloodMarkR);
 
