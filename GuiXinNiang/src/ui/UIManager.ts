@@ -223,15 +223,11 @@ export class UIManager {
     btnPauseRestart.addEventListener('click', () => callbacks.onRestart());
     btnRestart.addEventListener('click', () => callbacks.onRestart());
     document.getElementById('btn-quit')?.addEventListener('click', () => callbacks.onQuit());
-    document.getElementById('btn-pause-title')?.addEventListener('click', () => callbacks.onQuit());
     document.getElementById('btn-victory-title')?.addEventListener('click', () => callbacks.onQuit());
     document.getElementById('btn-tutorial')?.addEventListener('click', () => callbacks.onOpenTutorial(true));
-    document.getElementById('btn-pause-tutorial')?.addEventListener('click', () => callbacks.onOpenTutorial(false));
     document.getElementById('btn-pause-settings')?.addEventListener('click', () => callbacks.onOpenSettings());
-    const btnHudTut = document.getElementById('btn-hud-tutorial');
-    btnHudTut?.addEventListener('touchstart', (e) => e.stopPropagation());
-    btnHudTut?.addEventListener('click', (e) => {
-      e.stopPropagation();
+    document.getElementById('btn-settings-tutorial')?.addEventListener('click', () => {
+      this.closeSettings();
       callbacks.onOpenTutorial(false);
     });
     const btnHudSettings = document.getElementById('btn-hud-settings');
@@ -350,9 +346,8 @@ export class UIManager {
       syncAudioUI(res.muted, Math.round(res.volume * 100));
     });
 
-    // Unified Fullscreen toggle synced across Start Screen, HUD, and Settings Modal
+    // Unified Fullscreen toggle synced across Start Screen and Settings Modal
     const fsBtns = [
-      document.getElementById('btn-fullscreen') as HTMLButtonElement | null,
       document.getElementById('btn-title-fullscreen') as HTMLButtonElement | null,
       document.getElementById('btn-settings-fullscreen') as HTMLButtonElement | null,
     ].filter((b): b is HTMLButtonElement => Boolean(b));

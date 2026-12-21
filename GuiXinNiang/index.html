@@ -84,8 +84,6 @@
 
         <div class="hud-top-right">
           <div class="hud-top-right-btns">
-            <button id="btn-hud-tutorial" class="icon-btn" type="button" title="新手教程">教程</button>
-            <button id="btn-fullscreen" class="icon-btn" type="button" title="切换全屏">全屏</button>
             <button id="btn-hud-settings" class="icon-btn" type="button" title="游戏设置">⚙ 设置</button>
           </div>
           <div class="pc-hint" id="pc-hint">
@@ -196,17 +194,15 @@
         <div class="title-card compact-card">
           <h2 class="overlay-heading">已 暂 停</h2>
           <p class="story-intro">点击下方按钮重新锁定视角并继续探索老宅。</p>
-          <div class="btn-row">
+          <div class="pause-btn-stack">
             <button id="btn-resume" class="primary-btn" type="button">继续探索</button>
-            <button id="btn-pause-settings" class="secondary-btn" type="button">游戏设置</button>
-            <button id="btn-pause-tutorial" class="secondary-btn" type="button">新手教程</button>
             <button id="btn-pause-restart" class="secondary-btn" type="button">重新开始</button>
-            <button id="btn-pause-title" class="secondary-btn" type="button">返回主界面</button>
+            <button id="btn-pause-settings" class="secondary-btn" type="button">游戏设置</button>
           </div>
         </div>
       </div>
 
-      <!-- In-Game Settings Modal (Audio Toggle, Master Volume & Fullscreen) -->
+      <!-- In-Game Settings Modal (Audio Toggle, Master Volume, Fullscreen, Tutorial & Main Menu) -->
       <div id="settings-screen" class="overlay-screen hidden">
         <div class="title-card settings-card">
           <button id="btn-settings-close" class="tut-close-btn" type="button" aria-label="关闭设置">✕</button>
@@ -239,6 +235,14 @@
                 <span class="settings-desc">沉浸全屏显示</span>
               </div>
               <button id="btn-settings-fullscreen" class="secondary-btn settings-inline-btn" type="button">全屏</button>
+            </div>
+
+            <div class="settings-row">
+              <div class="settings-label-group">
+                <span class="settings-label">玩法指南</span>
+                <span class="settings-desc">查看六步图文新手教程</span>
+              </div>
+              <button id="btn-settings-tutorial" class="secondary-btn settings-inline-btn" type="button">新手教程</button>
             </div>
           </div>
 

@@ -1502,6 +1502,22 @@ body.touch-mode #message-toast {
   flex-wrap: wrap;
 }
 
+.pause-btn-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 6px;
+}
+
+.pause-btn-stack .primary-btn,
+.pause-btn-stack .secondary-btn {
+  width: min(240px, 100%);
+  padding: 12px 20px;
+  font-size: 15px;
+}
+
 /* =========================================================
    Mobile Landscape Prompt (横屏游玩提示)
    ========================================================= */
