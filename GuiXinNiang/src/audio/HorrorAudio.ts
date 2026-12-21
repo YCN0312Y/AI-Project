@@ -82,6 +82,7 @@ export class HorrorAudio {
   private swingBell: AudioBuffer | null = null;
   private readonly ringingBells = new Map<AudioBufferSourceNode, GainNode>();
   private patrolPanner: PannerNode | null = null;
+  private patrolFilter: BiquadFilterNode | null = null;
   private patrolBuffer: AudioBuffer | null = null;
   private patrolVoice: PlayingVoice | null = null;
   private nextPatrolAt = 0;
@@ -327,12 +328,23 @@ export class HorrorAudio {
     this.brideBellFilter = filter;
     this.brideBellPanner = panner;
 
-    // Speech carries loud & clear across the hall so every sinister whisper hits hard.
+    // Realistic 3D HRTF voice chain: crisp & loud up close, naturally muffled & directional across rooms!
     this.patrolPanner = ctx.createPanner();
     this.patrolPanner.panningModel = 'HRTF';
     this.patrolPanner.distanceModel = 'inverse';
-    this.patrolPanner.refDistance = 6.5;
-    this.patrolPanner.rolloffFactor = 0.38;
+    this.patrolPanner.refDistance = 2.2;
+    this.patrolPanner.maxDistance = 22;
+    this.patrolPanner.rolloffFactor = 1.35;
+    this.patrolPanner.coneInnerAngle = 360;
+    this.patrolPanner.coneOuterAngle = 360;
+    this.patrolPanner.coneOuterGain = 1;
+
+    this.patrolFilter = ctx.createBiquadFilter();
+    this.patrolFilter.type = 'lowpass';
+    this.patrolFilter.frequency.value = 7800;
+    this.patrolFilter.Q.value = 0.65;
+
+    this.patrolFilter.connect(this.patrolPanner);
     this.patrolPanner.connect(this.masterGain);
   }
 
@@ -384,17 +396,23 @@ export class HorrorAudio {
       if (this.ringingBells.size) this.fadeBells(now);
       return;
     }
-    if (this.patrolVoice && this.patrolPanner) {
-      this.positionSound(this.patrolPanner, bridePos.x, bridePos.y + 1.78, bridePos.z, now);
+    const bx = bridePos.x;
+    const bz = bridePos.z;
+    const voiceY = bridePos.y + 1.72;
+    const dist = Math.hypot(bx - listenerPos.x, voiceY - listenerPos.y, bz - listenerPos.z);
+
+    // Always track Ghost Bride's live 3D head position for ALL voices & laughs (zero stale-position pop!)
+    if (this.patrolPanner && this.patrolFilter) {
+      this.positionSound(this.patrolPanner, bx, voiceY, bz, now);
+      // Distance air/wall absorption: crisp up close (<= 2.5m), eerie & muffled down distant hallways
+      const voiceCutoff = Math.max(1150, Math.min(8200, 8600 - Math.max(0, dist - 2.2) * 560));
+      this.patrolFilter.frequency.setTargetAtTime(voiceCutoff, now, 0.06);
     }
     if (this.brideBellPanner && this.brideBellFilter) {
-      const bx = bridePos.x;
       const by = bridePos.y + 1.45; // Bell source height at her phoenix crown / waist tassels
-      const bz = bridePos.z;
       this.positionSound(this.brideBellPanner, bx, by, bz, now);
 
       // Distance-based air/fog absorption: crisp bright metal up close, muffled eerie bell far away
-      const dist = Math.hypot(bx - listenerPos.x, by - listenerPos.y, bz - listenerPos.z);
       const cutoff = Math.max(1250, 7400 - dist * 420);
       this.brideBellFilter.frequency.setTargetAtTime(cutoff, now, 0.06);
     }
@@ -870,7 +888,7 @@ export class HorrorAudio {
 
   private playLine(key: Line, volume: number, spatial = true, force = false): void {
     const ctx = this.ctx;
-    const target = spatial ? this.patrolPanner : this.masterGain;
+    const target = spatial ? (this.patrolFilter ?? this.patrolPanner) : this.masterGain;
     if (!ctx || !target || !this.dialogue || ctx.state !== 'running' || this.isMuted) return;
     if (!force && this.isBrideSpeaking()) return;
     if (force) {
@@ -946,8 +964,8 @@ export class HorrorAudio {
       const gain = ctx.createGain();
       source.buffer = this.wardrobeThreats;
       source.playbackRate.value = rate;
-      gain.gain.value = 1.62;
-      source.connect(gain).connect(this.masterGain);
+      gain.gain.value = 1.68;
+      source.connect(gain).connect(this.patrolFilter ?? this.patrolPanner ?? this.masterGain);
       this.patrolVoice = { source, gain, startedAt: now, offset };
       this.duckWarning(true);
       source.onended = () => {
@@ -987,8 +1005,8 @@ export class HorrorAudio {
         const gain = ctx.createGain();
         source.buffer = this.wardrobeThreats;
         source.playbackRate.value = rate;
-        gain.gain.value = 1.55;
-        source.connect(gain).connect(this.masterGain);
+        gain.gain.value = 1.62;
+        source.connect(gain).connect(this.patrolFilter ?? this.patrolPanner ?? this.masterGain);
         this.patrolVoice = { source, gain, startedAt: ctx.currentTime, offset };
         this.duckWarning(true);
         source.onended = () => {
@@ -1044,7 +1062,7 @@ export class HorrorAudio {
     }
     if (mood === 'escape' && !this.isBrideSpeaking() && now >= this.nextThreat) {
       this.nextThreat = now + 10;
-      this.playLine(this.choose(['leave', 'stay', 'wedding']), 1.5, false);
+      this.playLine(this.choose(['leave', 'stay', 'wedding']), 1.65, true);
     }
     if (mood !== 'patrol' || this.isBrideSpeaking() || now < this.nextPatrolAt) return;
     if (this.dialogue && this.patrolIndex++ % 4 !== 0) {
@@ -1064,14 +1082,15 @@ export class HorrorAudio {
 
   private playOriginalPatrol(): void {
     const ctx = this.ctx;
-    if (!ctx || !this.patrolBuffer || !this.patrolPanner || this.isBrideSpeaking()) return;
+    const target = this.patrolFilter ?? this.patrolPanner;
+    if (!ctx || !this.patrolBuffer || !target || this.isBrideSpeaking()) return;
     const now = ctx.currentTime;
     const source = ctx.createBufferSource();
     source.buffer = this.patrolBuffer;
     source.playbackRate.value = 0.985 + Math.random() * 0.03;
     const gain = ctx.createGain();
-    gain.gain.value = 1.32;
-    source.connect(gain).connect(this.patrolPanner);
+    gain.gain.value = 1.45;
+    source.connect(gain).connect(target);
     this.patrolVoice = { source, gain, startedAt: now };
     this.duckWarning(true);
     this.nextPatrolAt = now + 19 + Math.random() * 5;
@@ -1117,8 +1136,8 @@ export class HorrorAudio {
     source.buffer = this.laughBuffer;
     source.playbackRate.value = 0.98 + Math.random() * 0.04;
     const gain = ctx.createGain();
-    gain.gain.value = volume;
-    source.connect(gain).connect(this.masterGain);
+    gain.gain.value = 1.55;
+    source.connect(gain).connect(this.patrolFilter ?? this.patrolPanner ?? this.masterGain);
     this.laugh = { source, gain, startedAt: now };
     source.onended = () => {
       source.disconnect();
