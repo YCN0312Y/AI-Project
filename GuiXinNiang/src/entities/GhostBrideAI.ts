@@ -34,7 +34,7 @@ export interface BrideCallbacks {
   onWarningStart: () => void;
   onBrideStepChime: (volume: number) => void;
   onSpotPlayer: () => void;
-  onWardrobeSlam?: (breaching: boolean) => void;
+  onWardrobeSlam?: (mode: 'claw' | 'rattle' | 'rip') => void;
   onWardrobeRoar?: () => void;
   onWardrobeThreat?: () => void;
   onWardrobeGrab?: () => void;
@@ -1523,7 +1523,7 @@ export class GhostBrideAI {
             this.angrySlamStep = 1;
             spot.rattleAmount = 0.95;
             this.wardrobeShake = 0.72;
-            this.callbacks.onWardrobeSlam?.(false);
+            this.callbacks.onWardrobeSlam?.('claw');
             if (spot.bloodMarks) {
               if (spot.bloodMarks[1]) spot.bloodMarks[1].visible = true;
               if (spot.bloodMarks[3]) spot.bloodMarks[3].visible = true;
@@ -1534,7 +1534,7 @@ export class GhostBrideAI {
             this.angrySlamStep = 2;
             spot.rattleAmount = 1.05;
             this.wardrobeShake = 0.8;
-            this.callbacks.onWardrobeSlam?.(false);
+            this.callbacks.onWardrobeSlam?.('claw');
             if (spot.bloodMarks) {
               for (const m of spot.bloodMarks) m.visible = true;
             }
@@ -1544,28 +1544,28 @@ export class GhostBrideAI {
             this.angrySlamStep = 3;
             spot.rattleAmount = 1.15;
             this.wardrobeShake = 0.86;
-            this.callbacks.onWardrobeSlam?.(false);
+            this.callbacks.onWardrobeSlam?.('claw');
           }
           // Slash #4 (Left hand, frantic!) at 1.96s
           if (this.angrySlamStep === 3 && this.angryAnimTime >= 1.96) {
             this.angrySlamStep = 4;
             spot.rattleAmount = 1.22;
             this.wardrobeShake = 0.9;
-            this.callbacks.onWardrobeSlam?.(false);
+            this.callbacks.onWardrobeSlam?.('claw');
           }
           // Slash #5 (Final fierce right slash!) at 2.40s
           if (this.angrySlamStep === 4 && this.angryAnimTime >= 2.4) {
             this.angrySlamStep = 5;
             spot.rattleAmount = 1.28;
             this.wardrobeShake = 0.94;
-            this.callbacks.onWardrobeSlam?.(false);
+            this.callbacks.onWardrobeSlam?.('claw');
           }
-          // Frustrated twin-hand pry rattle at 2.86s & 3.12s (doors won't budge!)
+          // Frustrated twin-hand pry rattle at 2.86s (doors won't budge!)
           if (this.angrySlamStep === 5 && this.angryAnimTime >= 2.86) {
             this.angrySlamStep = 6;
             spot.rattleAmount = 1.35;
             this.wardrobeShake = 0.75;
-            this.callbacks.onWardrobeSlam?.(false);
+            this.callbacks.onWardrobeSlam?.('rattle');
           }
           // Phase 2: Furious doorway ROAR at 3.60s!
           if (this.angrySlamStep === 6 && this.angryAnimTime >= 3.6) {
@@ -1656,7 +1656,7 @@ export class GhostBrideAI {
             if (this.breachStep < 2) {
               this.breachStep = 2;
               this.wardrobeShake = 0.68;
-              this.callbacks.onWardrobeSlam?.(true);
+              this.callbacks.onWardrobeSlam?.('rip');
               this.callbacks.onSpotPlayer();
             }
           } else {

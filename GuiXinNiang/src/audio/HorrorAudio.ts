@@ -24,6 +24,17 @@ const wardrobeThreatLines = {
 } as const;
 type WardrobeThreatKey = keyof typeof wardrobeThreatLines;
 
+const wardrobeFoleyClips = {
+  claw1: [0, 0.6115],
+  claw2: [0.6915, 0.5915],
+  claw3: [1.3631, 0.5315],
+  claw4: [1.9746, 0.5115],
+  claw5: [2.5661, 0.5515],
+  rattle: [3.1977, 0.6915],
+  rip: [3.9692, 0.9115],
+} as const;
+type WardrobeFoleyKey = keyof typeof wardrobeFoleyClips;
+
 export const WARDROBE_THREAT_TEXTS: Record<Exclude<WardrobeThreatKey, 'roar'>, string> = {
   threat1: '“躲在里面……就能活命吗？这口柜子……我记住了……”',
   threat2: '“呵呵……下次你再敢钻进来……我连门带人，一起撕碎……”',
@@ -77,7 +88,9 @@ export class HorrorAudio {
   private nextPatrolAt = 0;
   private dialogue: AudioBuffer | null = null;
   private wardrobeThreats: AudioBuffer | null = null;
+  private wardrobeFoley: AudioBuffer | null = null;
   private threatIndex = 0;
+  private clawFoleyIndex = 0;
   private mood: Mood = 'silent';
   private lastLine: Line | null = null;
   private nextThreat = 0;
@@ -141,6 +154,7 @@ export class HorrorAudio {
       void this.loadBrideClip(this.ctx, new URL('./bride-laugh.mp3', import.meta.url), 'laughBuffer');
       void this.loadBrideClip(this.ctx, new URL('./bride-lines.mp3', import.meta.url), 'dialogue');
       void this.loadBrideClip(this.ctx, new URL('./bride-wardrobe-threats.mp3', import.meta.url), 'wardrobeThreats');
+      void this.loadBrideClip(this.ctx, new URL('./wardrobe-foley.mp3', import.meta.url), 'wardrobeFoley');
       this.startAmbientWind(this.ctx);
       void this.preloadGuiLai();
     }
@@ -595,18 +609,46 @@ export class HorrorAudio {
   }
 
   /**
-   * Realistic wooden door impact + long fingernails-gouging-wood scrape (angry_mark)
-   * or violent double-door rip bang (breaching).
+   * Plays realistic physical-modeling Foley for wardrobe interactions:
+   * - 'claw': 5 distinct variations of hollow wooden-door slap + sharp fingernails ripping wood grain
+   * - 'rattle': frustrated twin-hand wooden door pry & brass-ring rattle
+   * - 'rip': brass latch snap + rusty wooden hinge groan + double doors slamming wide open
    */
-  public playWardrobeSlam(breaching: boolean): void {
+  public playWardrobeSlam(mode: boolean | 'claw' | 'rattle' | 'rip'): void {
     if (!this.ctx || !this.masterGain || this.isMuted) return;
     const now = this.ctx.currentTime;
+    const resolved: 'claw' | 'rattle' | 'rip' =
+      mode === true ? 'rip' : mode === false ? 'claw' : mode;
 
-    // 1. Resonant hollow wooden cabinet door impact thump
+    if (this.wardrobeFoley && this.ctx.state === 'running') {
+      let clipKey: WardrobeFoleyKey;
+      if (resolved === 'claw') {
+        const clawKeys: WardrobeFoleyKey[] = ['claw1', 'claw2', 'claw3', 'claw4', 'claw5'];
+        clipKey = clawKeys[this.clawFoleyIndex % clawKeys.length];
+        this.clawFoleyIndex += 1;
+      } else {
+        clipKey = resolved;
+      }
+      const [offset, length] = wardrobeFoleyClips[clipKey];
+      const src = this.ctx.createBufferSource();
+      const gain = this.ctx.createGain();
+      src.buffer = this.wardrobeFoley;
+      src.playbackRate.value =
+        resolved === 'claw' ? 0.96 + Math.random() * 0.08 : 0.98 + Math.random() * 0.04;
+      gain.gain.value = resolved === 'rip' ? 1.38 : resolved === 'rattle' ? 1.24 : 1.3;
+      src.connect(gain).connect(this.masterGain);
+      src.onended = () => {
+        src.disconnect();
+        gain.disconnect();
+      };
+      src.start(now, offset, length);
+      return;
+    }
+
+    // Fallback synthesis if MP3 is still decoding
+    const breaching = resolved === 'rip';
     this.playThump(now, breaching ? 155 : 118, 32, breaching ? 0.36 : 0.22, breaching ? 1.08 : 0.78);
-
     if (this.noiseBuffer) {
-      // 2. Impact wood crack burst
       const src = this.ctx.createBufferSource();
       src.buffer = this.noiseBuffer;
       const bp = this.ctx.createBiquadFilter();
@@ -620,37 +662,6 @@ export class HorrorAudio {
       g.gain.exponentialRampToValueAtTime(0.001, now + (breaching ? 0.36 : 0.22));
       src.connect(bp).connect(g).connect(this.masterGain);
       src.start(now, Math.random() * 1.5, 0.4);
-
-      // 3. For angry claw-rake: realistic 0.52s sharp nails-raking-down-wood scrape!
-      if (!breaching) {
-        const scratchStart = now + 0.035;
-        const scratchDur = 0.54;
-        const sSrc = this.ctx.createBufferSource();
-        sSrc.buffer = this.noiseBuffer;
-
-        const highScrape = this.ctx.createBiquadFilter();
-        highScrape.type = 'bandpass';
-        highScrape.frequency.setValueAtTime(2450, scratchStart);
-        highScrape.frequency.exponentialRampToValueAtTime(1020, scratchStart + scratchDur);
-        highScrape.Q.value = 5.4;
-
-        const woodBody = this.ctx.createBiquadFilter();
-        woodBody.type = 'bandpass';
-        woodBody.frequency.setValueAtTime(760, scratchStart);
-        woodBody.frequency.exponentialRampToValueAtTime(380, scratchStart + scratchDur);
-        woodBody.Q.value = 3.2;
-
-        const sg = this.ctx.createGain();
-        sg.gain.setValueAtTime(0.001, scratchStart);
-        sg.gain.linearRampToValueAtTime(0.32, scratchStart + 0.06);
-        sg.gain.setValueAtTime(0.26, scratchStart + 0.34);
-        sg.gain.exponentialRampToValueAtTime(0.001, scratchStart + scratchDur);
-
-        sSrc.connect(highScrape).connect(sg);
-        sSrc.connect(woodBody).connect(sg);
-        sg.connect(this.masterGain);
-        sSrc.start(scratchStart, Math.random() * 1.2, scratchDur + 0.05);
-      }
     }
   }
 
@@ -842,7 +853,7 @@ export class HorrorAudio {
   private async loadBrideClip(
     ctx: AudioContext,
     url: URL,
-    key: 'dialogue' | 'wardrobeThreats' | 'patrolBuffer' | 'laughBuffer' | 'softBell' | 'swingBell'
+    key: 'dialogue' | 'wardrobeThreats' | 'wardrobeFoley' | 'patrolBuffer' | 'laughBuffer' | 'softBell' | 'swingBell'
   ): Promise<void> {
     try {
       const response = await fetch(url);

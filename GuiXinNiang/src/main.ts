@@ -106,8 +106,8 @@ class GhostBrideGame {
       onSpotPlayer: () => {
         this.audio.playSpotSting();
       },
-      onWardrobeSlam: (breaching) => {
-        this.audio.playWardrobeSlam(breaching);
+      onWardrobeSlam: (mode) => {
+        this.audio.playWardrobeSlam(mode);
       },
       onWardrobeRoar: () => {
         this.audio.playWardrobeRoar();
