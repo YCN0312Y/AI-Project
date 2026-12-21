@@ -109,6 +109,14 @@ class GhostBrideGame {
       onWardrobeSlam: (breaching) => {
         this.audio.playWardrobeSlam(breaching);
       },
+      onWardrobeRoar: () => {
+        this.audio.playWardrobeRoar();
+        this.ui.triggerGlitchFlash();
+      },
+      onWardrobeThreat: () => {
+        const line = this.audio.playWardrobeThreat();
+        this.ui.showMessage(line, 5600);
+      },
       onWardrobeGrab: () => {
         this.ui.triggerGlitchFlash();
         this.audio.playCaughtScreech();

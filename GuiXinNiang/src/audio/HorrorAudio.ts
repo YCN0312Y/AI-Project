@@ -16,6 +16,19 @@ const lines = {
   finally: [96.1587, 5.2332], // 终于……抓到你了……
   cry: [101.5019, 8.942], // 别躲了……郎君……我来了……呵呵……
 } as const;
+const wardrobeThreatLines = {
+  roar: [0, 5.5697],
+  threat1: [5.6897, 8.7714],
+  threat2: [14.581, 12.2867],
+  threat3: [26.9878, 9.3307],
+} as const;
+type WardrobeThreatKey = keyof typeof wardrobeThreatLines;
+
+export const WARDROBE_THREAT_TEXTS: Record<Exclude<WardrobeThreatKey, 'roar'>, string> = {
+  threat1: '“躲在里面……就能活命吗？这口柜子……我记住了……”',
+  threat2: '“呵呵……下次你再敢钻进来……我连门带人，一起撕碎……”',
+  threat3: '“乖乖在里面发抖吧……下回，我亲手把你拖出来……”',
+};
 type Line = keyof typeof lines;
 type Mood = 'silent' | 'patrol' | 'listen' | 'found' | 'search' | 'escape';
 type PlayingVoice = { offset?: number; source: AudioBufferSourceNode; gain: GainNode; startedAt: number };
@@ -63,6 +76,8 @@ export class HorrorAudio {
   private patrolVoice: PlayingVoice | null = null;
   private nextPatrolAt = 0;
   private dialogue: AudioBuffer | null = null;
+  private wardrobeThreats: AudioBuffer | null = null;
+  private threatIndex = 0;
   private mood: Mood = 'silent';
   private lastLine: Line | null = null;
   private nextThreat = 0;
@@ -125,6 +140,7 @@ export class HorrorAudio {
       void this.loadBrideClip(this.ctx, new URL('./bride-patrol.mp3', import.meta.url), 'patrolBuffer');
       void this.loadBrideClip(this.ctx, new URL('./bride-laugh.mp3', import.meta.url), 'laughBuffer');
       void this.loadBrideClip(this.ctx, new URL('./bride-lines.mp3', import.meta.url), 'dialogue');
+      void this.loadBrideClip(this.ctx, new URL('./bride-wardrobe-threats.mp3', import.meta.url), 'wardrobeThreats');
       this.startAmbientWind(this.ctx);
       void this.preloadGuiLai();
     }
@@ -826,7 +842,7 @@ export class HorrorAudio {
   private async loadBrideClip(
     ctx: AudioContext,
     url: URL,
-    key: 'dialogue' | 'patrolBuffer' | 'laughBuffer' | 'softBell' | 'swingBell'
+    key: 'dialogue' | 'wardrobeThreats' | 'patrolBuffer' | 'laughBuffer' | 'softBell' | 'swingBell'
   ): Promise<void> {
     try {
       const response = await fetch(url);
@@ -889,6 +905,82 @@ export class HorrorAudio {
     this.resetVoices();
     this.setAtmosphere(0);
     if (this.ctx) this.fadeBells(this.ctx.currentTime);
+  }
+
+  /**
+   * Plays Ghost Bride's furious banshee roar outside a closed wardrobe she couldn't pry open,
+   * layered with a deep resonant sub-shockwave so the cabinet feels rattled by her voice.
+   */
+  public playWardrobeRoar(): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.masterGain || this.isMuted) return;
+    const now = ctx.currentTime;
+    // Low sonic shockwave thump behind the roar
+    this.playThump(now, 96, 28, 0.52, 0.72);
+
+    if (this.wardrobeThreats && ctx.state === 'running') {
+      this.stopPatrolVoice();
+      this.stopChaseLaugh();
+      const [offset, length] = wardrobeThreatLines.roar;
+      const source = ctx.createBufferSource();
+      const gain = ctx.createGain();
+      source.buffer = this.wardrobeThreats;
+      source.playbackRate.value = 0.99 + Math.random() * 0.02;
+      gain.gain.value = 1.62;
+      source.connect(gain).connect(this.masterGain);
+      this.patrolVoice = { source, gain, startedAt: now, offset };
+      this.duckWarning(true);
+      source.onended = () => {
+        source.disconnect();
+        gain.disconnect();
+        if (this.patrolVoice?.source === source) {
+          this.patrolVoice = null;
+          this.duckWarning(false);
+        }
+      };
+      source.start(now, offset, length);
+    } else {
+      this.playCaughtScreech();
+    }
+  }
+
+  /**
+   * Plays one of Ghost Bride's chilling whispered threatening voice lines right outside the slats
+   * and returns the matching Chinese quote so subtle eerie dialogue subtitles can sync with her voice.
+   */
+  public playWardrobeThreat(): string {
+    const keys: Exclude<WardrobeThreatKey, 'roar'>[] = ['threat1', 'threat2', 'threat3'];
+    const chosen = keys[this.threatIndex % keys.length];
+    this.threatIndex += 1;
+
+    const ctx = this.ctx;
+    if (ctx && this.masterGain && !this.isMuted && ctx.state === 'running') {
+      if (this.wardrobeThreats) {
+        this.stopPatrolVoice();
+        this.stopChaseLaugh();
+        const [offset, length] = wardrobeThreatLines[chosen];
+        const source = ctx.createBufferSource();
+        const gain = ctx.createGain();
+        source.buffer = this.wardrobeThreats;
+        source.playbackRate.value = 0.99 + Math.random() * 0.02;
+        gain.gain.value = 1.55;
+        source.connect(gain).connect(this.masterGain);
+        this.patrolVoice = { source, gain, startedAt: ctx.currentTime, offset };
+        this.duckWarning(true);
+        source.onended = () => {
+          source.disconnect();
+          gain.disconnect();
+          if (this.patrolVoice?.source === source) {
+            this.patrolVoice = null;
+            this.duckWarning(false);
+          }
+        };
+        source.start(ctx.currentTime, offset, length);
+      } else {
+        this.playLine('inside', 1.5, false);
+      }
+    }
+    return WARDROBE_THREAT_TEXTS[chosen];
   }
 
   public whisperAfterCapture(): void {

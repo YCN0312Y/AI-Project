@@ -35,6 +35,8 @@ export interface BrideCallbacks {
   onBrideStepChime: (volume: number) => void;
   onSpotPlayer: () => void;
   onWardrobeSlam?: (breaching: boolean) => void;
+  onWardrobeRoar?: () => void;
+  onWardrobeThreat?: () => void;
   onWardrobeGrab?: () => void;
 }
 
@@ -355,15 +357,14 @@ export class GhostBrideAI {
     this.leftArm.pose(attack, curl(0.1), lean, trail + 0.04 * drift + 0.14 * jerk, Math.sin(2.07 * t) - 0.35, 0, Math.max(0, jerk));
     this.rightArm.pose(attack, curl(1.42), lean, trail - 0.04 * drift - 0.08 * jerk, Math.sin(1.86 * t + 1.2) + 0.35, 0, Math.max(0, -jerk));
 
-    // Realistic 4-beat Asymmetric Wardrobe Claw-Raking Choreography (strictly OUTSIDE closed doors!)
-    // Beat 1 (0.00–0.58s): Eerie stop, head-cocked glare & right-arm high predatory wind-up
-    // Beat 2 (0.58–1.30s): Right hand slashes diagonally down right door panel while left arm coils up
-    // Beat 3 (1.30–2.10s): Left hand slashes diagonally down left door panel with heavy wood-scraping tension
-    // Beat 4 (2.10–3.55s): Chilling 27° tilted glare through slats, then seamless blend back to patrol hover
+    // Realistic Extended 3-Phase Wardrobe Anger Choreography (strictly OUTSIDE closed doors!):
+    // Phase 1 (0.00–3.36s): 5 escalating alternating claw slashes + frustrated twin-hand pry/shove (won't open!)
+    // Phase 2 (3.36–6.20s): Furious full-body banshee ROAR outside the doorway (jaw wide, head thrown back, claws spread!)
+    // Phase 3 (6.20–11.60s): Chilling calm 27° tilted glare right outside the slats while speaking venomous threats!
     if (this.state === 'angry_mark' && this.angryAnimTime >= 0) {
       const a = this.angryAnimTime;
-      const enterB = smoothstep(a, 0.0, 0.22);
-      const exitB = 1 - smoothstep(a, 2.95, 3.55);
+      const enterB = smoothstep(a, 0.0, 0.2);
+      const exitB = 1 - smoothstep(a, 10.9, 11.6);
       const activeB = enterB * exitB;
 
       // Helper for one natural hand's Wind-Up -> Explosive Strike -> Heavy Downward Wood Drag -> Release
@@ -372,9 +373,9 @@ export class GhostBrideAI {
         windDur: number,
         strikeDur: number,
         dragDur: number,
-        releaseDur: number
+        releaseDur: number,
+        fury = 1.0
       ) => {
-        // Idle braced low pose before/after this arm's slash
         let pitch = 0.24;
         let outYaw = 0.12;
         let roll = 0.08;
@@ -388,38 +389,34 @@ export class GhostBrideAI {
         let dragging = 0;
 
         if (localT >= 0 && localT < windDur) {
-          // 1) Predatory wind-up: lift arm high & wide, bend elbow back, splay nails open
           const p = smoothstep(localT, 0, windDur);
-          pitch = THREE.MathUtils.lerp(0.24, 1.98, p);
-          outYaw = THREE.MathUtils.lerp(0.12, 0.36, p);
+          pitch = THREE.MathUtils.lerp(0.24, 1.94 + 0.08 * fury, p);
+          outYaw = THREE.MathUtils.lerp(0.12, 0.34 + 0.06 * fury, p);
           roll = THREE.MathUtils.lerp(0.08, 0.28, p);
           elbowFlex = THREE.MathUtils.lerp(0.34, 1.18, p);
           wristPitch = THREE.MathUtils.lerp(-0.05, -0.34, p);
-          splay = THREE.MathUtils.lerp(0.25, 0.92, p);
+          splay = THREE.MathUtils.lerp(0.25, 0.94, p);
           curl = THREE.MathUtils.lerp(0.22, 0.18, p);
           lift = 0.028 * p;
-          torsoTwist = 0.21 * p; // Coil upper body away to build real kinetic momentum
-          forward = -0.045 * p;
+          torsoTwist = (0.19 + 0.04 * fury) * p;
+          forward = -0.042 * p;
         } else if (localT >= windDur && localT < windDur + strikeDur) {
-          // 2) Crisp explosive strike forward onto upper solid wood panel (ease-out snap!)
           const raw = (localT - windDur) / strikeDur;
           const p = 1 - (1 - raw) * (1 - raw) * (1 - raw);
-          pitch = THREE.MathUtils.lerp(1.98, 1.66, p);
-          outYaw = THREE.MathUtils.lerp(0.36, 0.18, p);
+          pitch = THREE.MathUtils.lerp(1.94 + 0.08 * fury, 1.66, p);
+          outYaw = THREE.MathUtils.lerp(0.34 + 0.06 * fury, 0.18, p);
           roll = THREE.MathUtils.lerp(0.28, 0.14, p);
           elbowFlex = THREE.MathUtils.lerp(1.18, 0.36, p);
           wristPitch = THREE.MathUtils.lerp(-0.34, 0.18, p);
-          splay = THREE.MathUtils.lerp(0.92, 0.14, p);
-          curl = THREE.MathUtils.lerp(0.18, 0.95, p);
+          splay = THREE.MathUtils.lerp(0.94, 0.12, p);
+          curl = THREE.MathUtils.lerp(0.18, 0.96, p);
           lift = 0.028 * (1 - p);
-          torsoTwist = THREE.MathUtils.lerp(0.21, -0.06, p);
-          forward = THREE.MathUtils.lerp(-0.045, 0.042, p);
+          torsoTwist = THREE.MathUtils.lerp(0.19 + 0.04 * fury, -0.06, p);
+          forward = THREE.MathUtils.lerp(-0.042, 0.044, p);
         } else if (localT >= windDur + strikeDur && localT < windDur + strikeDur + dragDur) {
-          // 3) Heavy claw-gouge drag diagonally downward along the closed wood surface!
-          // Elbow flexes progressively as shoulder drops so fingertips track a straight vertical plane on the door!
           const p = smoothstep(localT - windDur - strikeDur, 0, dragDur);
-          const scrapeVib = Math.sin(t * 58) * 0.016 * (1 - p * 0.5);
-          pitch = THREE.MathUtils.lerp(1.66, 0.52, p) + scrapeVib;
+          const scrapeVib = Math.sin(t * 62) * 0.018 * (1 - p * 0.4);
+          pitch = THREE.MathUtils.lerp(1.66, 0.54, p) + scrapeVib;
           outYaw = THREE.MathUtils.lerp(0.18, -0.14, p);
           roll = THREE.MathUtils.lerp(0.14, 0.05, p);
           elbowFlex = THREE.MathUtils.lerp(0.36, 0.74, p) - scrapeVib * 0.8;
@@ -427,48 +424,156 @@ export class GhostBrideAI {
           splay = 0.12;
           curl = 0.96;
           torsoTwist = THREE.MathUtils.lerp(-0.06, -0.17, p);
-          forward = THREE.MathUtils.lerp(0.042, 0.028, p);
+          forward = THREE.MathUtils.lerp(0.044, 0.028, p);
           dragging = 1 - p * 0.3;
         } else if (
           localT >= windDur + strikeDur + dragDur &&
           localT < windDur + strikeDur + dragDur + releaseDur
         ) {
-          // 4) Natural heavy drop & follow-through back to resting hang
           const p = smoothstep(localT - windDur - strikeDur - dragDur, 0, releaseDur);
-          pitch = THREE.MathUtils.lerp(0.52, 0.2, p);
-          outYaw = THREE.MathUtils.lerp(-0.14, 0.1, p);
-          roll = THREE.MathUtils.lerp(0.05, 0.06, p);
-          elbowFlex = THREE.MathUtils.lerp(0.74, 0.28, p);
+          pitch = THREE.MathUtils.lerp(0.54, 0.24, p);
+          outYaw = THREE.MathUtils.lerp(-0.14, 0.12, p);
+          roll = THREE.MathUtils.lerp(0.05, 0.08, p);
+          elbowFlex = THREE.MathUtils.lerp(0.74, 0.32, p);
           wristPitch = THREE.MathUtils.lerp(0.34, -0.04, p);
-          splay = THREE.MathUtils.lerp(0.12, 0.22, p);
-          curl = THREE.MathUtils.lerp(0.96, 0.25, p);
+          splay = THREE.MathUtils.lerp(0.12, 0.24, p);
+          curl = THREE.MathUtils.lerp(0.96, 0.24, p);
           torsoTwist = THREE.MathUtils.lerp(-0.17, 0, p);
           forward = THREE.MathUtils.lerp(0.028, 0, p);
         }
-
         return { pitch, outYaw, roll, elbowFlex, wristPitch, splay, curl, lift, torsoTwist, forward, dragging };
       };
 
-      // Right arm strikes at 0.08 + 0.44 = 0.52s -> full impact at 0.58s, drags until 1.16s, releases by 1.56s
-      const rArm = evalClawArm(a - 0.06, 0.44, 0.08, 0.58, 0.42);
-      // Left arm begins coiling while right arm finishes dragging -> strikes at 1.32s, drags until 1.92s, releases by 2.34s
-      const lArm = evalClawArm(a - 0.82, 0.42, 0.08, 0.6, 0.44);
+      // Pick active slash window per arm (3 right-arm slashes, 2 left-arm slashes -> 5 escalating hits!)
+      const pickRightSlash = () => {
+        if (a < 1.12) return evalClawArm(a - 0.04, 0.38, 0.08, 0.48, 0.14, 0.9);
+        if (a < 2.06) return evalClawArm(a - 1.14, 0.32, 0.07, 0.4, 0.12, 1.1);
+        return evalClawArm(a - 2.08, 0.28, 0.07, 0.34, 0.14, 1.25);
+      };
+      const pickLeftSlash = () => {
+        if (a < 1.62) return evalClawArm(a - 0.58, 0.38, 0.08, 0.46, 0.12, 1.0);
+        return evalClawArm(a - 1.62, 0.3, 0.07, 0.38, 0.14, 1.2);
+      };
 
-      // Torso follows each strike naturally (right wind-up twists +Y, left wind-up twists -Y)
-      const bodyYaw = (rArm.torsoTwist - lArm.torsoTwist) * activeB;
-      const glareT = smoothstep(a, 2.02, 2.45) * (1 - smoothstep(a, 3.0, 3.55));
-      const bodyLean = THREE.MathUtils.lerp(
-        lean,
-        0.045 + Math.max(rArm.forward, lArm.forward) * 1.15 + glareT * 0.045,
-        activeB
-      );
-      const bodyFwd = (rArm.forward + lArm.forward) * 0.75 + glareT * 0.025;
-      const bodyRoll = -bodyYaw * 0.24 + Math.sin(t * 2.4) * 0.018 * glareT;
-      const bodyDip = -Math.max(rArm.dragging, lArm.dragging) * 0.032 + Math.max(rArm.lift, lArm.lift) * 0.6;
+      let bodyYaw = 0;
+      let bodyLean = 0.05;
+      let bodyFwd = 0.01;
+      let bodyRoll = 0;
+      let bodyDip = 0;
+      let headPitch = 0.05;
+      let headYaw = 0;
+      let headTilt = 0;
+      let rPitch = 0.22, rYaw = 0.12, rRoll = 0.08, rElbow = 0.3, rWrist = -0.04, rSplay = 0.24, rCurl = 0.22, rLift = 0, rPalm = 0.84;
+      let lPitch = 0.22, lYaw = 0.12, lRoll = 0.08, lElbow = 0.3, lWrist = -0.04, lSplay = 0.24, lCurl = 0.22, lLift = 0, lPalm = 0.84;
+      let glowBoost = 0;
+
+      if (a < 2.78) {
+        // Phase 1A (0.00–2.78s): 5 frantic alternating wood-gouging slashes!
+        const rArm = pickRightSlash();
+        const lArm = pickLeftSlash();
+        bodyYaw = rArm.torsoTwist - lArm.torsoTwist;
+        bodyLean = 0.05 + Math.max(rArm.forward, lArm.forward) * 1.15;
+        bodyFwd = (rArm.forward + lArm.forward) * 0.72;
+        bodyRoll = -bodyYaw * 0.24;
+        bodyDip = -Math.max(rArm.dragging, lArm.dragging) * 0.03 + Math.max(rArm.lift, lArm.lift) * 0.55;
+        headYaw = -bodyYaw * 0.82;
+        headTilt =
+          0.14 * smoothstep(a, 0, 0.3) * (1 - smoothstep(a, 0.5, 0.7)) +
+          Math.sin(t * 22) * 0.03 * Math.max(rArm.dragging, lArm.dragging);
+        ({ pitch: rPitch, outYaw: rYaw, roll: rRoll, elbowFlex: rElbow, wristPitch: rWrist, splay: rSplay, curl: rCurl, lift: rLift } = rArm);
+        ({ pitch: lPitch, outYaw: lYaw, roll: lRoll, elbowFlex: lElbow, wristPitch: lWrist, splay: lSplay, curl: lCurl, lift: lLift } = lArm);
+        glowBoost = Math.max(rArm.dragging, lArm.dragging) * 0.35;
+      } else if (a < 3.36) {
+        // Phase 1B (2.78–3.36s): Slams BOTH hands onto doors & frantically rattles/pries — realizes they won't open!
+        const p = smoothstep(a, 2.78, 2.94);
+        const strain = Math.sin((a - 2.86) * 26);
+        const tug = Math.abs(strain);
+        bodyLean = THREE.MathUtils.lerp(0.05, 0.08 - tug * 0.11, p);
+        bodyFwd = THREE.MathUtils.lerp(0.02, 0.03 - tug * 0.06, p);
+        bodyRoll = strain * 0.055 * p;
+        headPitch = 0.08;
+        headTilt = strain * 0.12 * p;
+        rPitch = lPitch = THREE.MathUtils.lerp(0.45, 1.16 + tug * 0.08, p);
+        rYaw = lYaw = THREE.MathUtils.lerp(0.1, -0.1 + tug * 0.18, p);
+        rRoll = lRoll = 0.14 + tug * 0.12;
+        rElbow = lElbow = 0.48 + tug * 0.45;
+        rWrist = lWrist = 0.18;
+        rPalm = lPalm = 0.42;
+        rSplay = lSplay = 0.12;
+        rCurl = lCurl = 0.96;
+        glowBoost = 0.45 + tug * 0.25;
+      } else if (a < 6.2) {
+        // Phase 2 (3.36–6.20s): FURIOUS BANSHEE ROAR right outside the doors!
+        if (a < 3.6) {
+          // Sharp frustrated recoil & inhale coil
+          const p = smoothstep(a, 3.36, 3.6);
+          bodyLean = THREE.MathUtils.lerp(0.04, 0.17, p);
+          bodyFwd = THREE.MathUtils.lerp(0.0, -0.05, p);
+          bodyDip = -0.045 * p;
+          headPitch = THREE.MathUtils.lerp(0.08, 0.24, p);
+          rPitch = lPitch = THREE.MathUtils.lerp(1.18, 0.88, p);
+          rYaw = lYaw = THREE.MathUtils.lerp(0.05, 0.34, p);
+          rElbow = lElbow = THREE.MathUtils.lerp(0.6, 1.12, p);
+          rSplay = lSplay = THREE.MathUtils.lerp(0.15, 0.65, p);
+          rCurl = lCurl = THREE.MathUtils.lerp(0.92, 0.65, p);
+          rPalm = lPalm = 0.55;
+          glowBoost = 0.55 + p * 0.4;
+        } else {
+          // Explosive roaring burst -> head thrown back, then whips forward screaming at slats, arms flung wide & high!
+          const burst = smoothstep(a, 3.6, 3.84);
+          const settle = 1 - smoothstep(a, 5.75, 6.2);
+          const roarEnv = burst * settle;
+          const vocalTremor = Math.sin(t * 48) * 0.065 * roarEnv;
+          const archBack = smoothstep(a, 3.6, 4.08) * (1 - smoothstep(a, 4.7, 5.65));
+          const lungeSnarl = smoothstep(a, 4.7, 5.15) * (1 - smoothstep(a, 5.75, 6.2));
+
+          bodyLean = 0.12 * (1 - burst) - 0.22 * archBack + 0.14 * lungeSnarl;
+          bodyFwd = -0.05 * (1 - burst) - 0.08 * archBack + 0.05 * lungeSnarl;
+          bodyDip = 0.045 * archBack - 0.025 * lungeSnarl;
+          bodyRoll = vocalTremor * 0.55;
+          headPitch = -0.34 * archBack + 0.07 * (1 - archBack);
+          headYaw = Math.sin(t * 32) * 0.1 * roarEnv;
+          headTilt = vocalTremor * 1.45 + 0.18 * lungeSnarl;
+
+          rPitch = lPitch = THREE.MathUtils.lerp(0.88, 1.56, roarEnv) + Math.sin(t * 38) * 0.04 * roarEnv;
+          rYaw = lYaw = THREE.MathUtils.lerp(0.34, 0.78, roarEnv) - 0.22 * lungeSnarl;
+          rRoll = lRoll = THREE.MathUtils.lerp(0.18, 0.44, roarEnv);
+          rElbow = lElbow = THREE.MathUtils.lerp(1.12, 0.54, roarEnv);
+          rWrist = lWrist = -0.28 * roarEnv;
+          rPalm = lPalm = 0.48;
+          rSplay = lSplay = 0.98 * roarEnv + 0.2 * (1 - roarEnv);
+          rCurl = lCurl = 0.48 * roarEnv + 0.25 * (1 - roarEnv);
+          rLift = lLift = 0.032 * roarEnv;
+          glowBoost = 1.15 * roarEnv + Math.sin(t * 36) * 0.24 * roarEnv;
+        }
+      } else {
+        // Phase 3 (6.20–11.60s): Sudden chilling stillness — leans close to slats, cocks head 27° & whispers venomous threat!
+        const calmP = smoothstep(a, 6.2, 6.72);
+        const linger = 1 - smoothstep(a, 10.7, 11.6);
+        const w = calmP * linger;
+        bodyLean = THREE.MathUtils.lerp(0.05, 0.09, w);
+        bodyFwd = THREE.MathUtils.lerp(0.0, 0.04, w);
+        bodyRoll = Math.sin(t * 1.9) * 0.022 * w;
+        headPitch = 0.07;
+        headTilt = 0.47 * w + Math.sin(t * 14) * 0.018 * w;
+        // Left hand rests eerily low near the left door stile while right arm lowers slowly
+        lPitch = THREE.MathUtils.lerp(0.9, 0.72, calmP) * linger + 0.2 * (1 - linger);
+        lYaw = 0.06 * w;
+        lElbow = 0.52 * w + 0.28 * (1 - w);
+        lWrist = 0.1 * w;
+        lPalm = 0.65;
+        lSplay = 0.35 * w;
+        lCurl = 0.42 * w;
+        rPitch = THREE.MathUtils.lerp(0.85, 0.22, calmP);
+        rYaw = 0.12;
+        rElbow = 0.28;
+        rCurl = 0.26;
+        glowBoost = 0.4 * w;
+      }
 
       this.model.rotation.set(
-        bodyLean,
-        bodyYaw,
+        THREE.MathUtils.lerp(lean, bodyLean, activeB),
+        bodyYaw * activeB,
         THREE.MathUtils.lerp(roll, bodyRoll, activeB)
       );
       this.model.position.set(
@@ -476,45 +581,35 @@ export class GhostBrideAI {
         height + bodyDip * activeB,
         THREE.MathUtils.lerp(this.model.position.z, bodyFwd, activeB)
       );
-
-      // Head stays eerily locked onto the player through the slats (counter-rotates against torso twist!)
-      // then cocks sideways 27° during the chilling post-scratch glare!
-      const headTilt =
-        (0.14 * smoothstep(a, 0.0, 0.36) * (1 - smoothstep(a, 0.55, 0.72)) +
-          0.46 * glareT +
-          Math.sin(t * 18) * 0.018 * Math.max(rArm.dragging, lArm.dragging)) *
-        activeB;
       this.headGroup.rotation.set(
-        THREE.MathUtils.lerp(this.headGroup.rotation.x, 0.05 - bodyLean, activeB),
-        -bodyYaw * 0.82,
-        headTilt
+        THREE.MathUtils.lerp(this.headGroup.rotation.x, headPitch - bodyLean, activeB),
+        headYaw * activeB,
+        headTilt * activeB
       );
 
-      // Blend silk sleeves & joints smoothly via dedicated anatomical scratch pose
       this.rightArm.poseScratch(
-        rArm.pitch * activeB,
-        rArm.outYaw * activeB,
-        rArm.roll * activeB,
-        rArm.elbowFlex * activeB,
-        rArm.wristPitch * activeB,
-        rArm.splay * activeB,
-        rArm.curl * activeB,
-        rArm.lift * activeB
+        rPitch * activeB,
+        rYaw * activeB,
+        rRoll * activeB,
+        rElbow * activeB,
+        rWrist * activeB,
+        rSplay * activeB,
+        rCurl * activeB,
+        rLift * activeB,
+        rPalm
       );
       this.leftArm.poseScratch(
-        lArm.pitch * activeB,
-        lArm.outYaw * activeB,
-        lArm.roll * activeB,
-        lArm.elbowFlex * activeB,
-        lArm.wristPitch * activeB,
-        lArm.splay * activeB,
-        lArm.curl * activeB,
-        lArm.lift * activeB
+        lPitch * activeB,
+        lYaw * activeB,
+        lRoll * activeB,
+        lElbow * activeB,
+        lWrist * activeB,
+        lSplay * activeB,
+        lCurl * activeB,
+        lLift * activeB,
+        lPalm
       );
-
-      // Subtle eerie red-pale face illumination during the scratch & glare
-      const slashGlow = Math.max(rArm.dragging, lArm.dragging);
-      this.faceLight.intensity = 0.62 + slashGlow * 0.34 + glareT * 0.28;
+      this.faceLight.intensity = 0.62 + glowBoost * activeB;
     } else if (this.state === 'breaching' && this.breachAnimTime >= 0) {
       // Realistic 4-Beat Two-Handed Wardrobe Door-Pull & Fatal Grab Choreography:
       // Beat 1 (0.00–0.36s): Both hands reach to center seam & grip the two wooden door pulls tightly
@@ -689,7 +784,9 @@ export class GhostBrideAI {
   public get voiceMood() {
     if (this.state === 'listening') return 'listen';
     if (this.state === 'CHASE_EVACUATION') return 'escape';
-    if (this.state === 'angry_mark' || this.state === 'breaching') return 'found';
+    // Keep angry_mark silent in generic patrol voice so her scripted roar & threat speech play cleanly!
+    if (this.state === 'angry_mark') return 'silent';
+    if (this.state === 'breaching') return 'found';
     if (this.pursuing) return this.tracking ? 'found' : 'search';
     return this.state === 'patrolling' && this.apparition === 0 ? 'patrol' : 'silent';
   }
@@ -698,9 +795,20 @@ export class GhostBrideAI {
     if (!this.group.visible) return;
     const close = this.closeTime >= 0;
     const escape = this.state === 'CHASE_EVACUATION';
+    const roaring = this.state === 'angry_mark' && this.angryAnimTime >= 3.55 && this.angryAnimTime < 6.0;
     const furious = this.state === 'angry_mark' || this.state === 'breaching';
     const listening = this.state === 'listening';
-    const mood = close ? 'caught' : escape || furious ? 'chase' : listening ? 'listen' : this.pursuing ? 'hunt' : 'idle';
+    const mood = close
+      ? 'caught'
+      : roaring
+        ? 'roar'
+        : escape || furious
+          ? 'chase'
+          : listening
+            ? 'listen'
+            : this.pursuing
+              ? 'hunt'
+              : 'idle';
     let x = 7 * this.turn, y = 0;
     if (mood !== 'idle') {
       // Don't betray a hidden player's position. Use the same target as the AI.
@@ -854,12 +962,12 @@ export class GhostBrideAI {
       return 'breaching';
     }
 
-    // 1st time chased/seen into this wardrobe -> REMEMBER & PERFORM REALISTIC ASYMMETRIC CLAW-RAKE!
+    // 1st time chased/seen into this wardrobe -> 5-hit multi-claw frenzy -> door roar -> chilling threat speech!
     this.rememberedWardrobes.add(spot.id);
     this.state = 'angry_mark';
     this.angryAnimTime = -1;
     this.angrySlamStep = 0;
-    this.stateTimer = 3.55;
+    this.stateTimer = 11.6;
     return 'angry_mark';
   }
 
@@ -1410,29 +1518,73 @@ export class GhostBrideAI {
           const lookDz = this.peekTargetPos.z - this.group.position.z;
           this.turnToward(lookDx, lookDz, dt);
 
-          // Beat 2: Right-hand strike impact at 0.56s -> wood thud + gouge scrape + reveal RIGHT door claw marks!
-          if (this.angrySlamStep === 0 && this.angryAnimTime >= 0.56) {
+          // Slash #1 (Right hand) at 0.46s -> reveal RIGHT door wood claw marks
+          if (this.angrySlamStep === 0 && this.angryAnimTime >= 0.46) {
             this.angrySlamStep = 1;
-            spot.rattleAmount = 1.0;
-            this.wardrobeShake = 0.78;
+            spot.rattleAmount = 0.95;
+            this.wardrobeShake = 0.72;
             this.callbacks.onWardrobeSlam?.(false);
             if (spot.bloodMarks) {
               if (spot.bloodMarks[1]) spot.bloodMarks[1].visible = true;
               if (spot.bloodMarks[3]) spot.bloodMarks[3].visible = true;
             }
           }
-          // Beat 3: Left-hand strike impact at 1.30s -> harder thud + gouge scrape + reveal LEFT door claw marks!
-          if (this.angrySlamStep === 1 && this.angryAnimTime >= 1.3) {
+          // Slash #2 (Left hand) at 1.00s -> reveal LEFT door wood claw marks
+          if (this.angrySlamStep === 1 && this.angryAnimTime >= 1.0) {
             this.angrySlamStep = 2;
-            spot.rattleAmount = 1.15;
-            this.wardrobeShake = 0.92;
+            spot.rattleAmount = 1.05;
+            this.wardrobeShake = 0.8;
             this.callbacks.onWardrobeSlam?.(false);
             if (spot.bloodMarks) {
               for (const m of spot.bloodMarks) m.visible = true;
             }
           }
+          // Slash #3 (Right hand, faster & angrier!) at 1.50s
+          if (this.angrySlamStep === 2 && this.angryAnimTime >= 1.5) {
+            this.angrySlamStep = 3;
+            spot.rattleAmount = 1.15;
+            this.wardrobeShake = 0.86;
+            this.callbacks.onWardrobeSlam?.(false);
+          }
+          // Slash #4 (Left hand, frantic!) at 1.96s
+          if (this.angrySlamStep === 3 && this.angryAnimTime >= 1.96) {
+            this.angrySlamStep = 4;
+            spot.rattleAmount = 1.22;
+            this.wardrobeShake = 0.9;
+            this.callbacks.onWardrobeSlam?.(false);
+          }
+          // Slash #5 (Final fierce right slash!) at 2.40s
+          if (this.angrySlamStep === 4 && this.angryAnimTime >= 2.4) {
+            this.angrySlamStep = 5;
+            spot.rattleAmount = 1.28;
+            this.wardrobeShake = 0.94;
+            this.callbacks.onWardrobeSlam?.(false);
+          }
+          // Frustrated twin-hand pry rattle at 2.86s & 3.12s (doors won't budge!)
+          if (this.angrySlamStep === 5 && this.angryAnimTime >= 2.86) {
+            this.angrySlamStep = 6;
+            spot.rattleAmount = 1.35;
+            this.wardrobeShake = 0.75;
+            this.callbacks.onWardrobeSlam?.(false);
+          }
+          // Phase 2: Furious doorway ROAR at 3.60s!
+          if (this.angrySlamStep === 6 && this.angryAnimTime >= 3.6) {
+            this.angrySlamStep = 7;
+            spot.rattleAmount = 0.7;
+            this.wardrobeShake = 0.88;
+            this.callbacks.onWardrobeRoar?.();
+          }
+          // Sustain subtle sonic tremor during peak roar
+          if (this.angryAnimTime >= 3.65 && this.angryAnimTime < 5.75) {
+            this.wardrobeShake = Math.max(this.wardrobeShake, 0.34);
+          }
+          // Phase 3: Venomous whispered threat right outside the slats at 6.25s!
+          if (this.angrySlamStep === 7 && this.angryAnimTime >= 6.25) {
+            this.angrySlamStep = 8;
+            this.callbacks.onWardrobeThreat?.();
+          }
 
-          if (this.angryAnimTime >= 3.55) {
+          if (this.angryAnimTime >= 11.6) {
             this.targetWardrobe = null;
             this.angryAnimTime = -1;
             this.state = 'patrolling';
