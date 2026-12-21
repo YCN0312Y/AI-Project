@@ -140,6 +140,8 @@ class GhostBrideGame {
       onResume: () => this.resumeGame(),
       onRestart: () => this.restartGame(),
       onQuit: () => this.quitToTitle(),
+      onOpenTutorial: (fromTitle) => this.openTutorial(fromTitle),
+      onTutorialClosed: () => this.handleTutorialClosed(),
       onToggleVeil: () => this.handleToggleVeil(),
       onInteract: () => this.handleInteract(),
       onJump: () => this.controller.triggerJump(),
@@ -511,8 +513,28 @@ class GhostBrideGame {
     }
   }
 
-  private togglePause(): void {
+  private openTutorial(fromTitle: boolean): void {
     if (this.capture.active) return;
+    if (!fromTitle && (this.phase === 'playing' || this.phase === 'EVACUATION')) {
+      this.phaseBeforePause = this.phase;
+      this.phase = 'paused';
+      this.controller.active = false;
+      this.controller.exitPointerLock();
+      this.ui.setPhase('paused');
+    }
+    this.ui.tutorial.open(fromTitle, 0);
+  }
+
+  private handleTutorialClosed(): void {
+    // On mobile (no ESC pause needed), closing mid-game tutorial can resume immediately;
+    // on PC, staying on pause screen lets player click "继续探索" to re-lock pointer cleanly.
+    if (this.phase === 'paused' && this.controller.isTouchDevice) {
+      this.resumeGame();
+    }
+  }
+
+  private togglePause(): void {
+    if (this.capture.active || this.ui.tutorial.visible) return;
     if (
       (this.phase === 'playing' || this.phase === 'EVACUATION') &&
       !this.evacuation.isSequenceLocked()

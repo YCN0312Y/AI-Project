@@ -84,6 +84,7 @@
 
         <div class="hud-top-right">
           <div class="hud-top-right-btns">
+            <button id="btn-hud-tutorial" class="icon-btn" type="button" title="新手教程">教程</button>
             <button id="btn-fullscreen" class="icon-btn" type="button" title="切换全屏">全屏</button>
             <button id="btn-mute" class="icon-btn" type="button" title="静音切换">音效：开</button>
           </div>
@@ -153,6 +154,10 @@
           </div>
           <div class="btn-row">
             <button id="btn-start" class="primary-btn" type="button">开始游戏</button>
+            <button id="btn-tutorial" class="secondary-btn tut-entry-btn" type="button">
+              新手教程
+              <span class="tut-new-badge" id="tut-new-badge">必看</span>
+            </button>
             <!-- DEV_ONLY_START -->
             <button id="btn-start-explore" class="secondary-btn" type="button">浏览地图（无鬼）</button>
             <!-- DEV_ONLY_END -->
@@ -167,7 +172,32 @@
           <p class="story-intro">点击下方按钮重新锁定视角并继续探索老宅。</p>
           <div class="btn-row">
             <button id="btn-resume" class="primary-btn" type="button">继续探索</button>
+            <button id="btn-pause-tutorial" class="secondary-btn" type="button">新手教程</button>
             <button id="btn-pause-restart" class="secondary-btn" type="button">重新开始</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Illustrated 6-Chapter Rookie Tutorial Modal (PC & Mobile Responsive) -->
+      <div id="tutorial-screen" class="overlay-screen hidden">
+        <div class="title-card tutorial-card">
+          <button id="btn-tut-close" class="tut-close-btn" type="button" aria-label="关闭教程">✕</button>
+          <div class="tut-top-row">
+            <div class="tut-icon" id="tut-icon" aria-hidden="true"></div>
+            <div class="tut-head-text">
+              <div class="seal-mark tut-badge" id="tut-badge">一 / 六 · 核心目标</div>
+              <h2 class="tut-title" id="tut-title">入宅破妄 · 逃离沈府</h2>
+            </div>
+          </div>
+          <ul class="tut-bullets" id="tut-bullets"></ul>
+          <div class="tut-tip" id="tut-tip"></div>
+          <div class="tut-footer">
+            <div class="tut-dots" id="tut-dots"></div>
+            <div class="tut-nav-btns">
+              <button id="btn-tut-prev" class="secondary-btn tut-nav-btn" type="button">上一页</button>
+              <button id="btn-tut-next" class="primary-btn tut-nav-btn" type="button">下一页</button>
+              <button id="btn-tut-start" class="primary-btn tut-nav-btn hidden" type="button">我学会了 · 开始游戏</button>
+            </div>
           </div>
         </div>
       </div>

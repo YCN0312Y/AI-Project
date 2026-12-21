@@ -1,4 +1,5 @@
 import { GameOverReason, GamePhase, Interactable, RelicId } from '../types';
+import { TutorialModal } from './TutorialModal';
 
 export interface UICallbacks {
   onStart: () => void;
@@ -6,6 +7,8 @@ export interface UICallbacks {
   onResume: () => void;
   onRestart: () => void;
   onQuit: () => void;
+  onOpenTutorial: (fromTitle: boolean) => void;
+  onTutorialClosed: () => void;
   onToggleVeil: () => void;
   onInteract: () => void;
   onJump: () => void;
@@ -19,6 +22,7 @@ export interface UICallbacks {
 export class UIManager {
   public readonly joystickBase: HTMLElement;
   public readonly joystickKnob: HTMLElement;
+  public readonly tutorial: TutorialModal;
 
   private isTouchDevice: boolean;
   private readonly redVeilOverlay: HTMLElement;
@@ -141,6 +145,10 @@ export class UIManager {
     }
 
     this.populateVeilTassels();
+    this.tutorial = new TutorialModal({
+      onStartFromTutorial: () => callbacks.onStart(),
+      onClosed: () => callbacks.onTutorialClosed(),
+    });
     this.bindButtons(callbacks);
     this.setupWeChatHint();
     this.checkOrientation();
@@ -200,6 +208,14 @@ export class UIManager {
     btnPauseRestart.addEventListener('click', () => callbacks.onRestart());
     btnRestart.addEventListener('click', () => callbacks.onRestart());
     document.getElementById('btn-quit')?.addEventListener('click', () => callbacks.onQuit());
+    document.getElementById('btn-tutorial')?.addEventListener('click', () => callbacks.onOpenTutorial(true));
+    document.getElementById('btn-pause-tutorial')?.addEventListener('click', () => callbacks.onOpenTutorial(false));
+    const btnHudTut = document.getElementById('btn-hud-tutorial');
+    btnHudTut?.addEventListener('touchstart', (e) => e.stopPropagation());
+    btnHudTut?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      callbacks.onOpenTutorial(false);
+    });
     btnVictoryRestart.addEventListener('click', () => callbacks.onRestart());
 
     btnDebugEvac?.addEventListener('touchstart', (e) => {
