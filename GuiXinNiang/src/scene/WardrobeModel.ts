@@ -374,71 +374,143 @@ function createBrassCornerBracket(
  * - Split scalloped circular brass lockplate + twin ring pulls + horizontal sliding bolt + 4 hinges + 4 corner brackets
  * - Full interior: planked back wall, upper shelf, wooden coat bar & 5 curved brass coat hooks!
  */
-let cachedBloodMarkMat: THREE.MeshBasicMaterial | null = null;
+let cachedClawScratchMats: [THREE.MeshStandardMaterial, THREE.MeshStandardMaterial] | null = null;
 
-function getWardrobeBloodMarkMaterial(): THREE.MeshBasicMaterial {
-  if (cachedBloodMarkMat) return cachedBloodMarkMat;
+/**
+ * Generates realistic raw-wood claw gouge scratches (木头本色抓痕，无血爪印) scraped deep
+ * through dark rosewood lacquer, exposing pale splintered inner wood fibers & dark recessed rims.
+ */
+function createWoodClawScratchTexture(mirror: boolean): THREE.CanvasTexture {
+  const w = 384;
+  const h = 384;
   const canvas = document.createElement('canvas');
-  canvas.width = 256;
-  canvas.height = 384;
+  canvas.width = w;
+  canvas.height = h;
   const ctx = canvas.getContext('2d')!;
-  ctx.clearRect(0, 0, 256, 384);
+  ctx.clearRect(0, 0, w, h);
 
-  // Dark crimson smeared handprint + 5 furious downward claw gouges!
-  ctx.fillStyle = 'rgba(142, 6, 12, 0.94)';
-  ctx.beginPath();
-  ctx.ellipse(126, 148, 44, 52, -0.14, 0, Math.PI * 2);
-  ctx.fill();
+  if (mirror) {
+    ctx.translate(w, 0);
+    ctx.scale(-1, 1);
+  }
 
-  const fingerSpecs = [
-    [-46, 14, -0.78, 38],
-    [-26, -34, -0.22, 58],
-    [-4, -44, -0.02, 66],
-    [20, -38, 0.16, 60],
-    [40, -24, 0.34, 48],
+  // 4 deep diagonal parallel claw gouges slashing downward across the solid wood panel
+  const claws = [
+    { x0: 92, y0: 36, x1: 238, y1: 318, width: 14, bend: 24 },
+    { x0: 142, y0: 22, x1: 286, y1: 344, width: 17, bend: 28 },
+    { x0: 194, y0: 30, x1: 326, y1: 332, width: 15, bend: 22 },
+    { x0: 244, y0: 54, x1: 350, y1: 298, width: 11, bend: 16 },
   ];
-  for (const [fx, fy, rot, len] of fingerSpecs) {
-    ctx.save();
-    ctx.translate(126 + fx, 148 + fy);
-    ctx.rotate(rot);
-    ctx.beginPath();
-    ctx.ellipse(0, -len * 0.45, 7.5, len * 0.56, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-  }
 
-  // Furious long vertical claw scratches & dripping blood trails running down the wooden door!
-  for (let i = 0; i < 5; i++) {
-    const sx = 80 + i * 24;
-    const len = 150 + (i % 3) * 34;
-    const grad = ctx.createLinearGradient(sx, 112, sx, 112 + len);
-    grad.addColorStop(0, 'rgba(176, 8, 16, 0.96)');
-    grad.addColorStop(0.65, 'rgba(112, 4, 10, 0.8)');
-    grad.addColorStop(1, 'rgba(72, 2, 6, 0)');
-    ctx.strokeStyle = grad;
-    ctx.lineWidth = 4.6 - (i % 2);
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(sx, 112 + (i % 2) * 14);
-    ctx.quadraticCurveTo(sx + (i - 2) * 3, 190, sx + (i - 2) * 4, 112 + len);
-    ctx.stroke();
-  }
+  const evalQuad = (
+    x0: number,
+    y0: number,
+    cx: number,
+    cy: number,
+    x1: number,
+    y1: number,
+    t: number
+  ) => {
+    const it = 1 - t;
+    return {
+      x: it * it * x0 + 2 * it * t * cx + t * t * x1,
+      y: it * it * y0 + 2 * it * t * cy + t * t * y1,
+    };
+  };
 
-  ctx.globalCompositeOperation = 'destination-out';
-  for (let i = 0; i < 2000; i++) {
-    ctx.fillRect(Math.random() * 256, Math.random() * 384, 1.5, 2.5);
+  for (const claw of claws) {
+    const cx = (claw.x0 + claw.x1) * 0.5 + claw.bend;
+    const cy = (claw.y0 + claw.y1) * 0.5 - 12;
+    const steps = 42;
+
+    // 1) Dark chipped lacquer trough shadow around the gouge
+    for (let i = 0; i < steps; i++) {
+      const t0 = i / steps;
+      const t1 = (i + 1) / steps;
+      const taper = Math.sin(t0 * Math.PI) ** 0.72;
+      const p0 = evalQuad(claw.x0, claw.y0, cx, cy, claw.x1, claw.y1, t0);
+      const p1 = evalQuad(claw.x0, claw.y0, cx, cy, claw.x1, claw.y1, t1);
+
+      ctx.strokeStyle = 'rgba(24, 9, 4, 0.88)';
+      ctx.lineWidth = Math.max(1.2, claw.width * 1.38 * taper);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(p0.x, p0.y);
+      ctx.lineTo(p1.x, p1.y);
+      ctx.stroke();
+    }
+
+    // 2) Warm medium raw-wood inner groove
+    for (let i = 0; i < steps; i++) {
+      const t0 = i / steps;
+      const t1 = (i + 1) / steps;
+      const taper = Math.sin(t0 * Math.PI) ** 0.78;
+      const p0 = evalQuad(claw.x0, claw.y0, cx, cy, claw.x1, claw.y1, t0);
+      const p1 = evalQuad(claw.x0, claw.y0, cx, cy, claw.x1, claw.y1, t1);
+
+      ctx.strokeStyle = 'rgba(182, 134, 84, 0.96)';
+      ctx.lineWidth = Math.max(0.8, claw.width * 0.92 * taper);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(p0.x, p0.y);
+      ctx.lineTo(p1.x, p1.y);
+      ctx.stroke();
+    }
+
+    // 3) Bright freshly splintered pale inner cedar-wood core + fibrous wood streaks
+    for (let i = 0; i < steps; i++) {
+      const t0 = i / steps;
+      const t1 = (i + 1) / steps;
+      const taper = Math.sin(t0 * Math.PI) ** 0.95;
+      const p0 = evalQuad(claw.x0, claw.y0, cx, cy, claw.x1, claw.y1, t0);
+      const p1 = evalQuad(claw.x0, claw.y0, cx, cy, claw.x1, claw.y1, t1);
+
+      ctx.strokeStyle = 'rgba(228, 194, 146, 0.94)';
+      ctx.lineWidth = Math.max(0.5, claw.width * 0.44 * taper);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(p0.x - 1, p0.y - 0.5);
+      ctx.lineTo(p1.x - 1, p1.y - 0.5);
+      ctx.stroke();
+
+      // Tiny torn wood splinters flicking off the edge
+      if (i % 5 === 2 && taper > 0.45) {
+        ctx.strokeStyle = 'rgba(210, 168, 116, 0.78)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(p0.x, p0.y);
+        ctx.lineTo(p0.x + (i % 2 === 0 ? 9 : -8), p0.y + 11);
+        ctx.stroke();
+      }
+    }
   }
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  cachedBloodMarkMat = new THREE.MeshBasicMaterial({
-    map: tex,
-    transparent: true,
-    opacity: 0.95,
-    side: THREE.DoubleSide,
-    depthWrite: false,
-  });
-  return cachedBloodMarkMat;
+  return tex;
+}
+
+function getWardrobeClawScratchMaterials(): [THREE.MeshStandardMaterial, THREE.MeshStandardMaterial] {
+  if (cachedClawScratchMats) return cachedClawScratchMats;
+  const makeMat = (mirror: boolean) => {
+    const tex = createWoodClawScratchTexture(mirror);
+    return new THREE.MeshStandardMaterial({
+      map: tex,
+      emissive: 0x3d2a16,
+      emissiveMap: tex,
+      emissiveIntensity: 0.48,
+      roughness: 0.92,
+      metalness: 0.0,
+      transparent: true,
+      opacity: 0.98,
+      side: THREE.FrontSide,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+    });
+  };
+  cachedClawScratchMats = [makeMat(false), makeMat(true)];
+  return cachedClawScratchMats;
 }
 
 export function createAntiqueWardrobeModel(): {
@@ -728,22 +800,38 @@ export function createAntiqueWardrobeModel(): {
   mergeGroupMeshesLocal(doorPivotLeft);
   mergeGroupMeshesLocal(doorPivotRight);
 
-  // Attach hidden bloody handprint + claw-scratch marks (stamped visibly when Ghost Bride remembers this wardrobe!)
-  const bloodMarkMat = getWardrobeBloodMarkMaterial();
-  const bloodMarkL = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.72), bloodMarkMat);
-  bloodMarkL.rotation.y = -Math.PI / 2;
-  bloodMarkL.position.set(-0.042, doorH * 0.62, doorW * 0.56);
-  bloodMarkL.visible = false;
-  doorPivotLeft.add(bloodMarkL);
+  // Attach hidden raw-wood claw gouges strictly flush on SOLID wooden door panels (x = -0.0075,
+  // 1.5mm in front of the recessed wood board at x = -0.006 — NEVER floating over the hollow lattice!)
+  const [clawMatL, clawMatR] = getWardrobeClawScratchMaterials();
+  const innerPanelW = doorW - 0.066 * 2;
+  const botPanelH = doorH * 0.388;
+  const topPanelH = doorH * 0.115;
 
-  const bloodMarkR = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.72), bloodMarkMat);
-  bloodMarkR.rotation.y = -Math.PI / 2;
-  bloodMarkR.scale.x = -1;
-  bloodMarkR.position.set(-0.042, doorH * 0.58, -doorW * 0.56);
-  bloodMarkR.visible = false;
-  doorPivotRight.add(bloodMarkR);
+  const clawMarks: THREE.Mesh[] = [];
+  const addClawPanel = (
+    pivot: THREE.Group,
+    mat: THREE.MeshStandardMaterial,
+    w: number,
+    h: number,
+    y: number,
+    z: number
+  ) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+    m.rotation.y = -Math.PI / 2;
+    m.position.set(-0.0075, y, z);
+    m.visible = false;
+    pivot.add(m);
+    clawMarks.push(m);
+  };
+
+  // Lower carved solid wood panels (primary deep claw gouges!)
+  addClawPanel(doorPivotLeft, clawMatL, innerPanelW * 0.86, botPanelH * 0.78, doorH * 0.245, doorW / 2);
+  addClawPanel(doorPivotRight, clawMatR, innerPanelW * 0.86, botPanelH * 0.78, doorH * 0.235, -doorW / 2);
+  // Top solid carved transom panels (above the lattice window, strictly inside solid wood!)
+  addClawPanel(doorPivotLeft, clawMatL, innerPanelW * 0.68, topPanelH * 0.82, doorH * 0.903, doorW / 2);
+  addClawPanel(doorPivotRight, clawMatR, innerPanelW * 0.68, topPanelH * 0.82, doorH * 0.903, -doorW / 2);
 
   group.add(doorPivotLeft, doorPivotRight);
 
-  return { group, doorPivotLeft, doorPivotRight, bloodMarks: [bloodMarkL, bloodMarkR] };
+  return { group, doorPivotLeft, doorPivotRight, bloodMarks: clawMarks };
 }

@@ -353,56 +353,54 @@ export class GhostBrideAI {
     this.leftArm.pose(attack, curl(0.1), lean, trail + 0.04 * drift + 0.14 * jerk, Math.sin(2.07 * t) - 0.35, 0, Math.max(0, jerk));
     this.rightArm.pose(attack, curl(1.42), lean, trail - 0.04 * drift - 0.08 * jerk, Math.sin(1.86 * t + 1.2) + 0.35, 0, Math.max(0, -jerk));
 
-    // Visceral 3D Angry Wardrobe Slam + Blood-Mark + Furious Head-Tilt Animation (Show, Don't Tell!)
+    // Visceral 3D Angry Wardrobe Claw-Rake Animation (strictly OUTSIDE closed doors — ZERO clipping!)
     if (this.state === 'angry_mark' && this.angryAnimTime >= 0) {
       const a = this.angryAnimTime;
-      // Two dramatic raise -> slam impact pulses at a ≈ 0.24s and a ≈ 0.82s
+      // Two dramatic raise -> claw-rake impact pulses at a ≈ 0.24s and a ≈ 0.80s
       const slamCurve = (center: number) => {
         const dtS = a - center;
         if (dtS < -0.22 || dtS > 0.32) return 0;
-        if (dtS < 0) return -0.65 * Math.sin(((dtS + 0.22) / 0.22) * Math.PI); // Wind-up pull back
-        return Math.exp(-dtS * 9.5); // Sharp forward slam impulse!
+        if (dtS < 0) return -0.65 * Math.sin(((dtS + 0.22) / 0.22) * Math.PI);
+        return Math.exp(-dtS * 9.5);
       };
-      const s1 = slamCurve(0.24);
-      const s2 = slamCurve(0.82);
-      const slamWave = s1 + s2;
+      const slamWave = slamCurve(0.24) + slamCurve(0.8);
       const slamFwd = Math.max(0, slamWave);
       const windUp = Math.max(0, -slamWave);
 
-      if (a < 1.28) {
-        // Double violent slam right against the slatted wooden wardrobe doors!
-        const slamLean = 0.16 + slamFwd * 0.28 - windUp * 0.22;
-        const slamAdv = 0.1 + slamFwd * 0.22 - windUp * 0.08;
-        const rageShake = slamFwd * Math.sin(t * 58) * 0.12;
+      if (a < 1.24) {
+        // Double fierce claw-strike right against the OUTSIDE surface of the CLOSED wooden doors!
+        const slamLean = 0.04 + slamFwd * 0.08 - windUp * 0.1;
+        const slamAdv = slamFwd * 0.04 - windUp * 0.06;
+        const rageShake = slamFwd * Math.sin(t * 54) * 0.09;
         this.model.rotation.set(slamLean, 0, rageShake);
-        this.model.position.set(rageShake * 0.35, height + 0.04 + windUp * 0.07, slamAdv);
-        this.headGroup.rotation.set(0.06 - slamLean, Math.sin(t * 28) * 0.16 * slamFwd, rageShake * 1.4);
-        const armReach = Math.min(1, 0.72 + slamFwd * 0.28 + windUp * 0.2);
-        const armGrasp = slamFwd > 0.1 ? 0.92 : 0.22;
-        this.leftArm.pose(armReach, armGrasp, slamLean, 0.1, -0.8 * windUp + 0.7 * slamFwd, 0, slamFwd);
-        this.rightArm.pose(armReach, armGrasp, slamLean, 0.1, -0.8 * windUp + 0.7 * slamFwd, 0, slamFwd);
-        this.faceLight.intensity = 0.78 + slamFwd * 0.55;
-      } else if (a < 2.6) {
-        // Pressing bloody clawed hands slowly downward onto the wood + sinister 28° furious head tilt glare!
-        const markT = smoothstep(a, 1.28, 1.75);
-        const dragDown = smoothstep(a, 1.45, 2.35);
-        const pressLean = 0.22 + markT * 0.06;
-        this.model.rotation.set(pressLean, 0, Math.sin(t * 3.5) * 0.025);
-        this.model.position.set(0, height + 0.02 - dragDown * 0.04, 0.22);
-        this.headGroup.rotation.set(0.08 - pressLean, 0, 0.48 * markT + Math.sin(t * 24) * 0.03);
-        this.leftArm.pose(0.95, 0.72, pressLean, 0, -0.35 - dragDown * 0.7, 0, 0.25);
-        this.rightArm.pose(0.95, 0.72, pressLean, 0, -0.35 - dragDown * 0.7, 0, 0.25);
-        this.faceLight.intensity = 1.05 + Math.sin(t * 10) * 0.18;
+        this.model.position.set(rageShake * 0.2, height + 0.02 + windUp * 0.05, slamAdv);
+        this.headGroup.rotation.set(0.05 - slamLean, Math.sin(t * 26) * 0.12 * slamFwd, rageShake * 1.2);
+        const armReach = Math.min(0.86, 0.56 + slamFwd * 0.28 + windUp * 0.1);
+        const armGrasp = slamFwd > 0.1 ? 0.94 : 0.26;
+        this.leftArm.pose(armReach, armGrasp, slamLean, 0.08, -0.75 * windUp + 0.55 * slamFwd, 0, slamFwd);
+        this.rightArm.pose(armReach, armGrasp, slamLean, 0.08, -0.75 * windUp + 0.55 * slamFwd, 0, slamFwd);
+        this.faceLight.intensity = 0.72 + slamFwd * 0.45;
+      } else if (a < 2.55) {
+        // Slowly raking claws downward along the closed wood panels + furious 26° head-tilt glare through the slats!
+        const markT = smoothstep(a, 1.24, 1.68);
+        const dragDown = smoothstep(a, 1.32, 2.28);
+        const pressLean = 0.06 + markT * 0.04;
+        this.model.rotation.set(pressLean, 0, Math.sin(t * 3.5) * 0.02);
+        this.model.position.set(0, height - dragDown * 0.03, 0.03);
+        this.headGroup.rotation.set(0.06 - pressLean, 0, 0.45 * markT + Math.sin(t * 22) * 0.025);
+        this.leftArm.pose(0.82 - dragDown * 0.08, 0.88, pressLean, 0, -0.25 - dragDown * 0.72, 0, 0.22);
+        this.rightArm.pose(0.82 - dragDown * 0.08, 0.88, pressLean, 0, -0.25 - dragDown * 0.72, 0, 0.22);
+        this.faceLight.intensity = 0.95 + Math.sin(t * 10) * 0.15;
       } else {
-        // Bitter slow pullback & sharp final twitch before turning away
-        const backT = smoothstep(a, 2.6, 3.3);
-        const pullLean = 0.24 * (1 - backT);
+        // Bitter slow pullback before turning away
+        const backT = smoothstep(a, 2.55, 3.25);
+        const pullLean = 0.09 * (1 - backT);
         this.model.rotation.set(pullLean, 0, 0);
-        this.model.position.set(0, height, 0.22 * (1 - backT));
-        this.headGroup.rotation.set(0.06 - pullLean, 0, 0.48 * (1 - backT));
-        this.leftArm.pose(0.95 * (1 - backT), 0.5 * (1 - backT), pullLean, 0, 0, 0, 0);
-        this.rightArm.pose(0.95 * (1 - backT), 0.5 * (1 - backT), pullLean, 0, 0, 0, 0);
-        this.faceLight.intensity = 0.56 + 0.45 * (1 - backT);
+        this.model.position.set(0, height, 0.03 * (1 - backT));
+        this.headGroup.rotation.set(0.04 - pullLean, 0, 0.45 * (1 - backT));
+        this.leftArm.pose(0.74 * (1 - backT), 0.5 * (1 - backT), pullLean, 0, 0, 0, 0);
+        this.rightArm.pose(0.74 * (1 - backT), 0.5 * (1 - backT), pullLean, 0, 0, 0, 0);
+        this.faceLight.intensity = 0.56 + 0.38 * (1 - backT);
       }
     } else if (this.state === 'breaching' && this.breachDoorOpened) {
       // Violent door-rip wide open lunge straight into the wardrobe!
@@ -610,7 +608,29 @@ export class GhostBrideAI {
     }
 
     this.targetWardrobe = spot;
-    this.peekStandPos.copy(spot.outsidePos);
+    // Stand comfortably OUTSIDE the closed wardrobe (~0.90m in front of the door surface) so her arms/face NEVER clip through!
+    const outDirX = spot.outsidePos.x - spot.insidePos.x;
+    const outDirZ = spot.outsidePos.z - spot.insidePos.z;
+    const outLen = Math.hypot(outDirX, outDirZ) || 1;
+    const nx = outDirX / outLen;
+    const nz = outDirZ / outLen;
+    const backedPos = new THREE.Vector3(
+      spot.outsidePos.x + nx * 0.3,
+      spot.outsidePos.y,
+      spot.outsidePos.z + nz * 0.3
+    );
+    const halfBackedPos = new THREE.Vector3(
+      spot.outsidePos.x + nx * 0.16,
+      spot.outsidePos.y,
+      spot.outsidePos.z + nz * 0.16
+    );
+    this.peekStandPos.copy(
+      this.navigation.hasSight(spot.outsidePos, backedPos)
+        ? backedPos
+        : this.navigation.hasSight(spot.outsidePos, halfBackedPos)
+          ? halfBackedPos
+          : spot.outsidePos
+    );
     this.peekTargetPos.copy(spot.insidePos);
     this.chaseMemoryTimer = 0;
     this.suspicion = 0;
@@ -624,12 +644,12 @@ export class GhostBrideAI {
       return 'breaching';
     }
 
-    // 1st time chased/seen into this wardrobe -> REMEMBER & PERFORM FURIOUS SLAM + BLOOD-MARK ANIMATION!
+    // 1st time chased/seen into this wardrobe -> REMEMBER & PERFORM FURIOUS CLAW-SCRATCH ANIMATION!
     this.rememberedWardrobes.add(spot.id);
     this.state = 'angry_mark';
     this.angryAnimTime = -1;
     this.angrySlamStep = 0;
-    this.stateTimer = 3.35;
+    this.stateTimer = 3.25;
     return 'angry_mark';
   }
 
@@ -1164,31 +1184,38 @@ export class GhostBrideAI {
           this.peekStandPos.x - this.group.position.x,
           this.peekStandPos.z - this.group.position.z
         );
-        if (standDist > 0.36 && this.angryAnimTime < 0) {
+        // Keep the wooden doors firmly SHUT during angry_mark (never opened on 1st witnessed hide!)
+        if (standDist < 1.35 || this.angryAnimTime >= 0) {
+          spot.doorOpenAmount = 0;
+        }
+        if (standDist > 0.14 && this.angryAnimTime < 0) {
           this.glideToward(this.peekStandPos, glideSpeed * 1.4, dt);
         } else {
           if (this.angryAnimTime < 0) this.angryAnimTime = 0;
           this.angryAnimTime += dt;
+          // Gently lock her horizontal position to peekStandPos so she never drifts into the closed doors
+          this.group.position.x = THREE.MathUtils.lerp(this.group.position.x, this.peekStandPos.x, Math.min(1, dt * 8));
+          this.group.position.z = THREE.MathUtils.lerp(this.group.position.z, this.peekStandPos.z, Math.min(1, dt * 8));
           const lookDx = this.peekTargetPos.x - this.group.position.x;
           const lookDz = this.peekTargetPos.z - this.group.position.z;
           this.turnToward(lookDx, lookDz, dt);
 
-          // Slam #1 at 0.24s: violent cabinet shake + slam SFX
+          // Claw-Slam #1 at 0.24s: tight closed-door wood tremor + slam SFX
           if (this.angrySlamStep === 0 && this.angryAnimTime >= 0.24) {
             this.angrySlamStep = 1;
             spot.rattleAmount = 1.0;
-            this.wardrobeShake = 0.95;
+            this.wardrobeShake = 0.9;
             this.callbacks.onWardrobeSlam?.(false);
           }
-          // Slam #2 at 0.82s: harder cabinet shake + slam SFX
-          if (this.angrySlamStep === 1 && this.angryAnimTime >= 0.82) {
+          // Claw-Slam #2 at 0.80s: harder tremor + slam SFX
+          if (this.angrySlamStep === 1 && this.angryAnimTime >= 0.8) {
             this.angrySlamStep = 2;
             spot.rattleAmount = 1.15;
             this.wardrobeShake = 1.0;
             this.callbacks.onWardrobeSlam?.(false);
           }
-          // Blood-Handprint Mark at 1.32s: stamp permanent dark crimson handprints & claw scratches onto THIS wardrobe!
-          if (this.angrySlamStep === 2 && this.angryAnimTime >= 1.32) {
+          // Gouge Mark at 1.24s: carve permanent raw-wood claw scratches directly onto the solid wood door panels!
+          if (this.angrySlamStep === 2 && this.angryAnimTime >= 1.24) {
             this.angrySlamStep = 3;
             spot.rattleAmount = 0.45;
             this.wardrobeShake = 0.35;
@@ -1197,7 +1224,7 @@ export class GhostBrideAI {
             }
           }
 
-          if (this.angryAnimTime >= 3.35) {
+          if (this.angryAnimTime >= 3.25) {
             this.targetWardrobe = null;
             this.angryAnimTime = -1;
             this.state = 'patrolling';

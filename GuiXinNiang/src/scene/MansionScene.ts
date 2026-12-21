@@ -132,6 +132,7 @@ export class MansionScene {
   private readonly evacDirColor = new THREE.Color(0x660b10);
   private readonly tempColor = new THREE.Color();
   private readonly doorBoundsTemp = new THREE.Box3();
+  private readonly doorBaseAngles = new WeakMap<HidingSpot, number>();
 
   private readonly fog: THREE.FogExp2;
   private readonly hemiLight: THREE.HemisphereLight;
@@ -2184,6 +2185,9 @@ export class MansionScene {
       spot.isInside = false;
       spot.doorOpenAmount = 0;
       spot.rattleAmount = 0;
+      this.doorBaseAngles.set(spot, 0);
+      if (spot.doorPivotLeft) spot.doorPivotLeft.rotation.y = 0;
+      if (spot.doorPivotRight) spot.doorPivotRight.rotation.y = 0;
       if (spot.bloodMarks) {
         for (const m of spot.bloodMarks) m.visible = false;
       }
@@ -2526,21 +2530,25 @@ export class MansionScene {
       r.obj.rotation.y = elapsed * 1.25 + r.phase;
     }
 
-    // 4. Animate hiding-spot doors (wardrobe open + violent slam rattle!), wing doors, red barrier pulse & puzzle effects
+    // 4. Animate hiding-spot doors (clean closed-door wood shudder — NEVER accumulates open on rattle!)
     const lerpRate = Math.min(1, dt * 6.5);
     for (const spot of this.hidingSpots) {
       if (spot.doorPivotLeft && spot.doorPivotRight) {
         const targetOpen = spot.doorOpenAmount;
+        const prevBase = this.doorBaseAngles.get(spot) ?? 0;
+        const closeRate = targetOpen <= 0.001 ? Math.min(1, dt * 12.0) : lerpRate;
+        const baseAngle = THREE.MathUtils.lerp(prevBase, targetOpen * 1.15, closeRate);
+        this.doorBaseAngles.set(spot, baseAngle);
+
         const rattle = spot.rattleAmount ?? 0;
-        const rattleAngle = rattle > 0.005 ? Math.sin(elapsed * 64) * rattle * 0.14 : 0;
-        spot.doorPivotLeft.rotation.y =
-          THREE.MathUtils.lerp(spot.doorPivotLeft.rotation.y, targetOpen * -1.15, lerpRate) -
-          Math.abs(rattleAngle);
-        spot.doorPivotRight.rotation.y =
-          THREE.MathUtils.lerp(spot.doorPivotRight.rotation.y, targetOpen * 1.15, lerpRate) +
-          Math.abs(rattleAngle);
+        // Tight vibration only (±1.4°) applied ON TOP of baseAngle so doors stay firmly SHUT during angry_mark!
+        const rattleJitter =
+          rattle > 0.005 ? Math.abs(Math.sin(elapsed * 58)) * rattle * 0.024 : 0;
+        spot.doorPivotLeft.rotation.y = -(baseAngle + rattleJitter);
+        spot.doorPivotRight.rotation.y = baseAngle + rattleJitter;
+
         if (spot.doorOpenAmount > 0) {
-          spot.doorOpenAmount = Math.max(0, spot.doorOpenAmount - dt * 1.35);
+          spot.doorOpenAmount = Math.max(0, spot.doorOpenAmount - dt * 1.6);
         }
         if (rattle > 0) {
           spot.rattleAmount = Math.max(0, rattle - dt * 2.8);
