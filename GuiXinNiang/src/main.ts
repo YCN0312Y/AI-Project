@@ -536,15 +536,11 @@ class GhostBrideGame {
               this.mansion.wallOccluders
             );
         this.controller.enterHidingSpot(spot);
-        if (hideReaction === 'breaching') {
-          this.ui.showMessage(`糟了！她早就记住了${spot.name}——她正冲过来扯开柜门！`, 3400);
-        } else if (hideReaction === 'angry_mark') {
-          this.ui.showMessage(
-            `她亲眼看见你躲进了${spot.name}！她正在外面发怒记住这里（本次无需屏息），下次被追切勿再进同一个木柜！`,
-            4800
-          );
-        } else {
+        // For angry_mark / breaching, let the 3D slamming animation, rattling doors & blood handprint speak — NO text spoilers!
+        if (hideReaction === 'none') {
           this.ui.showMessage(spot.peekHint, 4000);
+        } else {
+          this.ui.clearMessage();
         }
       }
       return;
@@ -1211,6 +1207,13 @@ class GhostBrideGame {
       );
       lanternTurbulence = brideStatus.lanternTurbulence;
       this.ui.setWarningBanner(brideStatus.warningText, false);
+      if (brideStatus.cameraShake > 0.01) {
+        const s = brideStatus.cameraShake;
+        this.controller.setVisualShake(
+          Math.sin(this.elapsed * 55) * 0.045 * s,
+          Math.cos(this.elapsed * 47) * 0.038 * s
+        );
+      }
 
       if (brideStatus.caughtPlayer) {
         this.startCaughtSequence();

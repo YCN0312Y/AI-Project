@@ -136,6 +136,7 @@ export function buildVisibleWardrobeMesh(): {
   group: THREE.Group;
   doorPivotLeft: THREE.Group;
   doorPivotRight: THREE.Group;
+  bloodMarks: THREE.Mesh[];
 } {
   return createAntiqueWardrobeModel();
 }
@@ -156,7 +157,7 @@ export function createSlattedWardrobe(
   const depth = 0.92;
   const width = 1.36;
 
-  const { group, doorPivotLeft, doorPivotRight } = buildVisibleWardrobeMesh();
+  const { group, doorPivotLeft, doorPivotRight, bloodMarks } = buildVisibleWardrobeMesh();
   group.position.set(params.cx, 0, params.cz);
 
   // Local wardrobe model faces -X (matching main corridor wardrobe). Rotate whole group to target facing!
@@ -229,6 +230,8 @@ export function createSlattedWardrobe(
     doorPivotLeft,
     doorPivotRight,
     doorOpenAmount: 0,
+    rattleAmount: 0,
+    bloodMarks,
   });
 
   ctx.interactables.push({

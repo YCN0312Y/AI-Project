@@ -90,6 +90,10 @@ export interface HidingSpot {
   doorPivotLeft?: THREE.Object3D;
   doorPivotRight?: THREE.Object3D;
   doorOpenAmount: number;
+  /** Transient 0..1 shudder intensity when Ghost Bride slams the wardrobe doors */
+  rattleAmount?: number;
+  /** Permanent crimson bloody handprint / claw marks stamped when Ghost Bride remembers this wardrobe */
+  bloodMarks?: THREE.Object3D[];
 }
 
 export interface WingDoorState {

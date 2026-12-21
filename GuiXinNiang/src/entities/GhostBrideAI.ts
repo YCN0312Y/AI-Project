@@ -26,6 +26,8 @@ export interface BrideUpdateResult {
   lanternTurbulence: number;
   caughtPlayer: boolean;
   suspicion: number;
+  /** Transient 0..1 physical impact camera shake when Ghost Bride slams or rips open a wardrobe */
+  cameraShake: number;
 }
 
 export interface BrideCallbacks {
@@ -115,8 +117,10 @@ export class GhostBrideAI {
   /** Wooden wardrobes where the Ghost Bride has ALREADY witnessed the player hide while chased/seen */
   private readonly rememberedWardrobes = new Set<string>();
   private targetWardrobe: HidingSpot | null = null;
-  private angrySlamTriggered = false;
+  private angryAnimTime = -1;
+  private angrySlamStep = 0;
   private breachDoorOpened = false;
+  private wardrobeShake = 0;
   private readonly startZ = -15.0;
 
   // Human-like 120° vision cone + rear awareness raycaster (reused, zero GC, 10Hz cached)
@@ -349,6 +353,69 @@ export class GhostBrideAI {
     this.leftArm.pose(attack, curl(0.1), lean, trail + 0.04 * drift + 0.14 * jerk, Math.sin(2.07 * t) - 0.35, 0, Math.max(0, jerk));
     this.rightArm.pose(attack, curl(1.42), lean, trail - 0.04 * drift - 0.08 * jerk, Math.sin(1.86 * t + 1.2) + 0.35, 0, Math.max(0, -jerk));
 
+    // Visceral 3D Angry Wardrobe Slam + Blood-Mark + Furious Head-Tilt Animation (Show, Don't Tell!)
+    if (this.state === 'angry_mark' && this.angryAnimTime >= 0) {
+      const a = this.angryAnimTime;
+      // Two dramatic raise -> slam impact pulses at a ≈ 0.24s and a ≈ 0.82s
+      const slamCurve = (center: number) => {
+        const dtS = a - center;
+        if (dtS < -0.22 || dtS > 0.32) return 0;
+        if (dtS < 0) return -0.65 * Math.sin(((dtS + 0.22) / 0.22) * Math.PI); // Wind-up pull back
+        return Math.exp(-dtS * 9.5); // Sharp forward slam impulse!
+      };
+      const s1 = slamCurve(0.24);
+      const s2 = slamCurve(0.82);
+      const slamWave = s1 + s2;
+      const slamFwd = Math.max(0, slamWave);
+      const windUp = Math.max(0, -slamWave);
+
+      if (a < 1.28) {
+        // Double violent slam right against the slatted wooden wardrobe doors!
+        const slamLean = 0.16 + slamFwd * 0.28 - windUp * 0.22;
+        const slamAdv = 0.1 + slamFwd * 0.22 - windUp * 0.08;
+        const rageShake = slamFwd * Math.sin(t * 58) * 0.12;
+        this.model.rotation.set(slamLean, 0, rageShake);
+        this.model.position.set(rageShake * 0.35, height + 0.04 + windUp * 0.07, slamAdv);
+        this.headGroup.rotation.set(0.06 - slamLean, Math.sin(t * 28) * 0.16 * slamFwd, rageShake * 1.4);
+        const armReach = Math.min(1, 0.72 + slamFwd * 0.28 + windUp * 0.2);
+        const armGrasp = slamFwd > 0.1 ? 0.92 : 0.22;
+        this.leftArm.pose(armReach, armGrasp, slamLean, 0.1, -0.8 * windUp + 0.7 * slamFwd, 0, slamFwd);
+        this.rightArm.pose(armReach, armGrasp, slamLean, 0.1, -0.8 * windUp + 0.7 * slamFwd, 0, slamFwd);
+        this.faceLight.intensity = 0.78 + slamFwd * 0.55;
+      } else if (a < 2.6) {
+        // Pressing bloody clawed hands slowly downward onto the wood + sinister 28° furious head tilt glare!
+        const markT = smoothstep(a, 1.28, 1.75);
+        const dragDown = smoothstep(a, 1.45, 2.35);
+        const pressLean = 0.22 + markT * 0.06;
+        this.model.rotation.set(pressLean, 0, Math.sin(t * 3.5) * 0.025);
+        this.model.position.set(0, height + 0.02 - dragDown * 0.04, 0.22);
+        this.headGroup.rotation.set(0.08 - pressLean, 0, 0.48 * markT + Math.sin(t * 24) * 0.03);
+        this.leftArm.pose(0.95, 0.72, pressLean, 0, -0.35 - dragDown * 0.7, 0, 0.25);
+        this.rightArm.pose(0.95, 0.72, pressLean, 0, -0.35 - dragDown * 0.7, 0, 0.25);
+        this.faceLight.intensity = 1.05 + Math.sin(t * 10) * 0.18;
+      } else {
+        // Bitter slow pullback & sharp final twitch before turning away
+        const backT = smoothstep(a, 2.6, 3.3);
+        const pullLean = 0.24 * (1 - backT);
+        this.model.rotation.set(pullLean, 0, 0);
+        this.model.position.set(0, height, 0.22 * (1 - backT));
+        this.headGroup.rotation.set(0.06 - pullLean, 0, 0.48 * (1 - backT));
+        this.leftArm.pose(0.95 * (1 - backT), 0.5 * (1 - backT), pullLean, 0, 0, 0, 0);
+        this.rightArm.pose(0.95 * (1 - backT), 0.5 * (1 - backT), pullLean, 0, 0, 0, 0);
+        this.faceLight.intensity = 0.56 + 0.45 * (1 - backT);
+      }
+    } else if (this.state === 'breaching' && this.breachDoorOpened) {
+      // Violent door-rip wide open lunge straight into the wardrobe!
+      this.model.rotation.set(0.32, 0, Math.sin(t * 42) * 0.07);
+      this.model.position.set(0, height - 0.04, 0.26);
+      this.headGroup.rotation.set(-0.22, 0, Math.sin(t * 36) * 0.12);
+      this.leftArm.pose(1, 0.85, 0.32, 0, -0.45, 0.65, 1);
+      this.rightArm.pose(1, 0.85, 0.32, 0, 0.45, 0.65, 1);
+      this.faceLight.intensity = 1.25;
+    } else {
+      this.faceLight.intensity = 0.56;
+    }
+
     this.shadow.visible = true;
     this.shadow.position.x = 0.057 * drift;
     this.shadow.position.z = advance - 0.6 * Math.sin(lean + train.rotation.x);
@@ -490,8 +557,10 @@ export class GhostBrideAI {
     this.alertBoost = 1.0;
     this.rememberedWardrobes.clear();
     this.targetWardrobe = null;
-    this.angrySlamTriggered = false;
+    this.angryAnimTime = -1;
+    this.angrySlamStep = 0;
     this.breachDoorOpened = false;
+    this.wardrobeShake = 0;
     this.group.visible = false;
     this.group.position.set(0, 0.0, this.startZ);
     this.group.rotation.y = 0;
@@ -555,11 +624,12 @@ export class GhostBrideAI {
       return 'breaching';
     }
 
-    // 1st time chased/seen into this wardrobe -> REMEMBER & GET ANGRY (NO breath-holding required!)
+    // 1st time chased/seen into this wardrobe -> REMEMBER & PERFORM FURIOUS SLAM + BLOOD-MARK ANIMATION!
     this.rememberedWardrobes.add(spot.id);
     this.state = 'angry_mark';
-    this.angrySlamTriggered = false;
-    this.stateTimer = 3.2;
+    this.angryAnimTime = -1;
+    this.angrySlamStep = 0;
+    this.stateTimer = 3.35;
     return 'angry_mark';
   }
 
@@ -1076,12 +1146,14 @@ export class GhostBrideAI {
       }
 
       case 'angry_mark': {
-        // 1st time chased/seen into this wardrobe: she remembers it & vents anger outside — NO breath-holding needed!
-        lanternTurbulence = 1.2;
+        // 1st time chased/seen into this wardrobe: PURE 3D ANIMATION (NO text spoilers!)
+        // Double violent door slam -> stamps permanent crimson bloody handprints on doors -> furious tilted glare -> leaves!
+        lanternTurbulence = 1.35;
         this.suspicion = 0;
         const spot = this.targetWardrobe;
         if (!isInsideHide || !spot || activeHidingSpot?.id !== spot.id) {
           this.targetWardrobe = null;
+          this.angryAnimTime = -1;
           this.lastSeenPos.copy(playerPos);
           this.chaseMemoryTimer = 2.6;
           this.state = 'patrolling';
@@ -1092,23 +1164,42 @@ export class GhostBrideAI {
           this.peekStandPos.x - this.group.position.x,
           this.peekStandPos.z - this.group.position.z
         );
-        if (standDist > 0.38) {
-          this.glideToward(this.peekStandPos, glideSpeed * 1.35, dt);
-          warningText = `她看见你钻进${spot.name}了！正怒气冲冲地朝木柜飘来……`;
+        if (standDist > 0.36 && this.angryAnimTime < 0) {
+          this.glideToward(this.peekStandPos, glideSpeed * 1.4, dt);
         } else {
+          if (this.angryAnimTime < 0) this.angryAnimTime = 0;
+          this.angryAnimTime += dt;
           const lookDx = this.peekTargetPos.x - this.group.position.x;
           const lookDz = this.peekTargetPos.z - this.group.position.z;
           this.turnToward(lookDx, lookDz, dt);
-          if (!this.angrySlamTriggered) {
-            this.angrySlamTriggered = true;
+
+          // Slam #1 at 0.24s: violent cabinet shake + slam SFX
+          if (this.angrySlamStep === 0 && this.angryAnimTime >= 0.24) {
+            this.angrySlamStep = 1;
+            spot.rattleAmount = 1.0;
+            this.wardrobeShake = 0.95;
             this.callbacks.onWardrobeSlam?.(false);
           }
-          // Subtle angry twitch outside the closed wardrobe without opening it
-          this.spasm = Math.max(this.spasm, 0.22);
-          warningText = `她愤怒地记住了${spot.name}（本次无需屏息）——下次再被追躲进来，她会直接扯开门杀你！`;
-          this.stateTimer -= dt;
-          if (this.stateTimer <= 0) {
+          // Slam #2 at 0.82s: harder cabinet shake + slam SFX
+          if (this.angrySlamStep === 1 && this.angryAnimTime >= 0.82) {
+            this.angrySlamStep = 2;
+            spot.rattleAmount = 1.15;
+            this.wardrobeShake = 1.0;
+            this.callbacks.onWardrobeSlam?.(false);
+          }
+          // Blood-Handprint Mark at 1.32s: stamp permanent dark crimson handprints & claw scratches onto THIS wardrobe!
+          if (this.angrySlamStep === 2 && this.angryAnimTime >= 1.32) {
+            this.angrySlamStep = 3;
+            spot.rattleAmount = 0.45;
+            this.wardrobeShake = 0.35;
+            if (spot.bloodMarks) {
+              for (const m of spot.bloodMarks) m.visible = true;
+            }
+          }
+
+          if (this.angryAnimTime >= 3.35) {
             this.targetWardrobe = null;
+            this.angryAnimTime = -1;
             this.state = 'patrolling';
           }
         }
@@ -1116,8 +1207,8 @@ export class GhostBrideAI {
       }
 
       case 'breaching': {
-        // 2nd+ time chased/seen into the SAME remembered wardrobe: rush up, rip both doors open & KILL!
-        lanternTurbulence = 1.45;
+        // 2nd+ time chased/seen into the SAME remembered wardrobe: rush up, violently rip BOTH doors open & KILL!
+        lanternTurbulence = 1.5;
         pursuing = true;
         const spot = this.targetWardrobe;
         if (!isInsideHide || !spot || activeHidingSpot?.id !== spot.id) {
@@ -1137,20 +1228,18 @@ export class GhostBrideAI {
           this.peekStandPos.z - this.group.position.z
         );
         if (standDist > 0.42 && !this.breachDoorOpened) {
-          this.glideToward(this.peekStandPos, glideSpeed * 1.5, dt);
-          warningText = `她早记住${spot.name}了！正径直扑来要扯开柜门！`;
+          this.glideToward(this.peekStandPos, glideSpeed * 1.55, dt);
         } else {
           const lookDx = this.peekTargetPos.x - this.group.position.x;
           const lookDz = this.peekTargetPos.z - this.group.position.z;
           this.turnToward(lookDx, lookDz, dt);
-          // Violently fling BOTH wooden wardrobe doors wide open & hold them open!
-          spot.doorOpenAmount = 1.65;
+          spot.doorOpenAmount = 1.7;
           if (!this.breachDoorOpened) {
             this.breachDoorOpened = true;
+            this.wardrobeShake = 1.0;
             this.callbacks.onWardrobeSlam?.(true);
             this.callbacks.onSpotPlayer();
           }
-          warningText = `「找到你了！」${spot.name}的柜门被她一把猛地扯开——！`;
           this.stateTimer -= dt;
           if (this.stateTimer <= 0) {
             this.targetWardrobe = null;
@@ -1248,6 +1337,10 @@ export class GhostBrideAI {
         : 0;
       this.updateHover(dt, elapsed, pursuing, targetAltitude, elevPitch);
     }
+    if (this.wardrobeShake > 0) {
+      this.wardrobeShake = Math.max(0, this.wardrobeShake - dt * 3.1);
+    }
+
     return {
       state: this.state,
       distanceToPlayer: dist,
@@ -1256,6 +1349,7 @@ export class GhostBrideAI {
       lanternTurbulence,
       caughtPlayer,
       suspicion: this.suspicion,
+      cameraShake: this.wardrobeShake,
     };
   }
 }

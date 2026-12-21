@@ -1237,7 +1237,7 @@ export class MansionScene {
     const depthX = 0.92; // protrudes from right wall (1.85 -> 0.86)
     const widthZ = 1.36;
 
-    const { group, doorPivotLeft, doorPivotRight } = buildVisibleWardrobeMesh();
+    const { group, doorPivotLeft, doorPivotRight, bloodMarks } = buildVisibleWardrobeMesh();
     group.position.set(cx, 0, cz);
     this.scene.add(group);
 
@@ -1272,6 +1272,8 @@ export class MansionScene {
       doorPivotLeft,
       doorPivotRight,
       doorOpenAmount: 0,
+      rattleAmount: 0,
+      bloodMarks,
     });
   }
 
@@ -2181,6 +2183,10 @@ export class MansionScene {
     for (const spot of this.hidingSpots) {
       spot.isInside = false;
       spot.doorOpenAmount = 0;
+      spot.rattleAmount = 0;
+      if (spot.bloodMarks) {
+        for (const m of spot.bloodMarks) m.visible = false;
+      }
     }
 
     const initiallyLockedDoors = new Set<DoorId>([
@@ -2520,23 +2526,24 @@ export class MansionScene {
       r.obj.rotation.y = elapsed * 1.25 + r.phase;
     }
 
-    // 4. Animate hiding-spot doors (wardrobe), wing doors, red barrier pulse & V1.3 puzzle effects
+    // 4. Animate hiding-spot doors (wardrobe open + violent slam rattle!), wing doors, red barrier pulse & puzzle effects
     const lerpRate = Math.min(1, dt * 6.5);
     for (const spot of this.hidingSpots) {
       if (spot.doorPivotLeft && spot.doorPivotRight) {
         const targetOpen = spot.doorOpenAmount;
-        spot.doorPivotLeft.rotation.y = THREE.MathUtils.lerp(
-          spot.doorPivotLeft.rotation.y,
-          targetOpen * -1.15,
-          lerpRate
-        );
-        spot.doorPivotRight.rotation.y = THREE.MathUtils.lerp(
-          spot.doorPivotRight.rotation.y,
-          targetOpen * 1.15,
-          lerpRate
-        );
+        const rattle = spot.rattleAmount ?? 0;
+        const rattleAngle = rattle > 0.005 ? Math.sin(elapsed * 64) * rattle * 0.14 : 0;
+        spot.doorPivotLeft.rotation.y =
+          THREE.MathUtils.lerp(spot.doorPivotLeft.rotation.y, targetOpen * -1.15, lerpRate) -
+          Math.abs(rattleAngle);
+        spot.doorPivotRight.rotation.y =
+          THREE.MathUtils.lerp(spot.doorPivotRight.rotation.y, targetOpen * 1.15, lerpRate) +
+          Math.abs(rattleAngle);
         if (spot.doorOpenAmount > 0) {
           spot.doorOpenAmount = Math.max(0, spot.doorOpenAmount - dt * 1.35);
+        }
+        if (rattle > 0) {
+          spot.rattleAmount = Math.max(0, rattle - dt * 2.8);
         }
       }
     }

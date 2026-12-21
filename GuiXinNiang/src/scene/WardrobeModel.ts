@@ -374,10 +374,78 @@ function createBrassCornerBracket(
  * - Split scalloped circular brass lockplate + twin ring pulls + horizontal sliding bolt + 4 hinges + 4 corner brackets
  * - Full interior: planked back wall, upper shelf, wooden coat bar & 5 curved brass coat hooks!
  */
+let cachedBloodMarkMat: THREE.MeshBasicMaterial | null = null;
+
+function getWardrobeBloodMarkMaterial(): THREE.MeshBasicMaterial {
+  if (cachedBloodMarkMat) return cachedBloodMarkMat;
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 384;
+  const ctx = canvas.getContext('2d')!;
+  ctx.clearRect(0, 0, 256, 384);
+
+  // Dark crimson smeared handprint + 5 furious downward claw gouges!
+  ctx.fillStyle = 'rgba(142, 6, 12, 0.94)';
+  ctx.beginPath();
+  ctx.ellipse(126, 148, 44, 52, -0.14, 0, Math.PI * 2);
+  ctx.fill();
+
+  const fingerSpecs = [
+    [-46, 14, -0.78, 38],
+    [-26, -34, -0.22, 58],
+    [-4, -44, -0.02, 66],
+    [20, -38, 0.16, 60],
+    [40, -24, 0.34, 48],
+  ];
+  for (const [fx, fy, rot, len] of fingerSpecs) {
+    ctx.save();
+    ctx.translate(126 + fx, 148 + fy);
+    ctx.rotate(rot);
+    ctx.beginPath();
+    ctx.ellipse(0, -len * 0.45, 7.5, len * 0.56, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Furious long vertical claw scratches & dripping blood trails running down the wooden door!
+  for (let i = 0; i < 5; i++) {
+    const sx = 80 + i * 24;
+    const len = 150 + (i % 3) * 34;
+    const grad = ctx.createLinearGradient(sx, 112, sx, 112 + len);
+    grad.addColorStop(0, 'rgba(176, 8, 16, 0.96)');
+    grad.addColorStop(0.65, 'rgba(112, 4, 10, 0.8)');
+    grad.addColorStop(1, 'rgba(72, 2, 6, 0)');
+    ctx.strokeStyle = grad;
+    ctx.lineWidth = 4.6 - (i % 2);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(sx, 112 + (i % 2) * 14);
+    ctx.quadraticCurveTo(sx + (i - 2) * 3, 190, sx + (i - 2) * 4, 112 + len);
+    ctx.stroke();
+  }
+
+  ctx.globalCompositeOperation = 'destination-out';
+  for (let i = 0; i < 2000; i++) {
+    ctx.fillRect(Math.random() * 256, Math.random() * 384, 1.5, 2.5);
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  cachedBloodMarkMat = new THREE.MeshBasicMaterial({
+    map: tex,
+    transparent: true,
+    opacity: 0.95,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  return cachedBloodMarkMat;
+}
+
 export function createAntiqueWardrobeModel(): {
   group: THREE.Group;
   doorPivotLeft: THREE.Group;
   doorPivotRight: THREE.Group;
+  bloodMarks: THREE.Mesh[];
 } {
   const { woodMat, plankMat, lowerDoorMat, friezeMat, brassMat, darkBrassMat } =
     getWardrobeMaterials();
@@ -659,7 +727,23 @@ export function createAntiqueWardrobeModel(): {
   // Batch the ~35 tiny door trim/slat/brass meshes per door into ~5 merged meshes (zero visual change!)
   mergeGroupMeshesLocal(doorPivotLeft);
   mergeGroupMeshesLocal(doorPivotRight);
+
+  // Attach hidden bloody handprint + claw-scratch marks (stamped visibly when Ghost Bride remembers this wardrobe!)
+  const bloodMarkMat = getWardrobeBloodMarkMaterial();
+  const bloodMarkL = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.72), bloodMarkMat);
+  bloodMarkL.rotation.y = -Math.PI / 2;
+  bloodMarkL.position.set(-frameT / 2 - 0.022, doorH * 0.62, doorW * 0.56);
+  bloodMarkL.visible = false;
+  doorPivotLeft.add(bloodMarkL);
+
+  const bloodMarkR = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.72), bloodMarkMat);
+  bloodMarkR.rotation.y = -Math.PI / 2;
+  bloodMarkR.scale.x = -1;
+  bloodMarkR.position.set(-frameT / 2 - 0.022, doorH * 0.58, -doorW * 0.56);
+  bloodMarkR.visible = false;
+  doorPivotRight.add(bloodMarkR);
+
   group.add(doorPivotLeft, doorPivotRight);
 
-  return { group, doorPivotLeft, doorPivotRight };
+  return { group, doorPivotLeft, doorPivotRight, bloodMarks: [bloodMarkL, bloodMarkR] };
 }
