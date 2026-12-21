@@ -43,6 +43,7 @@ export class UIManager {
   private readonly warningBanner: HTMLElement;
   private readonly lookbackWarning: HTMLElement;
   private readonly glitchFlash: HTMLElement;
+  private readonly relicPillsWrap: HTMLElement;
   private readonly pillKeyItem: HTMLElement;
   private readonly pillTinder: HTMLElement;
   private readonly pillCrank: HTMLElement;
@@ -99,6 +100,7 @@ export class UIManager {
     this.warningBanner = document.getElementById('warning-banner')!;
     this.lookbackWarning = document.getElementById('lookback-warning')!;
     this.glitchFlash = document.getElementById('glitch-flash')!;
+    this.relicPillsWrap = document.querySelector('.relic-pills') as HTMLElement;
     this.pillKeyItem = document.getElementById('pill-key-item')!;
     this.pillTinder = document.getElementById('pill-tinder')!;
     this.pillCrank = document.getElementById('pill-crank')!;
@@ -459,13 +461,21 @@ export class UIManager {
       isEvac,
       ghostWallSeen,
     } = params;
-    this.pillKeyItem.classList.toggle('collected', hasKey);
-    this.pillTinder.classList.toggle('collected', hasTinder);
-    this.pillCrank.classList.toggle('collected', hasCrank);
-    this.pillShoe.classList.toggle('collected', collected.has('shoe'));
-    this.pillScroll.classList.toggle('collected', collected.has('scroll'));
-    this.pillSeal.classList.toggle('collected', collected.has('seal'));
+    // Progressive single-step task pill: show ONLY the current active step's item, never stack all 6 at once!
+    const allPills = [
+      this.pillKeyItem,
+      this.pillTinder,
+      this.pillCrank,
+      this.pillShoe,
+      this.pillScroll,
+      this.pillSeal,
+    ];
+    for (const pill of allPills) {
+      pill.classList.add('hidden');
+      pill.classList.remove('collected');
+    }
 
+    let activePill: HTMLElement | null = null;
     if (isEvac || ritualBroken) {
       this.objectiveText.textContent = ghostWallSeen
         ? '破除鬼打墙：披红盖头循地上红线冲出大门！'
@@ -476,22 +486,39 @@ export class UIManager {
       this.objectiveText.textContent = '跨过红门槛在左侧地板拾取【大红盖头】';
     } else if (!parlorSolved) {
       this.objectiveText.textContent = '会客厅披红盖头查「一二三」序敬三杯，开暗格取铜钥匙';
+      activePill = this.pillKeyItem;
     } else if (!hasKey) {
       this.objectiveText.textContent = '在会客厅西墙条案暗格拾取【红绳铜钥匙】';
+      activePill = this.pillKeyItem;
     } else if (!westUnlocked) {
       this.objectiveText.textContent = '用铜钥匙开启主廊左侧【西厢房】木门';
+      activePill = this.pillKeyItem;
+      this.pillKeyItem.classList.add('collected');
     } else if (!collected.has('shoe')) {
       this.objectiveText.textContent = `西厢房披盖头辨认沾血真绣鞋 · 信物 (${collected.size}/3)`;
-    } else if (!hasTinder) {
-      this.objectiveText.textContent = `进【老灶房】土灶膛取【引魂火折子】（顺便米缸取摇把）`;
+      activePill = this.pillShoe;
+    } else if (!hasTinder && !collected.has('scroll')) {
+      this.objectiveText.textContent = '进【老灶房】土灶膛取【引魂火折子】';
+      activePill = this.pillTinder;
     } else if (!collected.has('scroll')) {
       this.objectiveText.textContent = `东厢房用火折子按血字敬三红烛 · 信物 (${collected.size}/3)`;
+      activePill = this.pillScroll;
     } else if (!hasCrank) {
-      this.objectiveText.textContent = `进【老灶房】披红盖头从米缸抢出【古井辘轳摇把】`;
+      this.objectiveText.textContent = '进【老灶房】披红盖头从米缸抢出【古井辘轳摇把】';
+      activePill = this.pillCrank;
     } else if (wellProgress < 4) {
       this.objectiveText.textContent = `后院古井装摇把摇动辘轳捞印 (${wellProgress}/4，摇动会引鬼！)`;
+      activePill = this.pillSeal;
     } else {
       this.objectiveText.textContent = `后院井口木桶拾取【破煞喜印】 · 信物 (${collected.size}/3)`;
+      activePill = this.pillSeal;
+    }
+
+    if (activePill) {
+      activePill.classList.remove('hidden');
+      this.relicPillsWrap.classList.remove('hidden');
+    } else {
+      this.relicPillsWrap.classList.add('hidden');
     }
   }
 
