@@ -109,6 +109,10 @@ class GhostBrideGame {
       onWardrobeSlam: (breaching) => {
         this.audio.playWardrobeSlam(breaching);
       },
+      onWardrobeGrab: () => {
+        this.ui.triggerGlitchFlash();
+        this.audio.playCaughtScreech();
+      },
     }, this.mansion.getBrideObstacles());
 
     this.controller = new FirstPersonController(this.camera, this.canvas, {
@@ -524,6 +528,7 @@ class GhostBrideGame {
 
       this.audio.playWoodCreak();
       if (spot.isInside) {
+        if (this.bride.isBreachingWardrobe) return;
         this.controller.exitHidingSpot(spot);
         this.ui.showMessage(`你小心翼翼地离开了${spot.name}。`, 2200);
       } else {
@@ -1222,11 +1227,17 @@ class GhostBrideGame {
         this.veil.updateAssimilation(dt, brideStatus.pursuitDistance);
       }
 
-      this.currentTarget = this.controller.findTargetedInteractable(
-        this.mansion.interactables,
-        this.veil.isWearing,
-        activeHidingSpot
-      );
+      // During fatal wardrobe breach, lock gaze straight onto the opening doors & hide exit prompt
+      if (this.bride.isBreachingWardrobe && activeHidingSpot) {
+        this.controller.focusTowards(activeHidingSpot.lookYaw, 0.04, dt, 9.5);
+        this.currentTarget = null;
+      } else {
+        this.currentTarget = this.controller.findTargetedInteractable(
+          this.mansion.interactables,
+          this.veil.isWearing,
+          activeHidingSpot
+        );
+      }
 
       const brideProximityFear =
         brideStatus.distanceToPlayer < 8

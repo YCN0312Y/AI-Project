@@ -649,6 +649,15 @@ export class FirstPersonController {
     this.applyCameraRotation();
   }
 
+  /** Smoothly centers the player's camera view toward a scripted threat (e.g. wardrobe breach kill). */
+  public focusTowards(targetYaw: number, targetPitch: number, dt: number, speed = 8.5): void {
+    const k = 1 - Math.exp(-speed * dt);
+    const dy = this.normalizeAngle(targetYaw - this.yaw);
+    this.yaw = this.normalizeAngle(this.yaw + dy * k);
+    this.pitch = THREE.MathUtils.lerp(this.pitch, targetPitch, k);
+    this.applyCameraRotation();
+  }
+
   private getSupportHeightAt(x: number, z: number, colliders: AABB[]): number {
     const r = this.playerRadius * 0.85;
     let bestY = 0;

@@ -2530,14 +2530,20 @@ export class MansionScene {
       r.obj.rotation.y = elapsed * 1.25 + r.phase;
     }
 
-    // 4. Animate hiding-spot doors (clean closed-door wood shudder — NEVER accumulates open on rattle!)
+    // 4. Animate hiding-spot doors (tight closed-door shudder during angry_mark, crisp 1:1 tracking during breach pull!)
     const lerpRate = Math.min(1, dt * 6.5);
     for (const spot of this.hidingSpots) {
       if (spot.doorPivotLeft && spot.doorPivotRight) {
         const targetOpen = spot.doorOpenAmount;
         const prevBase = this.doorBaseAngles.get(spot) ?? 0;
-        const closeRate = targetOpen <= 0.001 ? Math.min(1, dt * 12.0) : lerpRate;
-        const baseAngle = THREE.MathUtils.lerp(prevBase, targetOpen * 1.15, closeRate);
+        const targetAngle = targetOpen * 1.15;
+        const rate =
+          targetOpen <= 0.001
+            ? Math.min(1, dt * 12.0)
+            : targetAngle > prevBase
+              ? Math.min(1, dt * 16.0)
+              : lerpRate;
+        const baseAngle = THREE.MathUtils.lerp(prevBase, targetAngle, rate);
         this.doorBaseAngles.set(spot, baseAngle);
 
         const rattle = spot.rattleAmount ?? 0;

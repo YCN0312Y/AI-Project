@@ -217,14 +217,15 @@ export function buildArm(parent: THREE.Group, m: BridePalette, side: Side) {
     wristPitch: number,
     splay: number,
     clawCurl: number,
-    shoulderLift = 0
+    shoulderLift = 0,
+    palmRoll = 0.84
   ) {
     shoulder.position.z = clamp(pitch / 2.0, 0, 1) * 0.036;
     shoulder.position.y = shoulderLift;
     shoulder.rotation.set(-pitch, side * outwardYaw, side * roll, 'YXZ');
     elbow.rotation.x = -elbowFlex;
     elbow.rotation.y = -side * (0.14 + 0.12 * clamp(outwardYaw, -0.4, 0.5));
-    wrist.rotation.set(wristPitch, -side * 0.84, side * 0.2, 'XYZ');
+    wrist.rotation.set(wristPitch, -side * palmRoll, side * 0.2, 'XYZ');
     const sleeveLift = clamp(pitch / 1.45, 0, 1);
     for (const mesh of cloth) mesh.morphTargetInfluences![0] = sleeveLift;
     for (const mesh of digits) {

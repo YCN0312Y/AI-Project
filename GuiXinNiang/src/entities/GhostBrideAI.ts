@@ -35,6 +35,7 @@ export interface BrideCallbacks {
   onBrideStepChime: (volume: number) => void;
   onSpotPlayer: () => void;
   onWardrobeSlam?: (breaching: boolean) => void;
+  onWardrobeGrab?: () => void;
 }
 
 function createHoverShadow() {
@@ -119,7 +120,8 @@ export class GhostBrideAI {
   private targetWardrobe: HidingSpot | null = null;
   private angryAnimTime = -1;
   private angrySlamStep = 0;
-  private breachDoorOpened = false;
+  private breachAnimTime = -1;
+  private breachStep = 0;
   private wardrobeShake = 0;
   private readonly startZ = -15.0;
 
@@ -513,14 +515,105 @@ export class GhostBrideAI {
       // Subtle eerie red-pale face illumination during the scratch & glare
       const slashGlow = Math.max(rArm.dragging, lArm.dragging);
       this.faceLight.intensity = 0.62 + slashGlow * 0.34 + glareT * 0.28;
-    } else if (this.state === 'breaching' && this.breachDoorOpened) {
-      // Violent door-rip wide open lunge straight into the wardrobe!
-      this.model.rotation.set(0.32, 0, Math.sin(t * 42) * 0.07);
-      this.model.position.set(0, height - 0.04, 0.26);
-      this.headGroup.rotation.set(-0.22, 0, Math.sin(t * 36) * 0.12);
-      this.leftArm.pose(1, 0.85, 0.32, 0, -0.45, 0.65, 1);
-      this.rightArm.pose(1, 0.85, 0.32, 0, 0.45, 0.65, 1);
-      this.faceLight.intensity = 1.25;
+    } else if (this.state === 'breaching' && this.breachAnimTime >= 0) {
+      // Realistic 4-Beat Two-Handed Wardrobe Door-Pull & Fatal Grab Choreography:
+      // Beat 1 (0.00–0.36s): Both hands reach to center seam & grip the two wooden door pulls tightly
+      // Beat 2 (0.36–0.96s): Lean back with weight & fling BOTH arms wide outward — doors swing open 1:1 with her hands!
+      // Beat 3 (0.96–1.36s): Exposed doorway pause — hunch forward, spread wide black claws with sinister grin
+      // Beat 4 (1.36–1.92s): Explosive two-handed lunge straight into wardrobe, clamping both hands around player -> DEATH!
+      const b = this.breachAnimTime;
+      let pitch = 0.28;
+      let outYaw = 0.1;
+      let roll = 0.08;
+      let elbowFlex = 0.32;
+      let wristPitch = 0;
+      let palmRoll = 0.42;
+      let splay = 0.25;
+      let curl = 0.25;
+      let bodyLean = 0.05;
+      let bodyFwd = 0.02;
+      let bodyDip = 0;
+      let headTilt = 0.08;
+      let headPitch = 0.06;
+
+      if (b < 0.36) {
+        // Beat 1: Reach forward & clasp both hands onto center door pulls
+        const p = smoothstep(b, 0.0, 0.34);
+        pitch = THREE.MathUtils.lerp(0.28, 1.04, p);
+        outYaw = THREE.MathUtils.lerp(0.12, -0.18, p);
+        roll = THREE.MathUtils.lerp(0.08, 0.12, p);
+        elbowFlex = THREE.MathUtils.lerp(0.32, 0.46, p);
+        wristPitch = THREE.MathUtils.lerp(-0.04, 0.12, p);
+        palmRoll = 0.36;
+        splay = THREE.MathUtils.lerp(0.42, 0.1, p);
+        curl = THREE.MathUtils.lerp(0.2, 0.94, p);
+        bodyLean = THREE.MathUtils.lerp(0.04, 0.07, p);
+        bodyFwd = THREE.MathUtils.lerp(0.0, 0.04, p);
+        headTilt = 0.1 * p;
+      } else if (b < 0.96) {
+        // Beat 2: Powerful two-handed pull — lean back & fling both arms wide as the double doors fly open!
+        const raw = (b - 0.36) / 0.6;
+        const p = 1 - Math.pow(1 - Math.min(1, raw), 2.4); // Explosive initial tug, heavy deceleration at wide open
+        const elbowPull = Math.sin(p * Math.PI);
+        pitch = THREE.MathUtils.lerp(1.04, 1.24, p);
+        outYaw = THREE.MathUtils.lerp(-0.18, 0.72, p);
+        roll = THREE.MathUtils.lerp(0.12, 0.36, p);
+        elbowFlex = THREE.MathUtils.lerp(0.46, 0.66, p) + elbowPull * 0.56;
+        wristPitch = THREE.MathUtils.lerp(0.12, -0.16, p);
+        palmRoll = THREE.MathUtils.lerp(0.36, 0.48, p);
+        splay = THREE.MathUtils.lerp(0.1, 0.35, smoothstep(raw, 0.68, 1.0));
+        curl = THREE.MathUtils.lerp(0.94, 0.74, smoothstep(raw, 0.68, 1.0));
+        bodyLean = THREE.MathUtils.lerp(0.07, -0.11, p);
+        bodyFwd = THREE.MathUtils.lerp(0.04, -0.09, p);
+        bodyDip = 0.025 * elbowPull;
+        headTilt = THREE.MathUtils.lerp(0.1, -0.16, p);
+        headPitch = 0.04;
+      } else if (b < 1.36) {
+        // Beat 3: Doors stand wide open — predatory hunch forward, splaying both clawed hands wide!
+        const p = smoothstep(b, 0.96, 1.34);
+        pitch = THREE.MathUtils.lerp(1.24, 1.54, p);
+        outYaw = THREE.MathUtils.lerp(0.72, 0.46, p);
+        roll = THREE.MathUtils.lerp(0.36, 0.24, p);
+        elbowFlex = THREE.MathUtils.lerp(0.66, 0.5, p);
+        wristPitch = THREE.MathUtils.lerp(-0.16, -0.24, p);
+        palmRoll = 0.54;
+        splay = THREE.MathUtils.lerp(0.35, 0.96, p);
+        curl = THREE.MathUtils.lerp(0.74, 0.24, p);
+        bodyLean = THREE.MathUtils.lerp(-0.11, 0.16, p);
+        bodyFwd = THREE.MathUtils.lerp(-0.09, 0.08, p);
+        bodyDip = -0.02 * p;
+        headTilt = THREE.MathUtils.lerp(-0.16, 0.24, p);
+        headPitch = 0.08;
+      } else {
+        // Beat 4: Explosive two-handed lunge straight into the open wardrobe, clamping both hands onto the player!
+        const lungeRaw = Math.min(1, (b - 1.36) / 0.4);
+        const lungeP = 1 - Math.pow(1 - lungeRaw, 3);
+        const clampP = smoothstep(b, 1.52, 1.9);
+        pitch = THREE.MathUtils.lerp(1.54, 1.58, lungeP);
+        outYaw = THREE.MathUtils.lerp(0.46, -0.06, clampP);
+        roll = THREE.MathUtils.lerp(0.24, 0.08, clampP);
+        elbowFlex =
+          THREE.MathUtils.lerp(0.5, 0.22, lungeP) + 0.38 * clampP;
+        wristPitch = THREE.MathUtils.lerp(-0.24, 0.28, clampP);
+        palmRoll = 0.52;
+        splay = THREE.MathUtils.lerp(0.96, 0.1, clampP);
+        curl = THREE.MathUtils.lerp(0.24, 0.98, clampP);
+        bodyLean = THREE.MathUtils.lerp(0.16, 0.3, lungeP);
+        bodyFwd = THREE.MathUtils.lerp(0.08, 0.58, lungeP);
+        bodyDip = THREE.MathUtils.lerp(-0.02, -0.1, lungeP);
+        headTilt = THREE.MathUtils.lerp(0.24, -0.14, clampP) + Math.sin(t * 42) * 0.04 * clampP;
+        headPitch = 0.04;
+      }
+
+      const tremor = b >= 1.36 ? Math.sin(t * 48) * 0.018 : 0;
+      this.model.rotation.set(bodyLean, 0, tremor);
+      this.model.position.set(tremor * 0.4, height + bodyDip, bodyFwd);
+      this.headGroup.rotation.set(headPitch - bodyLean, 0, headTilt);
+
+      // Both hands move symmetrically in a realistic double-door pull & twin-hand grab!
+      this.leftArm.poseScratch(pitch, outYaw, roll, elbowFlex, wristPitch, splay, curl, 0, palmRoll);
+      this.rightArm.poseScratch(pitch, outYaw, roll, elbowFlex, wristPitch, splay, curl, 0, palmRoll);
+      this.faceLight.intensity = b >= 1.36 ? 1.35 : 0.72 + smoothstep(b, 0.36, 0.96) * 0.48;
     } else {
       this.faceLight.intensity = 0.56;
     }
@@ -580,6 +673,10 @@ export class GhostBrideAI {
 
   public get isPatrolling(): boolean {
     return this.group.visible && this.state === 'patrolling' && !this.pursuing && this.closeTime < 0 && !this.stillTime;
+  }
+
+  public get isBreachingWardrobe(): boolean {
+    return this.state === 'breaching' && this.breachAnimTime >= 0;
   }
 
   // Start the prelude during dormancy without delaying any patrol.
@@ -668,7 +765,8 @@ export class GhostBrideAI {
     this.targetWardrobe = null;
     this.angryAnimTime = -1;
     this.angrySlamStep = 0;
-    this.breachDoorOpened = false;
+    this.breachAnimTime = -1;
+    this.breachStep = 0;
     this.wardrobeShake = 0;
     this.group.visible = false;
     this.group.position.set(0, 0.0, this.startZ);
@@ -748,10 +846,11 @@ export class GhostBrideAI {
     this.hasPeekedThisPatrol = true;
 
     if (this.rememberedWardrobes.has(spot.id)) {
-      // 2nd+ time chased/seen into the SAME remembered wardrobe -> RIP DOORS OPEN & KILL!
+      // 2nd+ time chased/seen into the SAME remembered wardrobe -> TWO-HANDED DOOR PULL OPEN & FATAL GRAB!
       this.state = 'breaching';
-      this.breachDoorOpened = false;
-      this.stateTimer = 0.52;
+      this.breachAnimTime = -1;
+      this.breachStep = 0;
+      this.stateTimer = 1.94;
       return 'breaching';
     }
 
@@ -1343,12 +1442,15 @@ export class GhostBrideAI {
       }
 
       case 'breaching': {
-        // 2nd+ time chased/seen into the SAME remembered wardrobe: rush up, violently rip BOTH doors open & KILL!
+        // 2nd+ time chased/seen into the SAME remembered wardrobe:
+        // Approach closed doors -> clasp brass handles -> yank BOTH doors wide open -> lunge in & grab player to death!
         lanternTurbulence = 1.5;
         pursuing = true;
         const spot = this.targetWardrobe;
         if (!isInsideHide || !spot || activeHidingSpot?.id !== spot.id) {
           this.targetWardrobe = null;
+          this.breachAnimTime = -1;
+          this.breachStep = 0;
           if (!isInsideHide && dist < 1.38 && this.hasLineOfSight(playerPos, wallOccluders)) {
             caughtPlayer = true;
           } else {
@@ -1363,22 +1465,62 @@ export class GhostBrideAI {
           this.peekStandPos.x - this.group.position.x,
           this.peekStandPos.z - this.group.position.z
         );
-        if (standDist > 0.42 && !this.breachDoorOpened) {
-          this.glideToward(this.peekStandPos, glideSpeed * 1.55, dt);
+        if (standDist > 0.16 && this.breachAnimTime < 0) {
+          // Keep doors closed while rushing up so the two-handed pull-open reads clearly!
+          if (standDist < 1.45) spot.doorOpenAmount = 0;
+          this.glideToward(this.peekStandPos, glideSpeed * 1.58, dt);
         } else {
+          if (this.breachAnimTime < 0) this.breachAnimTime = 0;
+          this.breachAnimTime += dt;
+          // Lock horizontal anchor squarely in front of the double doors
+          this.group.position.x = THREE.MathUtils.lerp(
+            this.group.position.x,
+            this.peekStandPos.x,
+            Math.min(1, dt * 10)
+          );
+          this.group.position.z = THREE.MathUtils.lerp(
+            this.group.position.z,
+            this.peekStandPos.z,
+            Math.min(1, dt * 10)
+          );
           const lookDx = this.peekTargetPos.x - this.group.position.x;
           const lookDz = this.peekTargetPos.z - this.group.position.z;
           this.turnToward(lookDx, lookDz, dt);
-          spot.doorOpenAmount = 1.7;
-          if (!this.breachDoorOpened) {
-            this.breachDoorOpened = true;
-            this.wardrobeShake = 1.0;
-            this.callbacks.onWardrobeSlam?.(true);
-            this.callbacks.onSpotPlayer();
+
+          const b = this.breachAnimTime;
+          if (b < 0.36) {
+            // Beat 1: Hands clamp onto closed doors — slight latch rattle right before the pull
+            spot.doorOpenAmount = 0;
+            if (this.breachStep === 0 && b >= 0.28) {
+              this.breachStep = 1;
+              spot.rattleAmount = 0.55;
+              this.wardrobeShake = 0.25;
+            }
+          } else if (b < 0.96) {
+            // Beat 2: Doors swing wide open 1:1 synchronized with her two-handed pull!
+            const raw = (b - 0.36) / 0.6;
+            const pullCurve = 1 - Math.pow(1 - Math.min(1, raw), 2.4);
+            spot.doorOpenAmount = pullCurve * 1.38;
+            if (this.breachStep < 2) {
+              this.breachStep = 2;
+              this.wardrobeShake = 0.68;
+              this.callbacks.onWardrobeSlam?.(true);
+              this.callbacks.onSpotPlayer();
+            }
+          } else {
+            // Beat 3 & 4: Doors stay flung wide open while she spreads claws & lunges in to grab!
+            spot.doorOpenAmount = 1.38;
+            if (this.breachStep < 3 && b >= 1.38) {
+              this.breachStep = 3;
+              this.wardrobeShake = 1.0;
+              this.callbacks.onWardrobeGrab?.();
+            }
           }
-          this.stateTimer -= dt;
-          if (this.stateTimer <= 0) {
+
+          if (b >= 1.92) {
             this.targetWardrobe = null;
+            this.breachAnimTime = -1;
+            this.breachStep = 0;
             caughtPlayer = true;
           }
         }
