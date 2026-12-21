@@ -35,8 +35,8 @@ export interface BrideCallbacks {
   onBrideStepChime: (volume: number) => void;
   onSpotPlayer: () => void;
   onWardrobeSlam?: (mode: 'claw' | 'rattle' | 'rip') => void;
-  onWardrobeRoar?: () => void;
-  onWardrobeThreat?: () => void;
+  onWardrobeRoar?: () => number | void;
+  onWardrobeThreat?: () => number | void;
   onWardrobeGrab?: () => void;
 }
 
@@ -122,6 +122,8 @@ export class GhostBrideAI {
   private targetWardrobe: HidingSpot | null = null;
   private angryAnimTime = -1;
   private angrySlamStep = 0;
+  private angryRoarEndAt = 9.2;
+  private angryThreatEndAt = 19.5;
   private breachAnimTime = -1;
   private breachStep = 0;
   private wardrobeShake = 0;
@@ -359,12 +361,14 @@ export class GhostBrideAI {
 
     // Realistic Extended 3-Phase Wardrobe Anger Choreography (strictly OUTSIDE closed doors!):
     // Phase 1 (0.00–3.36s): 5 escalating alternating claw slashes + frustrated twin-hand pry/shove (won't open!)
-    // Phase 2 (3.36–6.20s): Furious full-body banshee ROAR outside the doorway (jaw wide, head thrown back, claws spread!)
-    // Phase 3 (6.20–11.60s): Chilling calm 27° tilted glare right outside the slats while speaking venomous threats!
+    // Phase 2 (3.36–angryRoarEndAt): Furious full-body banshee ROAR until she COMPLETELY finishes yelling!
+    // Phase 3 (angryRoarEndAt–angryThreatEndAt): Chilling calm 27° tilted glare until her threat finishes -> leaves directly!
     if (this.state === 'angry_mark' && this.angryAnimTime >= 0) {
       const a = this.angryAnimTime;
+      const roarEnd = this.angryRoarEndAt;
+      const totalEnd = this.angryThreatEndAt;
       const enterB = smoothstep(a, 0.0, 0.2);
-      const exitB = 1 - smoothstep(a, 10.9, 11.6);
+      const exitB = 1 - smoothstep(a, totalEnd - 0.65, totalEnd);
       const activeB = enterB * exitB;
 
       // Helper for one natural hand's Wind-Up -> Explosive Strike -> Heavy Downward Wood Drag -> Release
@@ -502,10 +506,9 @@ export class GhostBrideAI {
         rSplay = lSplay = 0.12;
         rCurl = lCurl = 0.96;
         glowBoost = 0.45 + tug * 0.25;
-      } else if (a < 6.2) {
-        // Phase 2 (3.36–6.20s): FURIOUS BANSHEE ROAR right outside the doors!
+      } else if (a < roarEnd) {
+        // Phase 2 (3.36–roarEnd): FURIOUS BANSHEE ROAR sustained cleanly until she finishes yelling!
         if (a < 3.6) {
-          // Sharp frustrated recoil & inhale coil
           const p = smoothstep(a, 3.36, 3.6);
           bodyLean = THREE.MathUtils.lerp(0.04, 0.17, p);
           bodyFwd = THREE.MathUtils.lerp(0.0, -0.05, p);
@@ -519,23 +522,24 @@ export class GhostBrideAI {
           rPalm = lPalm = 0.55;
           glowBoost = 0.55 + p * 0.4;
         } else {
-          // Explosive roaring burst -> head thrown back, then whips forward screaming at slats, arms flung wide & high!
-          const burst = smoothstep(a, 3.6, 3.84);
-          const settle = 1 - smoothstep(a, 5.75, 6.2);
+          // Two dramatic vocal surges matching "啊——！！" (arch back) -> "出来！！给我滚出来——！！" (snarl forward!)
+          const burst = smoothstep(a, 3.6, 3.86);
+          const settle = 1 - smoothstep(a, roarEnd - 0.52, roarEnd);
           const roarEnv = burst * settle;
-          const vocalTremor = Math.sin(t * 48) * 0.065 * roarEnv;
-          const archBack = smoothstep(a, 3.6, 4.08) * (1 - smoothstep(a, 4.7, 5.65));
-          const lungeSnarl = smoothstep(a, 4.7, 5.15) * (1 - smoothstep(a, 5.75, 6.2));
+          const vocalTremor = Math.sin(t * 46) * 0.062 * roarEnv;
+          const midPt = 3.6 + (roarEnd - 3.6) * 0.42;
+          const archBack = smoothstep(a, 3.6, 4.1) * (1 - smoothstep(a, midPt, midPt + 0.65));
+          const lungeSnarl = smoothstep(a, midPt, midPt + 0.55) * (1 - smoothstep(a, roarEnd - 0.52, roarEnd));
 
           bodyLean = 0.12 * (1 - burst) - 0.22 * archBack + 0.14 * lungeSnarl;
           bodyFwd = -0.05 * (1 - burst) - 0.08 * archBack + 0.05 * lungeSnarl;
           bodyDip = 0.045 * archBack - 0.025 * lungeSnarl;
           bodyRoll = vocalTremor * 0.55;
           headPitch = -0.34 * archBack + 0.07 * (1 - archBack);
-          headYaw = Math.sin(t * 32) * 0.1 * roarEnv;
-          headTilt = vocalTremor * 1.45 + 0.18 * lungeSnarl;
+          headYaw = Math.sin(t * 28) * 0.095 * roarEnv;
+          headTilt = vocalTremor * 1.45 + 0.16 * lungeSnarl;
 
-          rPitch = lPitch = THREE.MathUtils.lerp(0.88, 1.56, roarEnv) + Math.sin(t * 38) * 0.04 * roarEnv;
+          rPitch = lPitch = THREE.MathUtils.lerp(0.88, 1.56, roarEnv) + Math.sin(t * 36) * 0.04 * roarEnv;
           rYaw = lYaw = THREE.MathUtils.lerp(0.34, 0.78, roarEnv) - 0.22 * lungeSnarl;
           rRoll = lRoll = THREE.MathUtils.lerp(0.18, 0.44, roarEnv);
           rElbow = lElbow = THREE.MathUtils.lerp(1.12, 0.54, roarEnv);
@@ -544,16 +548,16 @@ export class GhostBrideAI {
           rSplay = lSplay = 0.98 * roarEnv + 0.2 * (1 - roarEnv);
           rCurl = lCurl = 0.48 * roarEnv + 0.25 * (1 - roarEnv);
           rLift = lLift = 0.032 * roarEnv;
-          glowBoost = 1.15 * roarEnv + Math.sin(t * 36) * 0.24 * roarEnv;
+          glowBoost = 1.15 * roarEnv + Math.sin(t * 34) * 0.24 * roarEnv;
         }
       } else {
-        // Phase 3 (6.20–11.60s): Sudden chilling stillness — leans close to slats, cocks head 27° & whispers venomous threat!
-        const calmP = smoothstep(a, 6.2, 6.72);
-        const linger = 1 - smoothstep(a, 10.7, 11.6);
+        // Phase 3 (roarEnd–totalEnd): Sudden chilling stillness — leans close to slats, cocks head 27° until threat COMPLETES!
+        const calmP = smoothstep(a, roarEnd, roarEnd + 0.55);
+        const linger = 1 - smoothstep(a, totalEnd - 0.85, totalEnd);
         const w = calmP * linger;
         bodyLean = THREE.MathUtils.lerp(0.05, 0.09, w);
         bodyFwd = THREE.MathUtils.lerp(0.0, 0.04, w);
-        bodyRoll = Math.sin(t * 1.9) * 0.022 * w;
+        bodyRoll = Math.sin(t * 1.8) * 0.022 * w;
         headPitch = 0.07;
         headTilt = 0.47 * w + Math.sin(t * 14) * 0.018 * w;
         // Left hand rests eerily low near the left door stile while right arm lowers slowly
@@ -795,7 +799,10 @@ export class GhostBrideAI {
     if (!this.group.visible) return;
     const close = this.closeTime >= 0;
     const escape = this.state === 'CHASE_EVACUATION';
-    const roaring = this.state === 'angry_mark' && this.angryAnimTime >= 3.55 && this.angryAnimTime < 6.0;
+    const roaring =
+      this.state === 'angry_mark' &&
+      this.angryAnimTime >= 3.55 &&
+      this.angryAnimTime < this.angryRoarEndAt - 0.15;
     const furious = this.state === 'angry_mark' || this.state === 'breaching';
     const listening = this.state === 'listening';
     const mood = close
@@ -873,6 +880,8 @@ export class GhostBrideAI {
     this.targetWardrobe = null;
     this.angryAnimTime = -1;
     this.angrySlamStep = 0;
+    this.angryRoarEndAt = 9.2;
+    this.angryThreatEndAt = 19.5;
     this.breachAnimTime = -1;
     this.breachStep = 0;
     this.wardrobeShake = 0;
@@ -962,12 +971,14 @@ export class GhostBrideAI {
       return 'breaching';
     }
 
-    // 1st time chased/seen into this wardrobe -> 5-hit multi-claw frenzy -> door roar -> chilling threat speech!
+    // 1st time chased/seen into this wardrobe -> 5-hit multi-claw frenzy -> full roar -> full threat speech -> leaves directly!
     this.rememberedWardrobes.add(spot.id);
     this.state = 'angry_mark';
     this.angryAnimTime = -1;
     this.angrySlamStep = 0;
-    this.stateTimer = 11.6;
+    this.angryRoarEndAt = 9.2;
+    this.angryThreatEndAt = 19.5;
+    this.stateTimer = 19.5;
     return 'angry_mark';
   }
 
@@ -1567,27 +1578,34 @@ export class GhostBrideAI {
             this.wardrobeShake = 0.75;
             this.callbacks.onWardrobeSlam?.('rattle');
           }
-          // Phase 2: Furious doorway ROAR at 3.60s!
+          // Phase 2: Furious doorway ROAR at 3.60s — wait for the FULL roar voice clip to finish!
           if (this.angrySlamStep === 6 && this.angryAnimTime >= 3.6) {
             this.angrySlamStep = 7;
             spot.rattleAmount = 0.7;
             this.wardrobeShake = 0.88;
-            this.callbacks.onWardrobeRoar?.();
+            const roarDur = this.callbacks.onWardrobeRoar?.();
+            const safeRoarDur = typeof roarDur === 'number' && roarDur > 0.5 ? roarDur : 5.5;
+            this.angryRoarEndAt = this.angryAnimTime + Math.max(2.6, safeRoarDur - 0.25);
           }
           // Sustain subtle sonic tremor during peak roar
-          if (this.angryAnimTime >= 3.65 && this.angryAnimTime < 5.75) {
-            this.wardrobeShake = Math.max(this.wardrobeShake, 0.34);
+          if (this.angryAnimTime >= 3.65 && this.angryAnimTime < this.angryRoarEndAt - 0.35) {
+            this.wardrobeShake = Math.max(this.wardrobeShake, 0.3);
           }
-          // Phase 3: Venomous whispered threat right outside the slats at 6.25s!
-          if (this.angrySlamStep === 7 && this.angryAnimTime >= 6.25) {
+          // Phase 3: Only AFTER roar finishes completely -> speak full venomous threat & wait until last word ends!
+          if (this.angrySlamStep === 7 && this.angryAnimTime >= this.angryRoarEndAt + 0.18) {
             this.angrySlamStep = 8;
-            this.callbacks.onWardrobeThreat?.();
+            const threatDur = this.callbacks.onWardrobeThreat?.();
+            const safeThreatDur = typeof threatDur === 'number' && threatDur > 1.0 ? threatDur : 8.8;
+            this.angryThreatEndAt = this.angryAnimTime + safeThreatDur + 0.45;
           }
 
-          if (this.angryAnimTime >= 11.6) {
+          // Once threat speech is 100% finished -> leave DIRECTLY (returning), skip patrolling empty rooms!
+          if (this.angrySlamStep === 8 && this.angryAnimTime >= this.angryThreatEndAt) {
             this.targetWardrobe = null;
             this.angryAnimTime = -1;
-            this.state = 'patrolling';
+            this.routeIdx = this.activeRoute.length;
+            this.retreatTime = 1.15;
+            this.state = 'returning';
           }
         }
         break;

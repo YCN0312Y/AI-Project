@@ -374,15 +374,13 @@ function createBrassCornerBracket(
  * - Split scalloped circular brass lockplate + twin ring pulls + horizontal sliding bolt + 4 hinges + 4 corner brackets
  * - Full interior: planked back wall, upper shelf, wooden coat bar & 5 curved brass coat hooks!
  */
-let cachedClawScratchMats: [THREE.MeshStandardMaterial, THREE.MeshStandardMaterial] | null = null;
-
 /**
- * Generates realistic raw-wood claw gouge scratches (木头本色抓痕，无血爪印) scraped deep
- * through dark rosewood lacquer, exposing pale splintered inner wood fibers & dark recessed rims.
+ * Generates dense, realistic multi-slash raw-wood claw gouges (密布木头本色爪痕，无血爪印)
+ * showing 5 frantic diagonal & criss-crossing claw strikes tearing through dark rosewood lacquer.
  */
-function createWoodClawScratchTexture(mirror: boolean): THREE.CanvasTexture {
-  const w = 384;
-  const h = 384;
+function createWoodClawScratchTexture(mirror: boolean, denseTop = true): THREE.CanvasTexture {
+  const w = 512;
+  const h = 256;
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
@@ -394,13 +392,29 @@ function createWoodClawScratchTexture(mirror: boolean): THREE.CanvasTexture {
     ctx.scale(-1, 1);
   }
 
-  // 4 deep diagonal parallel claw gouges slashing downward across the solid wood panel
-  const claws = [
-    { x0: 92, y0: 36, x1: 238, y1: 318, width: 14, bend: 24 },
-    { x0: 142, y0: 22, x1: 286, y1: 344, width: 17, bend: 28 },
-    { x0: 194, y0: 30, x1: 326, y1: 332, width: 15, bend: 22 },
-    { x0: 244, y0: 54, x1: 350, y1: 298, width: 11, bend: 16 },
-  ];
+  // Dense layered claw gouges (primary 4-finger diagonal slash + second overlapping steeper frantic slash!)
+  const claws = denseTop
+    ? [
+        // Primary deep 4-claw rake
+        { x0: 66, y0: 26, x1: 234, y1: 222, width: 13, bend: 20 },
+        { x0: 122, y0: 16, x1: 294, y1: 234, width: 16, bend: 24 },
+        { x0: 184, y0: 18, x1: 350, y1: 230, width: 15, bend: 22 },
+        { x0: 244, y0: 30, x1: 402, y1: 218, width: 12, bend: 18 },
+        // Secondary overlapping furious slashes from repeated 5-hit clawing!
+        { x0: 152, y0: 22, x1: 256, y1: 236, width: 11, bend: -14 },
+        { x0: 214, y0: 14, x1: 320, y1: 240, width: 13, bend: -16 },
+        { x0: 278, y0: 18, x1: 382, y1: 232, width: 12, bend: -12 },
+        { x0: 338, y0: 34, x1: 442, y1: 214, width: 10, bend: -10 },
+      ]
+    : [
+        // Middle waist panel: trailing claws dragging off the lower edge of the upper slash
+        { x0: 74, y0: 18, x1: 196, y1: 216, width: 12, bend: 14 },
+        { x0: 136, y0: 12, x1: 262, y1: 228, width: 14, bend: 18 },
+        { x0: 202, y0: 14, x1: 324, y1: 224, width: 13, bend: 16 },
+        { x0: 268, y0: 26, x1: 380, y1: 206, width: 10, bend: 12 },
+        { x0: 168, y0: 20, x1: 244, y1: 218, width: 9, bend: -10 },
+        { x0: 232, y0: 16, x1: 312, y1: 220, width: 10, bend: -12 },
+      ];
 
   const evalQuad = (
     x0: number,
@@ -420,8 +434,8 @@ function createWoodClawScratchTexture(mirror: boolean): THREE.CanvasTexture {
 
   for (const claw of claws) {
     const cx = (claw.x0 + claw.x1) * 0.5 + claw.bend;
-    const cy = (claw.y0 + claw.y1) * 0.5 - 12;
-    const steps = 42;
+    const cy = (claw.y0 + claw.y1) * 0.5 - 8;
+    const steps = 38;
 
     // 1) Dark chipped lacquer trough shadow around the gouge
     for (let i = 0; i < steps; i++) {
@@ -457,7 +471,7 @@ function createWoodClawScratchTexture(mirror: boolean): THREE.CanvasTexture {
       ctx.stroke();
     }
 
-    // 3) Bright freshly splintered pale inner cedar-wood core + fibrous wood streaks
+    // 3) Bright freshly splintered pale inner cedar-wood core + fibrous wood splinters
     for (let i = 0; i < steps; i++) {
       const t0 = i / steps;
       const t1 = (i + 1) / steps;
@@ -465,7 +479,7 @@ function createWoodClawScratchTexture(mirror: boolean): THREE.CanvasTexture {
       const p0 = evalQuad(claw.x0, claw.y0, cx, cy, claw.x1, claw.y1, t0);
       const p1 = evalQuad(claw.x0, claw.y0, cx, cy, claw.x1, claw.y1, t1);
 
-      ctx.strokeStyle = 'rgba(228, 194, 146, 0.94)';
+      ctx.strokeStyle = 'rgba(232, 198, 150, 0.95)';
       ctx.lineWidth = Math.max(0.5, claw.width * 0.44 * taper);
       ctx.lineCap = 'round';
       ctx.beginPath();
@@ -473,13 +487,12 @@ function createWoodClawScratchTexture(mirror: boolean): THREE.CanvasTexture {
       ctx.lineTo(p1.x - 1, p1.y - 0.5);
       ctx.stroke();
 
-      // Tiny torn wood splinters flicking off the edge
       if (i % 5 === 2 && taper > 0.45) {
         ctx.strokeStyle = 'rgba(210, 168, 116, 0.78)';
         ctx.lineWidth = 1.4;
         ctx.beginPath();
         ctx.moveTo(p0.x, p0.y);
-        ctx.lineTo(p0.x + (i % 2 === 0 ? 9 : -8), p0.y + 11);
+        ctx.lineTo(p0.x + (i % 2 === 0 ? 9 : -8), p0.y + 10);
         ctx.stroke();
       }
     }
@@ -490,10 +503,17 @@ function createWoodClawScratchTexture(mirror: boolean): THREE.CanvasTexture {
   return tex;
 }
 
-function getWardrobeClawScratchMaterials(): [THREE.MeshStandardMaterial, THREE.MeshStandardMaterial] {
+let cachedClawScratchMats: {
+  topL: THREE.MeshStandardMaterial;
+  topR: THREE.MeshStandardMaterial;
+  midL: THREE.MeshStandardMaterial;
+  midR: THREE.MeshStandardMaterial;
+} | null = null;
+
+function getWardrobeClawScratchMaterials() {
   if (cachedClawScratchMats) return cachedClawScratchMats;
-  const makeMat = (mirror: boolean) => {
-    const tex = createWoodClawScratchTexture(mirror);
+  const makeMat = (mirror: boolean, denseTop: boolean) => {
+    const tex = createWoodClawScratchTexture(mirror, denseTop);
     return new THREE.MeshStandardMaterial({
       map: tex,
       emissive: 0x3d2a16,
@@ -509,7 +529,12 @@ function getWardrobeClawScratchMaterials(): [THREE.MeshStandardMaterial, THREE.M
       polygonOffsetFactor: -2,
     });
   };
-  cachedClawScratchMats = [makeMat(false), makeMat(true)];
+  cachedClawScratchMats = {
+    topL: makeMat(false, true),
+    topR: makeMat(true, true),
+    midL: makeMat(false, false),
+    midR: makeMat(true, false),
+  };
   return cachedClawScratchMats;
 }
 
@@ -800,12 +825,12 @@ export function createAntiqueWardrobeModel(): {
   mergeGroupMeshesLocal(doorPivotLeft);
   mergeGroupMeshesLocal(doorPivotRight);
 
-  // Attach hidden raw-wood claw gouges strictly flush on SOLID wooden door panels (x = -0.0075,
-  // 1.5mm in front of the recessed wood board at x = -0.006 — NEVER floating over the hollow lattice!)
-  const [clawMatL, clawMatR] = getWardrobeClawScratchMaterials();
+  // Attach hidden raw-wood claw gouges strictly on UPPER & MIDDLE solid wooden panels where
+  // her claws actually strike and drag (ZERO marks on the bottom panel, ZERO floating over lattice!)
+  const { topL, topR, midL, midR } = getWardrobeClawScratchMaterials();
   const innerPanelW = doorW - 0.066 * 2;
-  const botPanelH = doorH * 0.388;
   const topPanelH = doorH * 0.115;
+  const midPanelH = doorH * 0.115;
 
   const clawMarks: THREE.Mesh[] = [];
   const addClawPanel = (
@@ -824,12 +849,14 @@ export function createAntiqueWardrobeModel(): {
     clawMarks.push(m);
   };
 
-  // Lower carved solid wood panels (primary deep claw gouges!)
-  addClawPanel(doorPivotLeft, clawMatL, innerPanelW * 0.86, botPanelH * 0.78, doorH * 0.245, doorW / 2);
-  addClawPanel(doorPivotRight, clawMatR, innerPanelW * 0.86, botPanelH * 0.78, doorH * 0.235, -doorW / 2);
-  // Top solid carved transom panels (above the lattice window, strictly inside solid wood!)
-  addClawPanel(doorPivotLeft, clawMatL, innerPanelW * 0.68, topPanelH * 0.82, doorH * 0.903, doorW / 2);
-  addClawPanel(doorPivotRight, clawMatR, innerPanelW * 0.68, topPanelH * 0.82, doorH * 0.903, -doorW / 2);
+  // [0] Left Top dense multi-slash gouges (right above the lattice window)
+  addClawPanel(doorPivotLeft, topL, innerPanelW * 0.92, topPanelH * 0.92, doorH * 0.903, doorW / 2);
+  // [1] Right Top dense multi-slash gouges (right above the lattice window)
+  addClawPanel(doorPivotRight, topR, innerPanelW * 0.92, topPanelH * 0.92, doorH * 0.903, -doorW / 2);
+  // [2] Left Middle solid waist panel (cleanly outside the center circular brass lockplate!)
+  addClawPanel(doorPivotLeft, midL, innerPanelW * 0.72, midPanelH * 0.88, doorH * 0.515, 0.255);
+  // [3] Right Middle solid waist panel (cleanly outside the center circular brass lockplate!)
+  addClawPanel(doorPivotRight, midR, innerPanelW * 0.72, midPanelH * 0.88, doorH * 0.515, -0.255);
 
   group.add(doorPivotLeft, doorPivotRight);
 

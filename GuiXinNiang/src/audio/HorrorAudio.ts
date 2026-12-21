@@ -920,11 +920,12 @@ export class HorrorAudio {
 
   /**
    * Plays Ghost Bride's furious banshee roar outside a closed wardrobe she couldn't pry open,
-   * layered with a deep resonant sub-shockwave so the cabinet feels rattled by her voice.
+   * returning the exact clip duration in seconds so her roar finishes completely before threats begin!
    */
-  public playWardrobeRoar(): void {
+  public playWardrobeRoar(): number {
     const ctx = this.ctx;
-    if (!ctx || !this.masterGain || this.isMuted) return;
+    const [, length] = wardrobeThreatLines.roar;
+    if (!ctx || !this.masterGain || this.isMuted) return 2.4;
     const now = ctx.currentTime;
     // Low sonic shockwave thump behind the roar
     this.playThump(now, 96, 28, 0.52, 0.72);
@@ -932,11 +933,12 @@ export class HorrorAudio {
     if (this.wardrobeThreats && ctx.state === 'running') {
       this.stopPatrolVoice();
       this.stopChaseLaugh();
-      const [offset, length] = wardrobeThreatLines.roar;
+      const [offset] = wardrobeThreatLines.roar;
+      const rate = 0.99 + Math.random() * 0.02;
       const source = ctx.createBufferSource();
       const gain = ctx.createGain();
       source.buffer = this.wardrobeThreats;
-      source.playbackRate.value = 0.99 + Math.random() * 0.02;
+      source.playbackRate.value = rate;
       gain.gain.value = 1.62;
       source.connect(gain).connect(this.masterGain);
       this.patrolVoice = { source, gain, startedAt: now, offset };
@@ -950,30 +952,34 @@ export class HorrorAudio {
         }
       };
       source.start(now, offset, length);
-    } else {
-      this.playCaughtScreech();
+      return length / rate;
     }
+
+    this.playCaughtScreech();
+    return 1.8;
   }
 
   /**
    * Plays one of Ghost Bride's chilling whispered threatening voice lines right outside the slats
-   * and returns the matching Chinese quote so subtle eerie dialogue subtitles can sync with her voice.
+   * and returns both the subtitle quote and exact playback duration so she NEVER leaves before finishing!
    */
-  public playWardrobeThreat(): string {
+  public playWardrobeThreat(): { text: string; duration: number } {
     const keys: Exclude<WardrobeThreatKey, 'roar'>[] = ['threat1', 'threat2', 'threat3'];
     const chosen = keys[this.threatIndex % keys.length];
     this.threatIndex += 1;
+    const [offset, length] = wardrobeThreatLines[chosen];
+    let duration: number = length;
 
     const ctx = this.ctx;
     if (ctx && this.masterGain && !this.isMuted && ctx.state === 'running') {
       if (this.wardrobeThreats) {
         this.stopPatrolVoice();
         this.stopChaseLaugh();
-        const [offset, length] = wardrobeThreatLines[chosen];
+        const rate = 0.99 + Math.random() * 0.02;
         const source = ctx.createBufferSource();
         const gain = ctx.createGain();
         source.buffer = this.wardrobeThreats;
-        source.playbackRate.value = 0.99 + Math.random() * 0.02;
+        source.playbackRate.value = rate;
         gain.gain.value = 1.55;
         source.connect(gain).connect(this.masterGain);
         this.patrolVoice = { source, gain, startedAt: ctx.currentTime, offset };
@@ -987,11 +993,13 @@ export class HorrorAudio {
           }
         };
         source.start(ctx.currentTime, offset, length);
+        duration = length / rate;
       } else {
         this.playLine('inside', 1.5, false);
+        duration = 6.5;
       }
     }
-    return WARDROBE_THREAT_TEXTS[chosen];
+    return { text: WARDROBE_THREAT_TEXTS[chosen], duration };
   }
 
   public whisperAfterCapture(): void {

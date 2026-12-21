@@ -110,12 +110,14 @@ class GhostBrideGame {
         this.audio.playWardrobeSlam(mode);
       },
       onWardrobeRoar: () => {
-        this.audio.playWardrobeRoar();
+        const dur = this.audio.playWardrobeRoar();
         this.ui.triggerGlitchFlash();
+        return dur;
       },
       onWardrobeThreat: () => {
-        const line = this.audio.playWardrobeThreat();
-        this.ui.showMessage(line, 5600);
+        const { text, duration } = this.audio.playWardrobeThreat();
+        this.ui.showMessage(text, Math.ceil(duration * 1000) + 400);
+        return duration;
       },
       onWardrobeGrab: () => {
         this.ui.triggerGlitchFlash();
