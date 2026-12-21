@@ -8,7 +8,6 @@ import { EvacuationSystem } from './mechanics/EvacuationSystem';
 import { HorrorAudio } from './audio/HorrorAudio';
 import { UIManager } from './ui/UIManager';
 import { GhostBrideAI } from './entities/GhostBrideAI';
-import { mountBrideTurnaroundPreview } from './preview/BrideTurnaround';
 import { CandleSlot, GameOverReason, GamePhase, Interactable, ParlorCupSlot, RelicId } from './types';
 
 class GhostBrideGame {
@@ -1356,7 +1355,7 @@ class GhostBrideGame {
 }
 
 if (import.meta.env.DEV && new URLSearchParams(window.location.search).get('preview') === 'bride') {
-  mountBrideTurnaroundPreview();
+  void import('./preview/BrideTurnaround').then((m) => m.mountBrideTurnaroundPreview());
 } else {
   new GhostBrideGame();
 }
