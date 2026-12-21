@@ -39,7 +39,9 @@ export class UIManager {
   private readonly gameoverCountdown: HTMLElement;
   private readonly victoryStats: HTMLElement;
 
+  private readonly objectivePanel: HTMLElement;
   private readonly objectiveText: HTMLElement;
+  private lastObjectiveText = '';
   private readonly warningBanner: HTMLElement;
   private readonly lookbackWarning: HTMLElement;
   private readonly glitchFlash: HTMLElement;
@@ -96,6 +98,7 @@ export class UIManager {
     this.gameoverCountdown = document.getElementById('gameover-countdown')!;
     this.victoryStats = document.getElementById('victory-stats')!;
 
+    this.objectivePanel = document.getElementById('objective-panel')!;
     this.objectiveText = document.getElementById('objective-text')!;
     this.warningBanner = document.getElementById('warning-banner')!;
     this.lookbackWarning = document.getElementById('lookback-warning')!;
@@ -519,6 +522,15 @@ export class UIManager {
       this.relicPillsWrap.classList.remove('hidden');
     } else {
       this.relicPillsWrap.classList.add('hidden');
+    }
+
+    const nextText = this.objectiveText.textContent ?? '';
+    this.objectivePanel.classList.toggle('urgent', isEvac || ritualBroken);
+    if (nextText !== this.lastObjectiveText) {
+      this.lastObjectiveText = nextText;
+      this.objectivePanel.classList.remove('pulse');
+      void this.objectivePanel.offsetWidth;
+      this.objectivePanel.classList.add('pulse');
     }
   }
 
