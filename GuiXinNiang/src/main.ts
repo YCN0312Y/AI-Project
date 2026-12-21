@@ -140,6 +140,7 @@ class GhostBrideGame {
       onStartExplore: () => this.toggleExploreMode(true),
       onResume: () => this.resumeGame(),
       onRestart: () => this.restartGame(),
+      onQuit: () => this.quitToTitle(),
       onToggleVeil: () => this.handleToggleVeil(),
       onInteract: () => this.handleInteract(),
       onJump: () => this.controller.triggerJump(),
@@ -350,6 +351,50 @@ class GhostBrideGame {
       this.controller.requestPointerLock();
     }
     this.ui.showMessage('你重新回到了沈府前院……先跨入大门在左侧地板拾取【大红盖头】吧！', 4200);
+  }
+
+  private quitToTitle(): void {
+    this.capture.stop(this.bride);
+    this.audio.stopBrideWarningMusic();
+    this.audio.stopEvacuationLoop();
+    this.audio.resetVoices();
+    this.mansion.resetRelics();
+    this.bride.reset();
+    this.veil.reset();
+    this.evacuation.reset();
+    this.controller.setVisualShake(0, 0);
+    this.controller.resetPosition();
+    this.controller.active = false;
+    this.controller.exitPointerLock();
+
+    this.exploreMode = false;
+    this.mansion.inspectLightMode = false;
+    this.ui.setExploreModeState(false, false);
+    this.hasRedVeil = false;
+    this.parlorLitCups = [];
+    this.parlorSolved = false;
+    this.hasBrassKey = false;
+    this.hasTinder = false;
+    this.hasCrank = false;
+    this.wellCrankInstalled = false;
+    this.wellProgress = 0;
+    this.westUnlocked = false;
+    this.collectedRelics.clear();
+    this.litCandles = [];
+    this.candlePuzzleSolved = false;
+    this.ritualBroken = false;
+    this.runElapsed = 0;
+    this.autoRestartRemaining = 0;
+    this.ui.setGameOverCountdown(null);
+    this.ui.clearMessage();
+    this.ui.setWarningBanner(null);
+    this.ui.setLookBackVisuals(0, false);
+    this.ui.setFadeAlpha(0);
+    this.syncObjectives();
+
+    this.phase = 'title';
+    this.phaseBeforePause = 'playing';
+    this.ui.setPhase('title');
   }
 
   /**
@@ -978,13 +1023,9 @@ class GhostBrideGame {
     this.ui.clearMessage();
     this.ui.setLookBackVisuals(0, false);
     this.ui.setGameOverReason(reason);
-    if (reason === 'caught') {
-      this.autoRestartRemaining = 2.6;
-      this.ui.setGameOverCountdown(Math.ceil(this.autoRestartRemaining));
-    } else {
-      this.autoRestartRemaining = 0;
-      this.ui.setGameOverCountdown(null);
-    }
+    // Never auto-restart on death — let her final whisper finish and let the player choose Restart or Quit!
+    this.autoRestartRemaining = 0;
+    this.ui.setGameOverCountdown(null);
     this.ui.setPhase('gameover');
   }
 

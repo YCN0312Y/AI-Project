@@ -5,6 +5,7 @@ export interface UICallbacks {
   onStartExplore: () => void;
   onResume: () => void;
   onRestart: () => void;
+  onQuit: () => void;
   onToggleVeil: () => void;
   onInteract: () => void;
   onJump: () => void;
@@ -188,6 +189,7 @@ export class UIManager {
     btnResume.addEventListener('click', () => callbacks.onResume());
     btnPauseRestart.addEventListener('click', () => callbacks.onRestart());
     btnRestart.addEventListener('click', () => callbacks.onRestart());
+    document.getElementById('btn-quit')?.addEventListener('click', () => callbacks.onQuit());
     btnVictoryRestart.addEventListener('click', () => callbacks.onRestart());
 
     btnDebugEvac?.addEventListener('touchstart', (e) => {
