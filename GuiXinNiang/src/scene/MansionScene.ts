@@ -31,6 +31,7 @@ import {
 import {
   createCeremonialAltarProps,
   createMoonlitNightSkyDome,
+  createPalaceLanternModel,
 } from './MansionPropsModels';
 import {
   buildMansionWings,
@@ -554,7 +555,12 @@ export class MansionScene {
     this.ghostWallFalseExitGroup.visible = false;
     this.scene.add(this.ghostWallFalseExitGroup);
 
-    this.outsideWorldGroup = this.buildOutsideQinghuaiWorld(stoneMat, darkWoodMat, roofTileMat);
+    this.outsideWorldGroup = this.buildOutsideQinghuaiWorld(
+      stoneMat,
+      brickMat,
+      darkWoodMat,
+      roofTileMat
+    );
     this.outsideWorldGroup.visible = false;
     this.scene.add(this.outsideWorldGroup);
 
@@ -612,225 +618,271 @@ export class MansionScene {
   }
 
   /**
-   * Builds the moonlit Qinghuai Village outside world right beyond the outer gate (z: 8.2 .. 27),
-   * visible ONLY when wearing the Red Veil during EVACUATION (unveiled sees a brick Ghost-Wall!).
-   * Uses zero extra dynamic PointLights so mobile FPS stays rock-solid.
+   * Builds a realistic, fog-integrated 3D Qinghuai Village country lane right beyond the outer gate (z: 8.2 .. 28),
+   * sharing the mansion's own PBR stone/brick/wood/tile materials & real starry night sky dome (zero flat cartoons!).
+   * Visible ONLY when wearing the Red Veil during EVACUATION (unveiled sees the sealed brick Ghost-Wall!).
    */
   private buildOutsideQinghuaiWorld(
     stoneMat: THREE.Material,
+    brickMat: THREE.Material,
     darkWoodMat: THREE.Material,
     roofTileMat: THREE.Material
   ): THREE.Group {
-    void stoneMat;
-    void darkWoodMat;
-    void roofTileMat;
-
     const g = new THREE.Group();
 
-    // 1) Moonlit countryside earth meadow & winding pale bluestone village road (fog: false so clearly visible through blood fog!)
-    const earthMat = new THREE.MeshBasicMaterial({ color: 0x1e2c26, fog: false });
-    const earth = new THREE.Mesh(new THREE.PlaneGeometry(38, 22), earthMat);
-    earth.rotation.x = -Math.PI / 2;
-    earth.position.set(0, -0.02, 19.0);
-    g.add(earth);
+    // Clone stone/wood/brick materials with a subtle cool-moonlit ambient lift so the exterior lane reads clearly
+    // in 3D space while STILL fading naturally into scene.fog (zero flat unlit cartoon cutoff!)
+    const moonStoneMat = (stoneMat as THREE.MeshStandardMaterial).clone();
+    moonStoneMat.emissive = new THREE.Color(0x1b2730);
+    moonStoneMat.emissiveIntensity = 0.42;
 
-    // Moonlit bluestone country road stretching straight out from the mansion gate
-    const roadCanvas = document.createElement('canvas');
-    roadCanvas.width = 256;
-    roadCanvas.height = 512;
-    const rCtx = roadCanvas.getContext('2d')!;
-    const rGrad = rCtx.createLinearGradient(0, 0, 0, 512);
-    rGrad.addColorStop(0, '#6a7d8a');
-    rGrad.addColorStop(0.55, '#869aa8');
-    rGrad.addColorStop(1, '#a9bcc9');
-    rCtx.fillStyle = rGrad;
-    rCtx.fillRect(0, 0, 256, 512);
-    // Stone slab joints
-    rCtx.strokeStyle = 'rgba(24, 34, 42, 0.55)';
-    rCtx.lineWidth = 3;
-    for (let y = 0; y < 512; y += 36) {
-      rCtx.beginPath();
-      rCtx.moveTo(0, y);
-      rCtx.lineTo(256, y);
-      rCtx.stroke();
-      const offset = (y / 36) % 2 === 0 ? 64 : 128;
-      for (let x = offset; x < 256; x += 96) {
-        rCtx.beginPath();
-        rCtx.moveTo(x, y);
-        rCtx.lineTo(x, y + 36);
-        rCtx.stroke();
-      }
-    }
-    const roadTex = new THREE.CanvasTexture(roadCanvas);
-    roadTex.colorSpace = THREE.SRGBColorSpace;
-    const roadMat = new THREE.MeshBasicMaterial({ map: roadTex, fog: false });
-    const road = new THREE.Mesh(new THREE.PlaneGeometry(3.5, 20.5), roadMat);
+    const moonBrickMat = (brickMat as THREE.MeshStandardMaterial).clone();
+    moonBrickMat.emissive = new THREE.Color(0x161f26);
+    moonBrickMat.emissiveIntensity = 0.34;
+
+    const moonWoodMat = (darkWoodMat as THREE.MeshStandardMaterial).clone();
+    moonWoodMat.emissive = new THREE.Color(0x1f140d);
+    moonWoodMat.emissiveIntensity = 0.36;
+
+    const moonRoofMat = (roofTileMat as THREE.MeshStandardMaterial).clone();
+    moonRoofMat.emissive = new THREE.Color(0x131d26);
+    moonRoofMat.emissiveIntensity = 0.34;
+
+    // 1) Seamless weathered bluestone lane continuing straight out of the mansion gate (z: 8.2 .. 28)
+    const roadGeo = new THREE.PlaneGeometry(3.2, 20.0);
+    this.scalePlaneUVs(roadGeo, 3.2, 20.0, 2.2);
+    const road = new THREE.Mesh(roadGeo, moonStoneMat);
     road.rotation.x = -Math.PI / 2;
-    road.position.set(0, 0.005, 18.2);
+    road.position.set(0, 0.002, 18.2);
     g.add(road);
 
-    // Low roadside stone curbs & wooden fence posts guiding the eye outward
-    const curbMat = new THREE.MeshBasicMaterial({ color: 0x4b5c66, fog: false });
-    const timberMat = new THREE.MeshBasicMaterial({ color: 0x4e281d, fog: false });
-    const tileMat = new THREE.MeshBasicMaterial({ color: 0x26323a, fog: false });
+    // Dark muddy/mossy village earth shoulders flanking the stone road
+    const earthTex = createWoodTexture('#1b221a', '#0c100c', 2, 711);
+    earthTex.repeat.set(6, 6);
+    const earthMat = new THREE.MeshStandardMaterial({
+      map: earthTex,
+      emissive: 0x0d1412,
+      emissiveIntensity: 0.35,
+      roughness: 0.96,
+      metalness: 0.02,
+    });
+    const earth = new THREE.Mesh(new THREE.PlaneGeometry(36, 24), earthMat);
+    earth.rotation.x = -Math.PI / 2;
+    earth.position.set(0, -0.02, 20.0);
+    g.add(earth);
+
+    // Low weathered brick roadside walls with tiled coping extending outward from the gate flanks
     for (const side of [-1, 1]) {
-      const curb = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.22, 16.0), curbMat);
-      curb.position.set(side * 1.9, 0.11, 16.2);
+      const curb = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.2, 18.0), moonStoneMat);
+      curb.position.set(side * 1.74, 0.1, 17.2);
       g.add(curb);
-      for (let pz = 9.4; pz <= 20.0; pz += 2.6) {
-        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.075, 1.05, 6), timberMat);
-        post.position.set(side * 2.45, 0.52, pz);
-        g.add(post);
-      }
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.07, 11.0), timberMat);
-      rail.position.set(side * 2.45, 0.82, 14.8);
-      g.add(rail);
+
+      // Low village courtyard wall flanking left & right (z: 8.4 .. 16.5)
+      const lowWall = new THREE.Mesh(new THREE.BoxGeometry(0.32, 1.35, 8.2), moonBrickMat);
+      lowWall.position.set(side * 3.1, 0.675, 12.5);
+      const coping = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.14, 8.3), moonRoofMat);
+      coping.position.set(side * 3.1, 1.4, 12.5);
+      g.add(lowWall, coping);
     }
 
-    // 2) Iconic "青 槐 村" Wooden Village Archway (牌坊) at z = 14.5 with warm living-world lanterns!
-    const archZ = 14.5;
+    // 2) Weathered Antique Timber Village Archway ("青 槐 村") at z = 12.6 — looms realistically through the mist!
+    const archZ = 12.6;
     for (const side of [-1, 1]) {
-      const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.19, 4.3, 8), timberMat);
-      pillar.position.set(side * 2.35, 2.15, archZ);
-      const base = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.45, 0.56), curbMat);
-      base.position.set(side * 2.35, 0.22, archZ);
-      g.add(pillar, base);
+      const stoneBase = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.44, 0.54), moonStoneMat);
+      stoneBase.position.set(side * 2.15, 0.22, archZ);
+      const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.17, 3.9, 10), moonWoodMat);
+      pillar.position.set(side * 2.15, 2.15, archZ);
+      // Side stabilizing timber struts (traditional Chinese pailou braces)
+      const strut = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.16, 1.15), moonWoodMat);
+      strut.position.set(side * 2.15, 0.42, archZ);
+      g.add(stoneBase, pillar, strut);
     }
-    const beamLower = new THREE.Mesh(new THREE.BoxGeometry(5.5, 0.26, 0.26), timberMat);
-    beamLower.position.set(0, 3.55, archZ);
-    const beamUpper = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.24, 0.34), timberMat);
-    beamUpper.position.set(0, 4.25, archZ);
-    const archRoof = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.22, 1.25), tileMat);
-    archRoof.position.set(0, 4.48, archZ);
-    g.add(beamLower, beamUpper, archRoof);
+    const lowerBeam = new THREE.Mesh(new THREE.BoxGeometry(5.1, 0.24, 0.24), moonWoodMat);
+    lowerBeam.position.set(0, 3.32, archZ);
+    const upperBeam = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.22, 0.3), moonWoodMat);
+    upperBeam.position.set(0, 3.98, archZ);
 
-    // Golden "青 槐 村" plaque facing the player (-Z)
-    const villagePlaqueTex = createPlaqueTexture('青 槐 村');
-    const plaqueMat = new THREE.MeshBasicMaterial({ map: villagePlaqueTex, fog: false });
-    const plaque = new THREE.Mesh(new THREE.PlaneGeometry(2.15, 0.68), plaqueMat);
+    // Pitched double-sloped traditional tiled archway roof eaves
+    const roofFront = new THREE.Mesh(new THREE.BoxGeometry(6.3, 0.14, 0.85), moonRoofMat);
+    roofFront.position.set(0, 4.2, archZ - 0.32);
+    roofFront.rotation.x = 0.28;
+    const roofBack = new THREE.Mesh(new THREE.BoxGeometry(6.3, 0.14, 0.85), moonRoofMat);
+    roofBack.position.set(0, 4.2, archZ + 0.32);
+    roofBack.rotation.x = -0.28;
+    const ridge = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.18, 0.2), moonRoofMat);
+    ridge.position.set(0, 4.38, archZ);
+    g.add(lowerBeam, upperBeam, roofFront, roofBack, ridge);
+
+    // Weathered carved wood "青 槐 村" plaque integrated with real fog & subtle moonlight
+    const plaqueTex = createPlaqueTexture('青 槐 村');
+    const plaqueMat = new THREE.MeshStandardMaterial({
+      map: plaqueTex,
+      emissive: 0x3b2a14,
+      emissiveMap: plaqueTex,
+      emissiveIntensity: 0.72,
+      roughness: 0.75,
+    });
+    const plaque = new THREE.Mesh(new THREE.PlaneGeometry(1.95, 0.58), plaqueMat);
     plaque.rotation.y = Math.PI;
-    plaque.position.set(0, 3.9, archZ - 0.16);
+    plaque.position.set(0, 3.65, archZ - 0.14);
     g.add(plaque);
 
-    // Two warm golden-amber lanterns hanging under the archway (beacons of safety!)
-    const warmLanternMat = new THREE.MeshBasicMaterial({ color: 0xffd17a, fog: false });
-    const lanternHaloMat = new THREE.MeshBasicMaterial({
-      color: 0xffb84d,
+    // Real carved palace lanterns + soft radial-gradient additive glow sprites (ZERO cartoon spheres!)
+    const glowCanvas = document.createElement('canvas');
+    glowCanvas.width = 128;
+    glowCanvas.height = 128;
+    const gCtx = glowCanvas.getContext('2d')!;
+    const rad = gCtx.createRadialGradient(64, 64, 2, 64, 64, 62);
+    rad.addColorStop(0, 'rgba(255, 224, 150, 0.92)');
+    rad.addColorStop(0.28, 'rgba(255, 178, 86, 0.45)');
+    rad.addColorStop(0.62, 'rgba(220, 120, 42, 0.12)');
+    rad.addColorStop(1, 'rgba(180, 80, 20, 0)');
+    gCtx.fillStyle = rad;
+    gCtx.fillRect(0, 0, 128, 128);
+    const glowTex = new THREE.CanvasTexture(glowCanvas);
+    glowTex.colorSpace = THREE.SRGBColorSpace;
+    const glowSpriteMat = new THREE.SpriteMaterial({
+      map: glowTex,
       transparent: true,
-      opacity: 0.32,
-      fog: false,
+      blending: THREE.AdditiveBlending,
       depthWrite: false,
+      opacity: 0.85,
     });
+
     for (const side of [-1, 1]) {
-      const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.52, 5), timberMat);
-      cord.position.set(side * 1.65, 3.28, archZ);
-      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.18, 0.46, 10), warmLanternMat);
-      body.position.set(side * 1.65, 2.86, archZ);
-      const halo = new THREE.Mesh(new THREE.SphereGeometry(0.55, 10, 8), lanternHaloMat);
-      halo.position.set(side * 1.65, 2.86, archZ);
-      g.add(cord, body, halo);
+      const lantern = createPalaceLanternModel();
+      lantern.position.set(side * 1.48, 3.28, archZ);
+      lantern.scale.setScalar(1.18);
+      g.add(lantern);
+
+      const halo = new THREE.Sprite(glowSpriteMat);
+      halo.position.set(side * 1.48, 2.7, archZ);
+      halo.scale.set(1.55, 1.55, 1);
+      g.add(halo);
     }
 
-    // 3) Ancient Qinghuai Scholar Trees (青槐古树) flanking the village lane
-    const barkMat = new THREE.MeshBasicMaterial({ color: 0x2a1d17, fog: false });
-    const leafMatA = new THREE.MeshBasicMaterial({ color: 0x20352b, fog: false });
-    const leafMatB = new THREE.MeshBasicMaterial({ color: 0x2b4639, fog: false });
+    // 3) Real 3D Flanking Traditional Qinghuai Village Cottages with pitched tiled roofs & dim warm window panes!
+    const warmWindowMat = new THREE.MeshBasicMaterial({
+      color: 0xffca74,
+      transparent: true,
+      opacity: 0.78,
+    });
+    const houseSpecs: [number, number, number, number, number][] = [
+      [-6.2, 13.8, 4.2, 3.2, 5.4],
+      [6.4, 14.6, 4.4, 3.3, 5.6],
+      [-5.8, 21.0, 4.6, 3.4, 5.2],
+      [5.9, 21.6, 4.6, 3.5, 5.2],
+    ];
+    for (const [hx, hz, hw, hh, hd] of houseSpecs) {
+      const house = new THREE.Group();
+      house.position.set(hx, 0, hz);
+
+      const body = new THREE.Mesh(new THREE.BoxGeometry(hw, hh, hd), moonBrickMat);
+      body.position.y = hh / 2;
+      house.add(body);
+
+      // Sloped grey-tiled roof planes overhanging walls
+      const slopeW = hw * 0.68;
+      const slopeL = new THREE.Mesh(new THREE.BoxGeometry(slopeW, 0.16, hd + 0.8), moonRoofMat);
+      slopeL.position.set(-hw * 0.28, hh + 0.42, 0);
+      slopeL.rotation.z = 0.38;
+      const slopeR = new THREE.Mesh(new THREE.BoxGeometry(slopeW, 0.16, hd + 0.8), moonRoofMat);
+      slopeR.position.set(hw * 0.28, hh + 0.42, 0);
+      slopeR.rotation.z = -0.38;
+      const ridgeH = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.22, hd + 0.86), moonRoofMat);
+      ridgeH.position.set(0, hh + 0.92, 0);
+      house.add(slopeL, slopeR, ridgeH);
+
+      // Recessed wooden lattice window glowing softly with warm household candlelight facing the road
+      const faceSign = hx < 0 ? 1 : -1;
+      const wx = faceSign * (hw / 2 + 0.02);
+      const winFrame = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.86, 0.98), moonWoodMat);
+      winFrame.position.set(wx, 1.72, -0.4);
+      const winPane = new THREE.Mesh(new THREE.PlaneGeometry(0.84, 0.72), warmWindowMat);
+      winPane.rotation.y = faceSign * (Math.PI / 2);
+      winPane.position.set(wx + faceSign * 0.045, 1.72, -0.4);
+      house.add(winFrame, winPane);
+
+      g.add(house);
+    }
+
+    // 4) Gnarled Ancient Qinghuai Trees (multi-limb dark trunks + organic misty foliage silhouetted against the night sky!)
+    const leafMat = new THREE.MeshStandardMaterial({
+      color: 0x15221b,
+      emissive: 0x0c1712,
+      emissiveIntensity: 0.4,
+      roughness: 0.95,
+      metalness: 0.0,
+    });
     const treeSpecs: [number, number, number][] = [
-      [-4.1, 11.6, 1.05],
-      [4.3, 12.2, 1.15],
-      [-5.6, 17.4, 1.3],
-      [5.4, 16.8, 1.22],
+      [-3.7, 10.6, 0.95],
+      [3.9, 11.2, 1.05],
+      [-4.2, 17.0, 1.25],
+      [4.4, 17.6, 1.18],
     ];
     for (const [tx, tz, sc] of treeSpecs) {
       const tree = new THREE.Group();
       tree.position.set(tx, 0, tz);
-      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18 * sc, 0.3 * sc, 3.4 * sc, 7), barkMat);
-      trunk.position.y = 1.7 * sc;
-      trunk.rotation.z = (tx < 0 ? -1 : 1) * 0.09;
+      const leanSign = tx < 0 ? 1 : -1;
+
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.13 * sc, 0.24 * sc, 3.4 * sc, 7), moonWoodMat);
+      trunk.position.y = 1.65 * sc;
+      trunk.rotation.z = -leanSign * 0.08;
       tree.add(trunk);
-      const crowns: [number, number, number, number, THREE.Material][] = [
-        [0, 3.8 * sc, 0, 1.65 * sc, leafMatA],
-        [-0.95 * sc, 3.25 * sc, 0.45 * sc, 1.15 * sc, leafMatB],
-        [1.0 * sc, 3.35 * sc, -0.35 * sc, 1.2 * sc, leafMatB],
+
+      // Spreading gnarled boughs reaching slightly over the road
+      const limbA = new THREE.Mesh(new THREE.CylinderGeometry(0.06 * sc, 0.11 * sc, 1.9 * sc, 6), moonWoodMat);
+      limbA.position.set(leanSign * 0.65 * sc, 3.05 * sc, 0.1 * sc);
+      limbA.rotation.z = -leanSign * 0.78;
+      const limbB = new THREE.Mesh(new THREE.CylinderGeometry(0.05 * sc, 0.09 * sc, 1.6 * sc, 6), moonWoodMat);
+      limbB.position.set(-leanSign * 0.55 * sc, 3.25 * sc, -0.25 * sc);
+      limbB.rotation.z = leanSign * 0.68;
+      tree.add(limbA, limbB);
+
+      const tufts: [number, number, number, number][] = [
+        [0.1 * leanSign * sc, 3.9 * sc, 0, 1.35 * sc],
+        [1.15 * leanSign * sc, 3.55 * sc, 0.25 * sc, 0.95 * sc],
+        [-0.95 * leanSign * sc, 3.6 * sc, -0.3 * sc, 1.0 * sc],
+        [0.4 * leanSign * sc, 4.35 * sc, -0.45 * sc, 0.85 * sc],
       ];
-      for (const [cx, cy, cz, r, mat] of crowns) {
-        const crown = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), mat);
-        crown.scale.set(1.2, 0.72, 1.05);
+      for (const [cx, cy, cz, r] of tufts) {
+        const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 1), leafMat);
+        crown.scale.set(1.25, 0.68, 1.1);
         crown.position.set(cx, cy, cz);
         tree.add(crown);
       }
       g.add(tree);
     }
 
-    // 4) Panoramic Moonlit Dawn Village Backdrop (distant cottages with warm lit windows + rolling hills + bright moonlit sky!)
-    const skyCanvas = document.createElement('canvas');
-    skyCanvas.width = 1024;
-    skyCanvas.height = 512;
-    const sCtx = skyCanvas.getContext('2d')!;
-    const skyGrad = sCtx.createLinearGradient(0, 0, 0, 512);
-    skyGrad.addColorStop(0, '#102230');
-    skyGrad.addColorStop(0.45, '#2b4b5e');
-    skyGrad.addColorStop(0.76, '#6e94a8');
-    skyGrad.addColorStop(1, '#9ab8c6');
-    sCtx.fillStyle = skyGrad;
-    sCtx.fillRect(0, 0, 1024, 512);
-
-    // Pale glowing full moon & soft halo in the village sky
-    const mGrad = sCtx.createRadialGradient(512, 150, 12, 512, 150, 175);
-    mGrad.addColorStop(0, 'rgba(255, 250, 232, 0.98)');
-    mGrad.addColorStop(0.22, 'rgba(230, 240, 248, 0.72)');
-    mGrad.addColorStop(0.55, 'rgba(155, 195, 215, 0.24)');
-    mGrad.addColorStop(1, 'rgba(155, 195, 215, 0)');
-    sCtx.fillStyle = mGrad;
-    sCtx.fillRect(0, 0, 1024, 512);
-    sCtx.fillStyle = '#fff9e6';
-    sCtx.beginPath();
-    sCtx.arc(512, 150, 34, 0, Math.PI * 2);
-    sCtx.fill();
-
-    // Rolling distant mountain ranges
-    sCtx.fillStyle = '#1e3542';
-    sCtx.beginPath();
-    sCtx.moveTo(0, 360);
-    sCtx.quadraticCurveTo(180, 240, 370, 320);
-    sCtx.quadraticCurveTo(540, 210, 740, 310);
-    sCtx.quadraticCurveTo(890, 245, 1024, 330);
-    sCtx.lineTo(1024, 512);
-    sCtx.lineTo(0, 512);
-    sCtx.closePath();
-    sCtx.fill();
-
-    // Distant village cottages silhouette + warm glowing yellow windows!
-    sCtx.fillStyle = '#132028';
-    const cottages = [
-      [180, 345, 95, 58],
-      [300, 352, 82, 50],
-      [620, 348, 92, 54],
-      [740, 340, 108, 62],
-    ];
-    for (const [hx, hy, hw, hh] of cottages) {
-      // Pitched Chinese tiled roof
-      sCtx.beginPath();
-      sCtx.moveTo(hx - 14, hy + 8);
-      sCtx.lineTo(hx + hw / 2, hy - 26);
-      sCtx.lineTo(hx + hw + 14, hy + 8);
-      sCtx.closePath();
-      sCtx.fill();
-      sCtx.fillRect(hx, hy, hw, hh + 90);
-      // Warm amber living-world cottage windows
-      sCtx.fillStyle = '#ffda82';
-      sCtx.fillRect(hx + hw * 0.25, hy + 18, 14, 16);
-      sCtx.fillRect(hx + hw * 0.62, hy + 18, 14, 16);
-      sCtx.fillStyle = '#132028';
+    // 5) Soft Moonlit Ground Mist Wisps hovering over the stone country lane
+    const mistCanvas = document.createElement('canvas');
+    mistCanvas.width = 128;
+    mistCanvas.height = 128;
+    const mCtx = mistCanvas.getContext('2d')!;
+    const mRad = mCtx.createRadialGradient(64, 64, 4, 64, 64, 62);
+    mRad.addColorStop(0, 'rgba(175, 205, 220, 0.26)');
+    mRad.addColorStop(0.55, 'rgba(130, 165, 185, 0.1)');
+    mRad.addColorStop(1, 'rgba(100, 130, 150, 0)');
+    mCtx.fillStyle = mRad;
+    mCtx.fillRect(0, 0, 128, 128);
+    const mistTex = new THREE.CanvasTexture(mistCanvas);
+    mistTex.colorSpace = THREE.SRGBColorSpace;
+    const mistMat = new THREE.SpriteMaterial({
+      map: mistTex,
+      transparent: true,
+      depthWrite: false,
+      opacity: 0.72,
+    });
+    for (const [mx, my, mz, mw, mh] of [
+      [-1.1, 0.75, 10.8, 4.6, 1.6],
+      [1.3, 0.85, 13.8, 5.2, 1.8],
+      [-0.6, 1.0, 16.6, 6.2, 2.2],
+    ]) {
+      const mist = new THREE.Sprite(mistMat);
+      mist.position.set(mx, my, mz);
+      mist.scale.set(mw, mh, 1);
+      g.add(mist);
     }
-
-    const backdropTex = new THREE.CanvasTexture(skyCanvas);
-    backdropTex.colorSpace = THREE.SRGBColorSpace;
-    const backdropMat = new THREE.MeshBasicMaterial({ map: backdropTex, fog: false });
-    const backdrop = new THREE.Mesh(new THREE.PlaneGeometry(36, 16), backdropMat);
-    backdrop.rotation.y = Math.PI;
-    backdrop.position.set(0, 6.2, 27.2);
-    g.add(backdrop);
 
     return g;
   }
