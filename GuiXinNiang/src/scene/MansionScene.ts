@@ -142,6 +142,8 @@ export class MansionScene {
   private outerGateLeftPivot!: THREE.Group;
   private outerGateRightPivot!: THREE.Group;
   private outerGateBlocker!: AABB;
+  private ghostWallFalseExitGroup!: THREE.Group;
+  private outsideWorldGroup!: THREE.Group;
   private redThreadGroup!: THREE.Group;
   private redThreadMat!: THREE.MeshBasicMaterial;
   private isEvacuationActive = false;
@@ -339,6 +341,8 @@ export class MansionScene {
       this.redThreadGroup,
       this.outerGateLeftPivot,
       this.outerGateRightPivot,
+      this.ghostWallFalseExitGroup,
+      this.outsideWorldGroup,
       this.redThresholdBarrierMesh,
       this.redVeilPickupVisual,
       this.brassKeyVisual,
@@ -539,16 +543,20 @@ export class MansionScene {
     rearEave.rotation.x = -0.24;
     this.scene.add(rearEave);
 
-    // Short misty exit vestibule outside the outer gate (z: 8.2 to 10.6) so running through exit feels seamless
-    const exitFloorGeo = new THREE.PlaneGeometry(3.2, 2.8);
-    this.scalePlaneUVs(exitFloorGeo, 3.2, 2.8, 2.2);
-    const exitFloor = new THREE.Mesh(exitFloorGeo, stoneMat);
-    exitFloor.rotation.x = -Math.PI / 2;
-    exitFloor.position.set(0, 0, 9.4);
-    this.scene.add(exitFloor);
-    this.addBox(0.3, 4.2, 2.8, brickMat, -1.5, 2.1, 9.4, { colliderId: 'exit-vestibule-l' });
-    this.addBox(0.3, 4.2, 2.8, brickMat, 1.5, 2.1, 9.4, { colliderId: 'exit-vestibule-r' });
-    this.addBox(3.4, 4.2, 0.3, brickMat, 0, 2.1, 10.65, { colliderId: 'exit-vestibule-end' });
+    // Dual-world exit beyond outer gate (z > 8.2):
+    // 1) Unveiled during EVACUATION -> phantom solid brick dead-end wall ("鬼打墙" literally visualized!)
+    // 2) Wearing Red Veil during EVACUATION -> wall vanishes, revealing open moonlit Qinghuai Village outside world!
+    this.ghostWallFalseExitGroup = new THREE.Group();
+    const falseWallGeo = new THREE.BoxGeometry(2.6, 3.1, 0.32);
+    const falseWallMesh = new THREE.Mesh(falseWallGeo, brickMat);
+    falseWallMesh.position.set(0, 1.55, 8.36);
+    this.ghostWallFalseExitGroup.add(falseWallMesh);
+    this.ghostWallFalseExitGroup.visible = false;
+    this.scene.add(this.ghostWallFalseExitGroup);
+
+    this.outsideWorldGroup = this.buildOutsideQinghuaiWorld(stoneMat, darkWoodMat, roofTileMat);
+    this.outsideWorldGroup.visible = false;
+    this.scene.add(this.outsideWorldGroup);
 
     // Hinged double outer courtyard gate leaves (closed before EVACUATION; swing wide open during EVACUATION)
     const outerLeafGeo = new THREE.BoxGeometry(1.08, 2.82, 0.12);
@@ -601,6 +609,230 @@ export class MansionScene {
       baseColor: new THREE.Color(0x9ec6dc),
       baseIntensity: 9.6,
     });
+  }
+
+  /**
+   * Builds the moonlit Qinghuai Village outside world right beyond the outer gate (z: 8.2 .. 27),
+   * visible ONLY when wearing the Red Veil during EVACUATION (unveiled sees a brick Ghost-Wall!).
+   * Uses zero extra dynamic PointLights so mobile FPS stays rock-solid.
+   */
+  private buildOutsideQinghuaiWorld(
+    stoneMat: THREE.Material,
+    darkWoodMat: THREE.Material,
+    roofTileMat: THREE.Material
+  ): THREE.Group {
+    void stoneMat;
+    void darkWoodMat;
+    void roofTileMat;
+
+    const g = new THREE.Group();
+
+    // 1) Moonlit countryside earth meadow & winding pale bluestone village road (fog: false so clearly visible through blood fog!)
+    const earthMat = new THREE.MeshBasicMaterial({ color: 0x1e2c26, fog: false });
+    const earth = new THREE.Mesh(new THREE.PlaneGeometry(38, 22), earthMat);
+    earth.rotation.x = -Math.PI / 2;
+    earth.position.set(0, -0.02, 19.0);
+    g.add(earth);
+
+    // Moonlit bluestone country road stretching straight out from the mansion gate
+    const roadCanvas = document.createElement('canvas');
+    roadCanvas.width = 256;
+    roadCanvas.height = 512;
+    const rCtx = roadCanvas.getContext('2d')!;
+    const rGrad = rCtx.createLinearGradient(0, 0, 0, 512);
+    rGrad.addColorStop(0, '#6a7d8a');
+    rGrad.addColorStop(0.55, '#869aa8');
+    rGrad.addColorStop(1, '#a9bcc9');
+    rCtx.fillStyle = rGrad;
+    rCtx.fillRect(0, 0, 256, 512);
+    // Stone slab joints
+    rCtx.strokeStyle = 'rgba(24, 34, 42, 0.55)';
+    rCtx.lineWidth = 3;
+    for (let y = 0; y < 512; y += 36) {
+      rCtx.beginPath();
+      rCtx.moveTo(0, y);
+      rCtx.lineTo(256, y);
+      rCtx.stroke();
+      const offset = (y / 36) % 2 === 0 ? 64 : 128;
+      for (let x = offset; x < 256; x += 96) {
+        rCtx.beginPath();
+        rCtx.moveTo(x, y);
+        rCtx.lineTo(x, y + 36);
+        rCtx.stroke();
+      }
+    }
+    const roadTex = new THREE.CanvasTexture(roadCanvas);
+    roadTex.colorSpace = THREE.SRGBColorSpace;
+    const roadMat = new THREE.MeshBasicMaterial({ map: roadTex, fog: false });
+    const road = new THREE.Mesh(new THREE.PlaneGeometry(3.5, 20.5), roadMat);
+    road.rotation.x = -Math.PI / 2;
+    road.position.set(0, 0.005, 18.2);
+    g.add(road);
+
+    // Low roadside stone curbs & wooden fence posts guiding the eye outward
+    const curbMat = new THREE.MeshBasicMaterial({ color: 0x4b5c66, fog: false });
+    const timberMat = new THREE.MeshBasicMaterial({ color: 0x4e281d, fog: false });
+    const tileMat = new THREE.MeshBasicMaterial({ color: 0x26323a, fog: false });
+    for (const side of [-1, 1]) {
+      const curb = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.22, 16.0), curbMat);
+      curb.position.set(side * 1.9, 0.11, 16.2);
+      g.add(curb);
+      for (let pz = 9.4; pz <= 20.0; pz += 2.6) {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.075, 1.05, 6), timberMat);
+        post.position.set(side * 2.45, 0.52, pz);
+        g.add(post);
+      }
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.07, 11.0), timberMat);
+      rail.position.set(side * 2.45, 0.82, 14.8);
+      g.add(rail);
+    }
+
+    // 2) Iconic "青 槐 村" Wooden Village Archway (牌坊) at z = 14.5 with warm living-world lanterns!
+    const archZ = 14.5;
+    for (const side of [-1, 1]) {
+      const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.19, 4.3, 8), timberMat);
+      pillar.position.set(side * 2.35, 2.15, archZ);
+      const base = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.45, 0.56), curbMat);
+      base.position.set(side * 2.35, 0.22, archZ);
+      g.add(pillar, base);
+    }
+    const beamLower = new THREE.Mesh(new THREE.BoxGeometry(5.5, 0.26, 0.26), timberMat);
+    beamLower.position.set(0, 3.55, archZ);
+    const beamUpper = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.24, 0.34), timberMat);
+    beamUpper.position.set(0, 4.25, archZ);
+    const archRoof = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.22, 1.25), tileMat);
+    archRoof.position.set(0, 4.48, archZ);
+    g.add(beamLower, beamUpper, archRoof);
+
+    // Golden "青 槐 村" plaque facing the player (-Z)
+    const villagePlaqueTex = createPlaqueTexture('青 槐 村');
+    const plaqueMat = new THREE.MeshBasicMaterial({ map: villagePlaqueTex, fog: false });
+    const plaque = new THREE.Mesh(new THREE.PlaneGeometry(2.15, 0.68), plaqueMat);
+    plaque.rotation.y = Math.PI;
+    plaque.position.set(0, 3.9, archZ - 0.16);
+    g.add(plaque);
+
+    // Two warm golden-amber lanterns hanging under the archway (beacons of safety!)
+    const warmLanternMat = new THREE.MeshBasicMaterial({ color: 0xffd17a, fog: false });
+    const lanternHaloMat = new THREE.MeshBasicMaterial({
+      color: 0xffb84d,
+      transparent: true,
+      opacity: 0.32,
+      fog: false,
+      depthWrite: false,
+    });
+    for (const side of [-1, 1]) {
+      const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.52, 5), timberMat);
+      cord.position.set(side * 1.65, 3.28, archZ);
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.18, 0.46, 10), warmLanternMat);
+      body.position.set(side * 1.65, 2.86, archZ);
+      const halo = new THREE.Mesh(new THREE.SphereGeometry(0.55, 10, 8), lanternHaloMat);
+      halo.position.set(side * 1.65, 2.86, archZ);
+      g.add(cord, body, halo);
+    }
+
+    // 3) Ancient Qinghuai Scholar Trees (青槐古树) flanking the village lane
+    const barkMat = new THREE.MeshBasicMaterial({ color: 0x2a1d17, fog: false });
+    const leafMatA = new THREE.MeshBasicMaterial({ color: 0x20352b, fog: false });
+    const leafMatB = new THREE.MeshBasicMaterial({ color: 0x2b4639, fog: false });
+    const treeSpecs: [number, number, number][] = [
+      [-4.1, 11.6, 1.05],
+      [4.3, 12.2, 1.15],
+      [-5.6, 17.4, 1.3],
+      [5.4, 16.8, 1.22],
+    ];
+    for (const [tx, tz, sc] of treeSpecs) {
+      const tree = new THREE.Group();
+      tree.position.set(tx, 0, tz);
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18 * sc, 0.3 * sc, 3.4 * sc, 7), barkMat);
+      trunk.position.y = 1.7 * sc;
+      trunk.rotation.z = (tx < 0 ? -1 : 1) * 0.09;
+      tree.add(trunk);
+      const crowns: [number, number, number, number, THREE.Material][] = [
+        [0, 3.8 * sc, 0, 1.65 * sc, leafMatA],
+        [-0.95 * sc, 3.25 * sc, 0.45 * sc, 1.15 * sc, leafMatB],
+        [1.0 * sc, 3.35 * sc, -0.35 * sc, 1.2 * sc, leafMatB],
+      ];
+      for (const [cx, cy, cz, r, mat] of crowns) {
+        const crown = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), mat);
+        crown.scale.set(1.2, 0.72, 1.05);
+        crown.position.set(cx, cy, cz);
+        tree.add(crown);
+      }
+      g.add(tree);
+    }
+
+    // 4) Panoramic Moonlit Dawn Village Backdrop (distant cottages with warm lit windows + rolling hills + bright moonlit sky!)
+    const skyCanvas = document.createElement('canvas');
+    skyCanvas.width = 1024;
+    skyCanvas.height = 512;
+    const sCtx = skyCanvas.getContext('2d')!;
+    const skyGrad = sCtx.createLinearGradient(0, 0, 0, 512);
+    skyGrad.addColorStop(0, '#102230');
+    skyGrad.addColorStop(0.45, '#2b4b5e');
+    skyGrad.addColorStop(0.76, '#6e94a8');
+    skyGrad.addColorStop(1, '#9ab8c6');
+    sCtx.fillStyle = skyGrad;
+    sCtx.fillRect(0, 0, 1024, 512);
+
+    // Pale glowing full moon & soft halo in the village sky
+    const mGrad = sCtx.createRadialGradient(512, 150, 12, 512, 150, 175);
+    mGrad.addColorStop(0, 'rgba(255, 250, 232, 0.98)');
+    mGrad.addColorStop(0.22, 'rgba(230, 240, 248, 0.72)');
+    mGrad.addColorStop(0.55, 'rgba(155, 195, 215, 0.24)');
+    mGrad.addColorStop(1, 'rgba(155, 195, 215, 0)');
+    sCtx.fillStyle = mGrad;
+    sCtx.fillRect(0, 0, 1024, 512);
+    sCtx.fillStyle = '#fff9e6';
+    sCtx.beginPath();
+    sCtx.arc(512, 150, 34, 0, Math.PI * 2);
+    sCtx.fill();
+
+    // Rolling distant mountain ranges
+    sCtx.fillStyle = '#1e3542';
+    sCtx.beginPath();
+    sCtx.moveTo(0, 360);
+    sCtx.quadraticCurveTo(180, 240, 370, 320);
+    sCtx.quadraticCurveTo(540, 210, 740, 310);
+    sCtx.quadraticCurveTo(890, 245, 1024, 330);
+    sCtx.lineTo(1024, 512);
+    sCtx.lineTo(0, 512);
+    sCtx.closePath();
+    sCtx.fill();
+
+    // Distant village cottages silhouette + warm glowing yellow windows!
+    sCtx.fillStyle = '#132028';
+    const cottages = [
+      [180, 345, 95, 58],
+      [300, 352, 82, 50],
+      [620, 348, 92, 54],
+      [740, 340, 108, 62],
+    ];
+    for (const [hx, hy, hw, hh] of cottages) {
+      // Pitched Chinese tiled roof
+      sCtx.beginPath();
+      sCtx.moveTo(hx - 14, hy + 8);
+      sCtx.lineTo(hx + hw / 2, hy - 26);
+      sCtx.lineTo(hx + hw + 14, hy + 8);
+      sCtx.closePath();
+      sCtx.fill();
+      sCtx.fillRect(hx, hy, hw, hh + 90);
+      // Warm amber living-world cottage windows
+      sCtx.fillStyle = '#ffda82';
+      sCtx.fillRect(hx + hw * 0.25, hy + 18, 14, 16);
+      sCtx.fillRect(hx + hw * 0.62, hy + 18, 14, 16);
+      sCtx.fillStyle = '#132028';
+    }
+
+    const backdropTex = new THREE.CanvasTexture(skyCanvas);
+    backdropTex.colorSpace = THREE.SRGBColorSpace;
+    const backdropMat = new THREE.MeshBasicMaterial({ map: backdropTex, fog: false });
+    const backdrop = new THREE.Mesh(new THREE.PlaneGeometry(36, 16), backdropMat);
+    backdrop.rotation.y = Math.PI;
+    backdrop.position.set(0, 6.2, 27.2);
+    g.add(backdrop);
+
+    return g;
   }
 
   private buildMainGateAndThreshold(
@@ -2161,6 +2393,8 @@ export class MansionScene {
     }
 
     if (!active) {
+      this.outsideWorldGroup.visible = false;
+      this.ghostWallFalseExitGroup.visible = false;
       this.outerGateLeftPivot.rotation.y = 0;
       this.outerGateRightPivot.rotation.y = 0;
       this.hemiLight.color.copy(this.normalHemiSky);
@@ -2463,6 +2697,11 @@ export class MansionScene {
     const showingReality = this.realityRevealed || veilBlend >= 0.35;
     this.illusionGroup.visible = !showingReality;
     this.realityChaosGroup.visible = this.realityRevealed || veilBlend > 0.02;
+
+    // During EVACUATION: unveiled -> sealed Ghost-Wall brick barrier; wearing Red Veil -> real Qinghuai Village outside world!
+    const showOutsideWorld = this.isEvacuationActive && veilBlend >= 0.35;
+    this.outsideWorldGroup.visible = showOutsideWorld;
+    this.ghostWallFalseExitGroup.visible = this.isEvacuationActive && !showOutsideWorld;
 
     // 2. Smooth fog & ambient blood-night transition (zero heavy post-processing!)
     this.tempColor.lerpColors(this.normalFogColor, this.veilFogColor, veilBlend);
