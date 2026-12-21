@@ -563,30 +563,64 @@ export class GhostBrideAI {
     return 'angry_mark';
   }
 
-  public alertToRoom(room: 'west' | 'east'): void {
-    if (this.state === 'CHASE_EVACUATION') return;
+  public alertToRoom(room: 'west' | 'east' | 'kitchen' | 'parlor' | 'backyard'): void {
+    if (
+      this.state === 'CHASE_EVACUATION' ||
+      this.state === 'breaching' ||
+      this.state === 'angry_mark'
+    ) {
+      return;
+    }
     this.hasPeekedThisPatrol = false;
-    this.alertBoost = 1.28;
+    this.alertBoost = room === 'backyard' ? 1.38 : 1.28;
     this.apparition = this.stillTime = 0;
 
-    this.activeRoute =
-      room === 'west'
-        ? [
-            { x: 0, z: -11.2 },
-            { x: -4.6, z: -11.4 },
-            { x: -4.2, z: -13.6 },
-            { x: -4.8, z: -11.4 },
-            { x: 0, z: -11.2 },
-            { x: 0, z: -14.8 },
-          ]
-        : [
-            { x: 0, z: -8.0 },
-            { x: 4.6, z: -8.0 },
-            { x: 5.2, z: -11.5 },
-            { x: 4.5, z: -8.0 },
-            { x: 0, z: -8.0 },
-            { x: 0, z: -14.8 },
-          ];
+    const routes: Record<typeof room, { x: number; z: number }[]> = {
+      west: [
+        { x: 0, z: -11.2 },
+        { x: -4.6, z: -11.4 },
+        { x: -4.2, z: -13.6 },
+        { x: -4.8, z: -11.4 },
+        { x: 0, z: -11.2 },
+        { x: 0, z: -14.8 },
+      ],
+      east: [
+        { x: 0, z: -8.0 },
+        { x: 4.6, z: -8.0 },
+        { x: 5.2, z: -11.5 },
+        { x: 4.5, z: -8.0 },
+        { x: 0, z: -8.0 },
+        { x: 0, z: -14.8 },
+      ],
+      kitchen: [
+        { x: 0, z: -1.6 },
+        { x: 3.4, z: -1.6 },
+        { x: 5.8, z: -1.5 },
+        { x: 5.4, z: -4.2 },
+        { x: 3.4, z: -1.6 },
+        { x: 0, z: -8.0 },
+        { x: 0, z: -14.8 },
+      ],
+      parlor: [
+        { x: -1.8, z: -2.4 },
+        { x: -4.8, z: -1.2 },
+        { x: -6.2, z: -2.5 },
+        { x: -4.6, z: 0.8 },
+        { x: -1.4, z: -2.4 },
+        { x: 0, z: -14.8 },
+      ],
+      backyard: [
+        { x: 0, z: -8.0 },
+        { x: 4.8, z: -8.0 },
+        { x: 5.0, z: -15.6 },
+        { x: 2.2, z: -17.6 },
+        { x: -2.2, z: -17.8 },
+        { x: -5.0, z: -15.8 },
+        { x: -4.6, z: -11.2 },
+        { x: 0, z: -14.8 },
+      ],
+    };
+    this.activeRoute = routes[room];
     this.routeIdx = 0;
 
     if (!this.group.visible) {
@@ -598,6 +632,24 @@ export class GhostBrideAI {
       this.callbacks.onWarningStart();
     }
     this.state = 'patrolling';
+  }
+
+  /**
+   * Subtle acoustic investigation: loud doors or disturbances within `hearRadius` pull a patrolling
+   * Ghost Bride toward the noise position without instant teleporting.
+   */
+  public hearNoise(pos: THREE.Vector3, hearRadius = 11.5): void {
+    if (
+      !this.group.visible ||
+      this.state !== 'patrolling' ||
+      this.pursuing
+    ) {
+      return;
+    }
+    const dist = Math.hypot(pos.x - this.group.position.x, pos.z - this.group.position.z);
+    if (dist > hearRadius) return;
+    this.lastSeenPos.copy(pos);
+    this.chaseMemoryTimer = Math.max(this.chaseMemoryTimer, 2.2);
   }
 
   // Let the clapper settle between sways. Only decide the cadence once sensing has run.

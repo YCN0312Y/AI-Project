@@ -610,6 +610,107 @@ export class HorrorAudio {
     }
   }
 
+  /**
+   * Loud echoing wooden windlass crank screech when hauling the Backyard Well bucket (attracts Ghost Bride!).
+   */
+  public playWellWindlassCreak(): void {
+    if (!this.ctx || !this.masterGain || this.isMuted) return;
+    const now = this.ctx.currentTime;
+    for (const [offset, f0, f1, dur] of [
+      [0.0, 195, 290, 0.34],
+      [0.32, 260, 168, 0.42],
+      [0.72, 210, 315, 0.38],
+    ]) {
+      const osc = this.ctx.createOscillator();
+      const filter = this.ctx.createBiquadFilter();
+      const gain = this.ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(f0, now + offset);
+      osc.frequency.linearRampToValueAtTime(f1, now + offset + dur);
+      filter.type = 'bandpass';
+      filter.frequency.value = 540;
+      filter.Q.value = 6.2;
+      gain.gain.setValueAtTime(0.001, now + offset);
+      gain.gain.linearRampToValueAtTime(0.24, now + offset + 0.05);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + offset + dur);
+      osc.connect(filter).connect(gain).connect(this.masterGain);
+      osc.start(now + offset);
+      osc.stop(now + offset + dur + 0.04);
+    }
+  }
+
+  /**
+   * Sharp metallic cast-iron wok lid clang in the Kitchen (alerts Ghost Bride!).
+   */
+  public playIronClang(): void {
+    if (!this.ctx || !this.masterGain || this.isMuted) return;
+    const now = this.ctx.currentTime;
+    for (const [f, g, d] of [
+      [420, 0.28, 0.55],
+      [718, 0.22, 0.42],
+      [1190, 0.16, 0.32],
+    ]) {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(f, now);
+      osc.frequency.exponentialRampToValueAtTime(f * 0.94, now + d);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(g, now + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + d);
+      osc.connect(gain).connect(this.masterGain);
+      osc.start(now);
+      osc.stop(now + d + 0.03);
+    }
+  }
+
+  /**
+   * Crisp porcelain cup shatter when messing up the Guest Parlor 3-Goblet order!
+   */
+  public playPorcelainBreak(): void {
+    if (!this.ctx || !this.masterGain || this.isMuted) return;
+    const now = this.ctx.currentTime;
+    for (const [t, f] of [
+      [0.0, 2150],
+      [0.04, 2860],
+      [0.09, 1790],
+      [0.14, 3320],
+    ]) {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(f, now + t);
+      osc.frequency.exponentialRampToValueAtTime(f * 0.72, now + t + 0.12);
+      gain.gain.setValueAtTime(0.001, now + t);
+      gain.gain.linearRampToValueAtTime(0.18, now + t + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + t + 0.14);
+      osc.connect(gain).connect(this.masterGain);
+      osc.start(now + t);
+      osc.stop(now + t + 0.16);
+    }
+  }
+
+  /**
+   * Soothing jade sandalwood chime when sniffing Calming Incense (-45% assimilation!).
+   */
+  public playCalmingIncense(): void {
+    if (!this.ctx || !this.masterGain || this.isMuted) return;
+    const now = this.ctx.currentTime;
+    for (const [idx, f] of [392, 523.25, 659.25].entries()) {
+      const t = now + idx * 0.11;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(f, t);
+      gain.gain.setValueAtTime(0.001, t);
+      gain.gain.linearRampToValueAtTime(0.14, t + 0.04);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 1.15);
+      osc.connect(gain).connect(this.masterGain);
+      osc.start(t);
+      osc.stop(t + 1.2);
+    }
+  }
+
   private async preloadGuiLai(): Promise<void> {
     if (!this.ctx || this.guiLaiBuffer || this.guiLaiLoading) return;
     this.guiLaiLoading = true;

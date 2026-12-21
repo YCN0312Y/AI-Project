@@ -9,7 +9,7 @@ import { HorrorAudio } from './audio/HorrorAudio';
 import { UIManager } from './ui/UIManager';
 import { GhostBrideAI } from './entities/GhostBrideAI';
 import { mountBrideTurnaroundPreview } from './preview/BrideTurnaround';
-import { CandleSlot, GameOverReason, GamePhase, Interactable, RelicId } from './types';
+import { CandleSlot, GameOverReason, GamePhase, Interactable, ParlorCupSlot, RelicId } from './types';
 
 class GhostBrideGame {
   private readonly canvas: HTMLCanvasElement;
@@ -34,9 +34,15 @@ class GhostBrideGame {
   private readonly capture = new CaughtSequence();
   private autoRestartRemaining = 0;
 
-  // V1.3 Chain-Puzzle State
+  // V2.0 Five-Room Interlocked Folklore Chain State
   private hasRedVeil = false;
+  private parlorLitCups: ParlorCupSlot[] = [];
+  private parlorSolved = false;
   private hasBrassKey = false;
+  private hasTinder = false;
+  private hasCrank = false;
+  private wellCrankInstalled = false;
+  private wellProgress = 0;
   private westUnlocked = false;
   private readonly collectedRelics = new Set<RelicId>();
   private litCandles: CandleSlot[] = [];
@@ -236,8 +242,12 @@ class GhostBrideGame {
   private syncObjectives(): void {
     this.ui.updateObjectives({
       hasRedVeil: this.hasRedVeil,
+      parlorSolved: this.parlorSolved,
       hasKey: this.hasBrassKey,
+      hasTinder: this.hasTinder,
+      hasCrank: this.hasCrank,
       westUnlocked: this.westUnlocked,
+      wellProgress: this.wellProgress,
       collected: this.collectedRelics,
       ritualBroken: this.ritualBroken,
       isEvac: this.phase === 'EVACUATION',
@@ -297,7 +307,13 @@ class GhostBrideGame {
     this.mansion.inspectLightMode = false;
     this.ui.setExploreModeState(false, false);
     this.hasRedVeil = false;
+    this.parlorLitCups = [];
+    this.parlorSolved = false;
     this.hasBrassKey = false;
+    this.hasTinder = false;
+    this.hasCrank = false;
+    this.wellCrankInstalled = false;
+    this.wellProgress = 0;
     this.westUnlocked = false;
     this.collectedRelics.clear();
     this.litCandles = [];
@@ -372,7 +388,12 @@ class GhostBrideGame {
     this.audio.stopEvacuationLoop();
 
     this.hasRedVeil = true;
+    this.parlorSolved = true;
     this.hasBrassKey = true;
+    this.hasTinder = true;
+    this.hasCrank = true;
+    this.wellCrankInstalled = true;
+    this.wellProgress = 4;
     this.autoRestartRemaining = 0;
     this.ui.setGameOverCountdown(null);
     this.westUnlocked = true;
@@ -551,6 +572,9 @@ class GhostBrideGame {
       } else {
         this.mansion.toggleWingDoor(door.id);
         this.audio.playWoodCreak();
+        if (!this.exploreMode) {
+          this.bride.hearNoise(this.camera.position, 10.5);
+        }
       }
       return;
     }
@@ -565,9 +589,148 @@ class GhostBrideGame {
       this.audio.playVeilToggle(false);
       this.syncObjectives();
       this.ui.showMessage(
-        target.message ?? '拾取了【大红盖头】！按 [F]（或点击【红盖头】）即可披上窥破幻境！',
+        '拾取了【大红盖头】！按 [F]（或点【红盖头】）窥破会客厅三处铜爵上的血字「一、二、三」，按序敬酒开暗格！',
+        5600
+      );
+      return;
+    }
+
+    // 2.6 Calming Sandalwood Incense Burner (1-time -45% assimilation + full breath!)
+    if (target.type === 'calming-incense' && !target.collected) {
+      target.collected = true;
+      target.disabled = true;
+      if (target.object) target.object.visible = false;
+      this.veil.assimilation = Math.max(0, this.veil.assimilation - 45);
+      this.veil.breathStamina = 100;
+      this.audio.playCalmingIncense();
+      this.ui.showMessage('清冽檀香入鼻——同化值骤降 45%，呼吸彻底平复！', 3800);
+      return;
+    }
+
+    // 2.7 Guest Parlor Dual-World 3-Goblet Ritual (一 → 二 → 三 -> unlocks Brass Key!)
+    if (target.type === 'parlor-cup' && target.parlorCupSlot) {
+      if (this.parlorSolved) {
+        this.ui.showMessage('会客厅三处铜爵已依血序敬毕，西墙条案暗格已经打开。', 2600);
+        return;
+      }
+      const slot = target.parlorCupSlot;
+      if (this.parlorLitCups.includes(slot)) {
+        this.ui.showMessage('这尊铜爵已经敬过了。', 1800);
+        return;
+      }
+      const expected = this.mansion.v20Front.parlorSequence[this.parlorLitCups.length];
+      if (slot === expected) {
+        this.parlorLitCups.push(slot);
+        this.mansion.setParlorCupLit(slot, true);
+        this.audio.playCandleLight();
+        if (this.parlorLitCups.length >= 3) {
+          this.parlorSolved = true;
+          this.mansion.revealParlorBrassKey();
+          this.audio.playRelicPickup();
+          this.audio.playDoorUnlock();
+          this.syncObjectives();
+          this.ui.showMessage(
+            '三处铜爵依「一、二、三」血序敬毕！西墙条案暗格弹开，露出【红绳铜钥匙】！',
+            5200
+          );
+        } else {
+          this.ui.showMessage(`铜爵燃起幽火（已敬 ${this.parlorLitCups.length}/3 处）……`, 2200);
+        }
+      } else {
+        this.parlorLitCups = [];
+        this.mansion.resetAllParlorCups();
+        this.audio.playPorcelainBreak();
+        this.veil.addAssimilation(12);
+        if (!this.exploreMode) {
+          this.bride.alertToRoom('parlor');
+        }
+        this.ui.showMessage(
+          '敬酒顺序错了！铜爵震裂发出脆响（同化值 +12），鬼新娘正朝会客厅飘来——披红盖头看清「一、二、三」再敬！',
+          4800
+        );
+      }
+      return;
+    }
+
+    // 2.8 Old Kitchen Tool #1: 【引魂火折子】 from Stove Firebox (loud iron clang alerts Bride!)
+    if (target.type === 'kitchen-tinder' && !target.collected) {
+      target.collected = true;
+      target.disabled = true;
+      if (target.object) target.object.visible = false;
+      this.hasTinder = true;
+      this.audio.playIronClang();
+      this.audio.playRelicPickup();
+      if (!this.exploreMode) {
+        this.bride.alertToRoom('kitchen');
+      }
+      this.syncObjectives();
+      this.ui.showMessage(
+        '从灶膛取出【引魂火折子】（可点燃东厢房红烛）！铁锅碰撞巨响惊动了沈红绫——快躲进灶房木柜！',
+        5400
+      );
+      return;
+    }
+
+    // 2.9 Old Kitchen Tool #2: 【古井辘轳摇把】 from Rice Vat (Red Veil only!)
+    if (target.type === 'kitchen-crank' && !target.collected) {
+      target.collected = true;
+      target.disabled = true;
+      if (target.object) target.object.visible = false;
+      this.hasCrank = true;
+      this.veil.addAssimilation(10);
+      this.audio.playRelicPickup();
+      if (!this.exploreMode) {
+        this.bride.hearNoise(this.camera.position, 14);
+      }
+      this.syncObjectives();
+      this.ui.showMessage(
+        '从米缸惨白鬼手中硬抢出了【古井辘轳摇把】（同化值 +10）！可拿去后院古井打捞沉在井底的喜印！',
         5200
       );
+      return;
+    }
+
+    // 2.10 Backyard Ancient Well 4-Stage Loud Winch (install crank + crank 4 times, each crank attracts Bride!)
+    if (target.type === 'well-winch') {
+      if (!this.hasCrank) {
+        this.audio.playBarrierHum();
+        this.ui.showMessage(
+          '古井辘轳缺了铁摇把，井底似乎沉着发光的喜印……先去【老灶房】披红盖头搜搜大米缸吧！',
+          4600
+        );
+        return;
+      }
+      if (!this.wellCrankInstalled) {
+        this.wellCrankInstalled = true;
+        this.mansion.setWellCrankInstalled(true);
+        this.audio.playDoorUnlock();
+        this.ui.showMessage(
+          '已装上【古井辘轳摇把】！再次交互摇动辘轳打捞喜印——注意：每次摇动都会发出巨响引来鬼新娘！',
+          5000
+        );
+        return;
+      }
+      if (this.wellProgress < 4) {
+        this.wellProgress += 1;
+        this.mansion.setWellBucketStage(this.wellProgress);
+        this.audio.playWellWindlassCreak();
+        if (!this.exploreMode) {
+          this.bride.alertToRoom('backyard');
+        }
+        this.syncObjectives();
+        if (this.wellProgress >= 4) {
+          this.audio.playRelicPickup();
+          this.ui.showMessage(
+            '木桶终于摇上井口（4/4）！【破煞喜印】已浮现石台——披红盖头快抢走，鬼新娘正扑向后院！',
+            5400
+          );
+        } else {
+          this.ui.showMessage(
+            `嘎吱——木桶缓缓升起（${this.wellProgress}/4）！辘轳巨响已惊动沈红绫冲向后院，快先躲进衣柜避风头！`,
+            4800
+          );
+        }
+      }
       return;
     }
 
@@ -577,11 +740,11 @@ class GhostBrideGame {
       target.disabled = true;
       if (target.object) target.object.visible = false;
       this.hasRedVeil = true;
-    this.hasBrassKey = true;
+      this.hasBrassKey = true;
 
       const dowryClue = this.mansion.interactables.find((i) => i.id === 'dowry-shoes');
       if (dowryClue) {
-        dowryClue.message = '嫁妆箱上的【红绳铜钥匙】已被你取走，箱盖空空如也。';
+        dowryClue.message = '你已在会客厅暗格取得【红绳铜钥匙】，快去开启主廊左侧的西厢房木门！';
       }
 
       // Raise Red Threshold seal barrier to block retreating to courtyard!
@@ -605,24 +768,25 @@ class GhostBrideGame {
         this.syncObjectives();
         this.checkAllRelicsCollected();
         this.ui.showMessage(
-          `获得信物 (${this.collectedRelics.size}/3)【沾血红绣鞋】！下一步可前往主廊右侧的【东厢房】探查红烛谜题。`,
-          5200
+          `获得信物 (${this.collectedRelics.size}/3)【沾血红绣鞋】！下一步进【老灶房】取【引魂火折子】与【辘轳摇把】，再去东厢房敬烛！`,
+          5400
         );
       } else {
-        // Fake shoe OR grabbed unveiled -> shrill laugh + alert Ghost Bride rushing to West Wing!
+        // Fake shoe OR grabbed unveiled -> shrill laugh + +14 assimilation + alert Ghost Bride rushing to West Wing!
         this.audio.playFakeShoeLaugh();
+        this.veil.addAssimilation(14);
         if (!this.exploreMode) {
           this.bride.alertToRoom('west');
         }
         if (!isTrue) {
           this.mansion.vanishFakeShoe(idx);
           this.ui.showMessage(
-            '假绣鞋化作黑烟消散！一阵尖笑惊动了鬼新娘——她正朝西厢房扑来，快躲进雕花床底！',
-            4800
+            '假绣鞋化作黑烟消散（同化值 +14）！尖笑惊动了鬼新娘——快躲进床底或衣柜，披盖头照梳妆镜可辨真鞋方位！',
+            5000
           );
         } else {
           this.ui.showMessage(
-            '未披红盖头触碰阴物，煞气反噬惊动了鬼新娘！快躲进床底，稍后披红盖头再取沾血真鞋！',
+            '未披红盖头触碰阴物，煞气反噬（同化值 +14）惊动了鬼新娘！快躲避，稍后披红盖头再取沾血真鞋！',
             4800
           );
         }
@@ -630,10 +794,18 @@ class GhostBrideGame {
       return;
     }
 
-    // 5. East Wing 3-Candle Order Puzzle (信物 2/3: 合婚庚帖)
+    // 5. East Wing 3-Candle Order Puzzle (requires Kitchen Tinderbox! -> 信物 2/3: 合婚庚帖)
     if (target.type === 'candle' && target.candleSlot) {
       if (this.candlePuzzleSolved) {
         this.ui.showMessage('三盏红烛已依序燃亮，供案暗格与后院后门均已开启。', 2600);
+        return;
+      }
+      if (!this.hasTinder) {
+        this.audio.playBarrierHum();
+        this.ui.showMessage(
+          '红烛冰冷潮湿，徒手点不着！先去【老灶房】大土灶膛取【引魂火折子】借阴火！',
+          4600
+        );
         return;
       }
 

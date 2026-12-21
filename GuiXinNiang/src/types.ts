@@ -25,6 +25,7 @@ export type DoorId =
   | 'kitchen-east-door';
 
 export type CandleSlot = 'left' | 'center' | 'right';
+export type ParlorCupSlot = 'banquet' | 'tea' | 'console';
 
 export interface AABB {
   minX: number;
@@ -45,6 +46,11 @@ export type InteractableType =
   | 'clue'
   | 'altar'
   | 'veil-item'
+  | 'parlor-cup'
+  | 'kitchen-tinder'
+  | 'kitchen-crank'
+  | 'well-winch'
+  | 'calming-incense'
   | 'key-item'
   | 'shoe-puzzle'
   | 'candle'
@@ -66,6 +72,7 @@ export interface Interactable {
   doorId?: DoorId;
   hideSpotId?: string;
   candleSlot?: CandleSlot;
+  parlorCupSlot?: ParlorCupSlot;
   shoeIndex?: number;
   collected?: boolean;
   disabled?: boolean;

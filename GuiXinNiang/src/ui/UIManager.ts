@@ -43,6 +43,8 @@ export class UIManager {
   private readonly lookbackWarning: HTMLElement;
   private readonly glitchFlash: HTMLElement;
   private readonly pillKeyItem: HTMLElement;
+  private readonly pillTinder: HTMLElement;
+  private readonly pillCrank: HTMLElement;
   private readonly pillShoe: HTMLElement;
   private readonly pillScroll: HTMLElement;
   private readonly pillSeal: HTMLElement;
@@ -97,6 +99,8 @@ export class UIManager {
     this.lookbackWarning = document.getElementById('lookback-warning')!;
     this.glitchFlash = document.getElementById('glitch-flash')!;
     this.pillKeyItem = document.getElementById('pill-key-item')!;
+    this.pillTinder = document.getElementById('pill-tinder')!;
+    this.pillCrank = document.getElementById('pill-crank')!;
     this.pillShoe = document.getElementById('pill-shoe')!;
     this.pillScroll = document.getElementById('pill-scroll')!;
     this.pillSeal = document.getElementById('pill-seal')!;
@@ -429,15 +433,33 @@ export class UIManager {
 
   public updateObjectives(params: {
     hasRedVeil: boolean;
+    parlorSolved: boolean;
     hasKey: boolean;
+    hasTinder: boolean;
+    hasCrank: boolean;
     westUnlocked: boolean;
+    wellProgress: number;
     collected: Set<RelicId>;
     ritualBroken: boolean;
     isEvac: boolean;
     ghostWallSeen: boolean;
   }): void {
-    const { hasRedVeil, hasKey, westUnlocked, collected, ritualBroken, isEvac, ghostWallSeen } = params;
+    const {
+      hasRedVeil,
+      parlorSolved,
+      hasKey,
+      hasTinder,
+      hasCrank,
+      westUnlocked,
+      wellProgress,
+      collected,
+      ritualBroken,
+      isEvac,
+      ghostWallSeen,
+    } = params;
     this.pillKeyItem.classList.toggle('collected', hasKey);
+    this.pillTinder.classList.toggle('collected', hasTinder);
+    this.pillCrank.classList.toggle('collected', hasCrank);
     this.pillShoe.classList.toggle('collected', collected.has('shoe'));
     this.pillScroll.classList.toggle('collected', collected.has('scroll'));
     this.pillSeal.classList.toggle('collected', collected.has('seal'));
@@ -445,21 +467,29 @@ export class UIManager {
     if (isEvac || ritualBroken) {
       this.objectiveText.textContent = ghostWallSeen
         ? '破除鬼打墙：披红盖头循地上红线冲出大门！'
-        : '血夜撤离：冲出前院大门（切莫回头）';
+        : '幻境已碎 · 血夜撤离：冲出前院大门（切莫回头）';
     } else if (collected.size >= 3) {
       this.objectiveText.textContent = '返回主廊尽头拜堂喜桌提交三信物 (3/3)';
     } else if (!hasRedVeil) {
       this.objectiveText.textContent = '跨过红门槛在左侧地板拾取【大红盖头】';
+    } else if (!parlorSolved) {
+      this.objectiveText.textContent = '会客厅披红盖头查「一二三」序敬三杯，开暗格取铜钥匙';
     } else if (!hasKey) {
-      this.objectiveText.textContent = '披红盖头在主廊嫁妆箱寻【红绳铜钥匙】';
+      this.objectiveText.textContent = '在会客厅西墙条案暗格拾取【红绳铜钥匙】';
     } else if (!westUnlocked) {
       this.objectiveText.textContent = '用铜钥匙开启主廊左侧【西厢房】木门';
     } else if (!collected.has('shoe')) {
-      this.objectiveText.textContent = `西厢房辨认沾血真绣鞋 · 信物 (${collected.size}/3)`;
+      this.objectiveText.textContent = `西厢房披盖头辨认沾血真绣鞋 · 信物 (${collected.size}/3)`;
+    } else if (!hasTinder) {
+      this.objectiveText.textContent = `进【老灶房】土灶膛取【引魂火折子】（顺便米缸取摇把）`;
     } else if (!collected.has('scroll')) {
-      this.objectiveText.textContent = `东厢房按血字敬三红烛 · 信物 (${collected.size}/3)`;
+      this.objectiveText.textContent = `东厢房用火折子按血字敬三红烛 · 信物 (${collected.size}/3)`;
+    } else if (!hasCrank) {
+      this.objectiveText.textContent = `进【老灶房】披红盖头从米缸抢出【古井辘轳摇把】`;
+    } else if (wellProgress < 4) {
+      this.objectiveText.textContent = `后院古井装摇把摇动辘轳捞印 (${wellProgress}/4，摇动会引鬼！)`;
     } else {
-      this.objectiveText.textContent = `进后院暗廊枯井石台取喜印 · 信物 (${collected.size}/3)`;
+      this.objectiveText.textContent = `后院井口木桶拾取【破煞喜印】 · 信物 (${collected.size}/3)`;
     }
   }
 

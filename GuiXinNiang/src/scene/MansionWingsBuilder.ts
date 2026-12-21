@@ -87,6 +87,12 @@ export interface V13PuzzleHandles {
   eastScrollInteractable: Interactable;
   eastAltarGlow: THREE.Mesh;
   backyardSealGroup: THREE.Group;
+  wellSealInteractable: Interactable;
+  wellWinchInteractable: Interactable;
+  wellBucketGroup: THREE.Group;
+  wellCrankMesh: THREE.Group;
+  backyardIncenseFlame: THREE.Mesh;
+  westMirrorClueInteractable: Interactable;
 }
 
 export const CANDLE_MNEMONICS: { order: CandleSlot[]; lines: string[]; hint: string }[] = [
@@ -510,6 +516,17 @@ export function buildMansionWings(
   const vanity = createDressingVanityModel(mats.brassMat);
   vanity.position.set(-4.7, 0, -9.2);
   ctx.scene.add(vanity);
+
+  const westMirrorClueInteractable: Interactable = {
+    id: 'west-mirror-clue',
+    type: 'clue',
+    label: '照铜镜辨真鞋方位',
+    position: new THREE.Vector3(-4.7, 1.24, -9.15),
+    radius: 2.1,
+    requiresVeil: true,
+    message: '铜镜中的血泪鬼影缓缓抬手，指向了西厢房的一处角落……',
+  };
+  ctx.interactables.push(westMirrorClueInteractable);
   ctx.colliders.push({
     id: 'west-vanity',
     minX: -4.7 - 0.78,
@@ -1223,29 +1240,107 @@ export function buildMansionWings(
     maxY: 0.82,
   });
 
-  // Stone Altar Pedestal in front of Dry Well (0, -17.95) holding Relic 3/3: 破煞喜印 (LAYER_SPIRIT!)
+  // Stone Altar Pedestal in front of Dry Well (0, -17.95) — holds Relic 3/3 ONLY after cranking the well 4 times!
   const pedZ = -17.95;
   ctx.addBox(0.72, 0.82, 0.62, mats.stoneMat, 0, 0.41, pedZ, {
     colliderId: 'backyard-pedestal',
   });
 
+  // Animated wooden well bucket + taut rope rising up out of the well as the player cranks the windlass!
+  const wellBucketGroup = new THREE.Group();
+  wellBucketGroup.position.set(0, 0.22, wellZ);
+  const bucketWall = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.18, 0.145, 0.28, 12, 1, true),
+    new THREE.MeshStandardMaterial({ color: 0x4b2a18, roughness: 0.88, side: THREE.DoubleSide })
+  );
+  const bucketBottom = new THREE.Mesh(
+    new THREE.CircleGeometry(0.145, 12),
+    new THREE.MeshStandardMaterial({ color: 0x2b170c, roughness: 0.92 })
+  );
+  bucketBottom.rotation.x = -Math.PI / 2;
+  bucketBottom.position.y = -0.12;
+  const bucketRope = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.012, 0.012, 1.65, 6),
+    new THREE.MeshStandardMaterial({ color: 0x8b7352, roughness: 0.96 })
+  );
+  bucketRope.position.y = 0.88;
+  wellBucketGroup.add(bucketWall, bucketBottom, bucketRope);
+  ctx.scene.add(wellBucketGroup);
+
+  // Attachable rusty iron windlass crank on the right side of the well A-frame (hidden until installed!)
+  const wellCrankMesh = new THREE.Group();
+  wellCrankMesh.position.set(1.14, 1.82, wellZ);
+  const ironMat = new THREE.MeshStandardMaterial({ color: 0x5c3a2c, roughness: 0.55, metalness: 0.72 });
+  const crankArm = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.34, 0.04), ironMat);
+  crankArm.position.y = -0.14;
+  const crankGrip = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.22, 8), mats.darkWoodMat);
+  crankGrip.rotation.z = Math.PI / 2;
+  crankGrip.position.set(0.11, -0.28, 0);
+  wellCrankMesh.add(crankArm, crankGrip);
+  wellCrankMesh.visible = false;
+  ctx.scene.add(wellCrankMesh);
+
+  const wellWinchInteractable: Interactable = {
+    id: 'backyard-well-winch',
+    type: 'well-winch',
+    label: '检查古井辘轳（缺少摇把）',
+    position: new THREE.Vector3(0.45, 1.38, wellZ + 0.82),
+    radius: 2.55,
+    object: wellCrankMesh,
+  };
+  ctx.interactables.push(wellWinchInteractable);
+
   const backyardSealGroup = createExorcismSealModel();
   backyardSealGroup.position.set(0, 0.88, pedZ);
+  backyardSealGroup.visible = false; // Revealed ONLY once the well bucket is cranked to the top (4/4)!
   setSpiritLayerRecursive(backyardSealGroup);
   ctx.scene.add(backyardSealGroup);
   ctx.spiritRelicVisuals.push({ obj: backyardSealGroup, baseY: 0.88, phase: 4.1 });
 
-  ctx.interactables.push({
+  const wellSealInteractable: Interactable = {
     id: 'relic-seal',
     type: 'relic',
     relicId: 'seal',
     label: '拾取阴界信物：破煞喜印',
     position: new THREE.Vector3(0, 1.08, pedZ),
-    radius: 2.35,
+    radius: 2.45,
     requiresVeil: true,
     object: backyardSealGroup,
     collected: false,
-    message: '获得信物 3/3【破煞喜印】——枯井石台煞气散开，西厢房后侧门木闩应声弹落！',
+    disabled: true,
+    message: '获得信物 3/3【破煞喜印】——沉井喜印离水，西厢房后侧门木闩应声弹落！',
+  };
+  ctx.interactables.push(wellSealInteractable);
+
+  // Calming Sandalwood Incense Burner #2 under Backyard eaves (-2.55, 0, -16.45) — 1-time -45% assimilation!
+  ctx.addBox(0.42, 0.56, 0.42, mats.stoneMat, -2.55, 0.28, -16.45, {
+    colliderId: 'backyard-incense-plinth',
+    colliderMaxY: 0.58,
+  });
+  const incBowl = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.11, 0.08, 0.1, 12),
+    new THREE.MeshStandardMaterial({ color: 0x4b7468, roughness: 0.45, metalness: 0.2 })
+  );
+  incBowl.position.set(-2.55, 0.61, -16.45);
+  const incStick = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.006, 0.006, 0.22, 6),
+    new THREE.MeshStandardMaterial({ color: 0x6b4728 })
+  );
+  incStick.position.set(-2.55, 0.72, -16.45);
+  const backyardIncenseFlame = new THREE.Mesh(
+    new THREE.SphereGeometry(0.026, 8, 8),
+    new THREE.MeshBasicMaterial({ color: 0x7ef2c2 })
+  );
+  backyardIncenseFlame.position.set(-2.55, 0.84, -16.45);
+  ctx.scene.add(incBowl, incStick, backyardIncenseFlame);
+
+  ctx.interactables.push({
+    id: 'calming-incense-backyard',
+    type: 'calming-incense',
+    label: '嗅闻【安神镇魂香】（大幅降低同化值）',
+    position: new THREE.Vector3(-2.55, 0.82, -16.45),
+    radius: 2.25,
+    object: backyardIncenseFlame,
   });
 
   return {
@@ -1258,5 +1353,11 @@ export function buildMansionWings(
     eastScrollInteractable,
     eastAltarGlow,
     backyardSealGroup,
+    wellSealInteractable,
+    wellWinchInteractable,
+    wellBucketGroup,
+    wellCrankMesh,
+    backyardIncenseFlame,
+    westMirrorClueInteractable,
   };
 }

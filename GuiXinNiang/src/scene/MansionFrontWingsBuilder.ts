@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { DoorId, LAYER_SPIRIT } from '../types';
+import { DoorId, LAYER_SPIRIT, ParlorCupSlot } from '../types';
 import {
   createAltarClothTexture,
   createBloodClueTexture,
@@ -326,6 +326,42 @@ function createEightImmortalTable(woodMat: THREE.Material): THREE.Group {
   return g;
 }
 
+export interface V20FrontPuzzleHandles {
+  parlorCupFlames: Record<ParlorCupSlot, THREE.Mesh>;
+  parlorNumeralMeshes: Record<ParlorCupSlot, THREE.Mesh>;
+  parlorSequence: ParlorCupSlot[];
+  parlorKeyGlow: THREE.Mesh;
+  parlorIncenseFlame: THREE.Mesh;
+  tinderGroup: THREE.Group;
+  crankGroup: THREE.Group;
+}
+
+export function createBloodNumeralTexture(char: '一' | '二' | '三'): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d')!;
+  ctx.clearRect(0, 0, 128, 128);
+  const g = ctx.createRadialGradient(64, 64, 8, 64, 64, 58);
+  g.addColorStop(0, 'rgba(130, 6, 12, 0.55)');
+  g.addColorStop(1, 'rgba(40, 0, 4, 0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 128);
+  ctx.strokeStyle = 'rgba(218, 166, 74, 0.72)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(64, 64, 48, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.fillStyle = '#ff2830';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = '900 72px "STKaiti", "SimSun", serif';
+  ctx.fillText(char, 64, 66);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 /**
  * Builds the Dual-World Guest Parlor (会客厅):
  * - FAKE UNVEILED ILLUSION (`ctx.illusionGroup`): Spotless, neat, dignified Chinese wedding banquet hall
@@ -333,7 +369,10 @@ function createEightImmortalTable(woodMat: THREE.Material): THREE.Group {
  * - TRUE REALITY UNDER RED VEIL / AFTER 3/3 SUBMIT (`ctx.realityChaosGroup`): Ransacked, chaotic aftermath
  *   with toppled chairs, overturned bowls, blood-wine spills, shattered porcelain shards & scattered joss paper!
  */
-function buildChaoticGuestParlor(ctx: WingBuildContext, mats: WingMaterials): void {
+function buildChaoticGuestParlor(
+  ctx: WingBuildContext,
+  mats: WingMaterials
+): Omit<V20FrontPuzzleHandles, 'parlorSequence' | 'tinderGroup' | 'crankGroup'> {
   const parlorWoodMat = new THREE.MeshStandardMaterial({
     color: 0x4f2418,
     emissive: 0x180a05,
@@ -669,8 +708,110 @@ function buildChaoticGuestParlor(ctx: WingBuildContext, mats: WingMaterials): vo
     label: '查看会客厅八仙喜桌',
     position: new THREE.Vector3(-4.9, 0.95, -2.5),
     radius: 2.3,
-    message: '表面看似杯盘整齐的喜宴，可披上红盖头再看——满地碎瓷、倒椅与血酒，全都是仓皇逃命的惨状……',
+    message: '表面看似杯盘整齐的喜宴，披上红盖头后三处铜爵上浮现血字「一、二、三」——按序敬酒可开西墙条案暗格！',
   });
+
+  // =========================================================================
+  // 4. V2.0 DUAL-WORLD PARLOR 3-GOBLET RITUAL (一 → 二 → 三 -> unlocks Brass Key!)
+  // =========================================================================
+  const gobletCoords: Record<ParlorCupSlot, { pos: [number, number, number]; label: string }> = {
+    banquet: { pos: [-4.9, 0.85, -2.5], label: '敬酒【八仙桌铜爵】' },
+    tea: { pos: [-5.2, 0.56, 1.55], label: '敬茶【南茶桌铜爵】' },
+    console: { pos: [-7.48, 0.88, -2.5], label: '敬香【西条案铜爵】' },
+  };
+  const parlorCupFlames = {} as Record<ParlorCupSlot, THREE.Mesh>;
+  const parlorNumeralMeshes = {} as Record<ParlorCupSlot, THREE.Mesh>;
+  const gobletFlameMat = new THREE.MeshBasicMaterial({ color: 0xff9b38 });
+
+  (['banquet', 'tea', 'console'] as ParlorCupSlot[]).forEach((slot) => {
+    const [gx, gy, gz] = gobletCoords[slot].pos;
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.042, 0.11, 10), mats.brassMat);
+    stem.position.set(gx, gy + 0.055, gz);
+    const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.026, 0.085, 12), mats.brassMat);
+    cup.position.set(gx, gy + 0.14, gz);
+    ctx.scene.add(stem, cup);
+
+    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.14, 8), gobletFlameMat);
+    flame.position.set(gx, gy + 0.25, gz);
+    flame.visible = false;
+    ctx.scene.add(flame);
+    parlorCupFlames[slot] = flame;
+
+    const numMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.38, 0.38),
+      new THREE.MeshBasicMaterial({
+        map: createBloodNumeralTexture('一'),
+        transparent: true,
+        opacity: 0.92,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      })
+    );
+    numMesh.position.set(gx, gy + 0.54, gz);
+    numMesh.layers.set(LAYER_SPIRIT);
+    ctx.scene.add(numMesh);
+    parlorNumeralMeshes[slot] = numMesh;
+
+    ctx.interactables.push({
+      id: `parlor-cup-${slot}`,
+      type: 'parlor-cup',
+      parlorCupSlot: slot,
+      label: gobletCoords[slot].label,
+      position: new THREE.Vector3(gx, gy + 0.24, gz),
+      radius: 2.35,
+      object: flame,
+    });
+  });
+
+  // Glowing secret compartment halo on West Console (-7.52, 0.895, -2.05) where Brass Key appears once solved!
+  const parlorKeyGlow = new THREE.Mesh(
+    new THREE.RingGeometry(0.14, 0.26, 20),
+    new THREE.MeshBasicMaterial({
+      color: 0xffd268,
+      transparent: true,
+      opacity: 0.85,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    })
+  );
+  parlorKeyGlow.rotation.x = -Math.PI / 2;
+  parlorKeyGlow.position.set(-7.52, 0.895, -2.05);
+  parlorKeyGlow.visible = false;
+  ctx.scene.add(parlorKeyGlow);
+
+  // Calming Sandalwood Incense Burner #1 on Guest Parlor Tea Table edge (-4.88, 0.56, 1.72) — 1-time -45% assimilation!
+  const incBowl = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.085, 0.06, 0.08, 12),
+    new THREE.MeshStandardMaterial({ color: 0x4b7468, roughness: 0.45, metalness: 0.2 })
+  );
+  incBowl.position.set(-4.88, 0.6, 1.72);
+  const incStick = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.005, 0.005, 0.18, 6),
+    new THREE.MeshStandardMaterial({ color: 0x6b4728 })
+  );
+  incStick.position.set(-4.88, 0.7, 1.72);
+  const parlorIncenseFlame = new THREE.Mesh(
+    new THREE.SphereGeometry(0.024, 8, 8),
+    new THREE.MeshBasicMaterial({ color: 0x7ef2c2 })
+  );
+  parlorIncenseFlame.position.set(-4.88, 0.8, 1.72);
+  ctx.scene.add(incBowl, incStick, parlorIncenseFlame);
+
+  ctx.interactables.push({
+    id: 'calming-incense-parlor',
+    type: 'calming-incense',
+    label: '嗅闻【安神镇魂香】（大幅降低同化值）',
+    position: new THREE.Vector3(-4.88, 0.76, 1.72),
+    radius: 2.2,
+    object: parlorIncenseFlame,
+  });
+
+  return {
+    parlorCupFlames,
+    parlorNumeralMeshes,
+    parlorKeyGlow,
+    parlorIncenseFlame,
+  };
 }
 
 /**
@@ -683,7 +824,7 @@ function buildChaoticGuestParlor(ctx: WingBuildContext, mats: WingMaterials): vo
 export function buildFrontWingExpansion(
   ctx: WingBuildContext,
   mats: WingMaterials
-): void {
+): V20FrontPuzzleHandles {
   const wallH = 3.5;
   const doorH = 2.45;
 
@@ -756,8 +897,8 @@ export function buildFrontWingExpansion(
     baseIntensity: 8.0,
   });
 
-  // Furnish the open merged West Hall as a chaotic ransacked Chinese Wedding Guest Parlor (凌乱喜宴会客厅)!
-  buildChaoticGuestParlor(ctx, mats);
+  // Furnish the open merged West Hall as Dual-World Reception Parlor + 3-Goblet Ritual!
+  const parlorHandles = buildChaoticGuestParlor(ctx, mats);
 
   // =========================================================================
   // ZONE B — REPUBLIC-ERA CHINESE OLD KITCHEN (民国老式灶房)
@@ -870,7 +1011,39 @@ export function buildFrontWingExpansion(
     label: '查看双口大铁锅土灶',
     position: new THREE.Vector3(6.8, 1.05, -1.2),
     radius: 2.25,
-    message: '灶膛里残留着暗红余烬，右侧木锅盖微微掀开，铁锅内弥漫出一股浓烈的铁锈与腥甜味……',
+    message: '灶膛里残留着暗红阴火余烬，正好可以引燃【引魂火折子】；右侧铁锅内弥漫着浓烈腥甜味……',
+  });
+
+  // V2.0 Kitchen Tool #1: 【引魂火折子】 nestled at stove firebox mouth (6.72, 0.44, -1.2) — required for East Candles!
+  const tinderGroup = new THREE.Group();
+  tinderGroup.position.set(6.72, 0.44, -1.2);
+  const tube = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.022, 0.024, 0.2, 10),
+    new THREE.MeshStandardMaterial({ color: 0x7c4e28, roughness: 0.78 })
+  );
+  tube.rotation.z = Math.PI / 2 - 0.18;
+  const emberTip = new THREE.Mesh(
+    new THREE.SphereGeometry(0.028, 8, 8),
+    new THREE.MeshBasicMaterial({ color: 0xff6b24 })
+  );
+  emberTip.position.set(-0.1, 0.02, 0);
+  const tinderHalo = new THREE.Mesh(
+    new THREE.RingGeometry(0.11, 0.15, 16),
+    new THREE.MeshBasicMaterial({ color: 0xff7b28, transparent: true, opacity: 0.72, side: THREE.DoubleSide })
+  );
+  tinderHalo.rotation.x = -Math.PI / 2;
+  tinderHalo.position.y = -0.02;
+  tinderGroup.add(tube, emberTip, tinderHalo);
+  ctx.scene.add(tinderGroup);
+
+  ctx.interactables.push({
+    id: 'kitchen-tinder',
+    type: 'kitchen-tinder',
+    label: '灶膛取【引魂火折子】（会发出铁锅声响！）',
+    position: new THREE.Vector3(6.72, 0.62, -1.2),
+    radius: 2.35,
+    object: tinderGroup,
+    collected: false,
   });
 
   // 2. Stacked Firewood Pile (柴火垛) beside the stove firebox (X = 7.42, Z = 1.45)
@@ -944,6 +1117,39 @@ export function buildFrontWingExpansion(
   scoopGroup.rotation.set(0.32, 0.65, -0.22);
 
   ctx.scene.add(riceVat, riceMound, scoopGroup);
+
+  // V2.0 Kitchen Tool #2: 【古井辘轳摇把】 half-buried in the rice vat (ONLY visible/grabbable under Red Veil!)
+  const crankGroup = new THREE.Group();
+  crankGroup.position.set(7.38, 0.88, -4.65);
+  const ironCrankMat = new THREE.MeshStandardMaterial({
+    color: 0x7c3424,
+    emissive: 0x4a0b0e,
+    emissiveIntensity: 0.65,
+    roughness: 0.48,
+    metalness: 0.72,
+  });
+  const cBar1 = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.28, 0.036), ironCrankMat);
+  cBar1.rotation.z = 0.25;
+  const cBar2 = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.036, 0.036), ironCrankMat);
+  cBar2.position.set(0.08, 0.13, 0);
+  const cGrip = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.14, 8), mats.redLacquerMat);
+  cGrip.position.set(0.18, 0.2, 0);
+  crankGroup.add(cBar1, cBar2, cGrip);
+  crankGroup.layers.set(LAYER_SPIRIT);
+  crankGroup.traverse((o) => o.layers.set(LAYER_SPIRIT));
+  ctx.scene.add(crankGroup);
+
+  ctx.interactables.push({
+    id: 'kitchen-crank',
+    type: 'kitchen-crank',
+    label: '从米缸鬼手中抢【古井辘轳摇把】',
+    position: new THREE.Vector3(7.38, 0.96, -4.65),
+    radius: 2.35,
+    requiresVeil: true,
+    object: crankGroup,
+    collected: false,
+  });
+
   ctx.colliders.push({
     id: 'kitchen-water-vat',
     minX: 6.88,
@@ -1021,4 +1227,11 @@ export function buildFrontWingExpansion(
   kitchenClue.layers.set(LAYER_SPIRIT);
   ctx.scene.add(kitchenClue);
   ctx.spiritPulseMeshes.push(kitchenClue);
+
+  return {
+    ...parlorHandles,
+    parlorSequence: ['banquet', 'tea', 'console'],
+    tinderGroup,
+    crankGroup,
+  };
 }

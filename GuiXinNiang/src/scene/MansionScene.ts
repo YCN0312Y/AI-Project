@@ -8,6 +8,7 @@ import {
   Interactable,
   LAYER_SPIRIT,
   LAYER_WORLD,
+  ParlorCupSlot,
   WingDoorState,
 } from '../types';
 import {
@@ -38,7 +39,11 @@ import {
   createSlattedWardrobe,
   V13PuzzleHandles,
 } from './MansionWingsBuilder';
-import { buildFrontWingExpansion } from './MansionFrontWingsBuilder';
+import {
+  buildFrontWingExpansion,
+  createBloodNumeralTexture,
+  V20FrontPuzzleHandles,
+} from './MansionFrontWingsBuilder';
 import { createRedStringCopperKeyModel } from './RelicModels';
 import { mergeGroupMeshesLocal, optimizeStaticMansionScene } from './SceneOptimizer';
 import { SpiritProcession } from './SpiritProcession';
@@ -85,6 +90,8 @@ export class MansionScene {
   public readonly hidingSpots: HidingSpot[] = [];
   public readonly wingDoors = new Map<DoorId, WingDoorState>();
   public readonly v13!: V13PuzzleHandles;
+  public readonly v20Front!: V20FrontPuzzleHandles;
+  private wellTargetBucketY = 0.22;
   public readonly anchors: EvacuationAnchors = {
     exitTriggerMinX: -1.25,
     exitTriggerMaxX: 1.25,
@@ -299,7 +306,7 @@ export class MansionScene {
       brassMat,
     };
     this.v13 = buildMansionWings(wingCtx, wingMats);
-    buildFrontWingExpansion(wingCtx, wingMats);
+    this.v20Front = buildFrontWingExpansion(wingCtx, wingMats);
     createSlattedWardrobe(wingCtx, wingMats, {
       id: 'courtyard-wardrobe',
       name: '前院木柜',
@@ -338,7 +345,16 @@ export class MansionScene {
       this.v13.eastScrollGroup,
       this.v13.backyardSealGroup,
       this.v13.candleMnemonicMesh,
+      this.v13.wellBucketGroup,
+      this.v13.wellCrankMesh,
+      this.v13.backyardIncenseFlame,
+      this.v20Front.parlorKeyGlow,
+      this.v20Front.parlorIncenseFlame,
+      this.v20Front.tinderGroup,
+      this.v20Front.crankGroup,
       ...Object.values(this.v13.candleFlames),
+      ...Object.values(this.v20Front.parlorCupFlames),
+      ...Object.values(this.v20Front.parlorNumeralMeshes),
     ]);
     for (const o of this.wallOccluders) protectedRoots.add(o);
     for (const d of this.wingDoors.values()) protectedRoots.add(d.pivot);
@@ -1778,28 +1794,28 @@ export class MansionScene {
   }
 
   /**
-   * V1.3 Functional Key Item: 红绳铜钥匙 (LAYER_SPIRIT on left dowry chest).
-   * Unlocks the West Wing door & raises the Red Threshold seal barrier!
+   * V2.0 Functional Key Item: 红绳铜钥匙 — locked inside Guest Parlor West Console secret compartment!
+   * Revealed only after solving the Dual-World Parlor 3-Goblet Ritual (一 → 二 → 三)!
    */
   private buildBrassKeyItem(): void {
     const keyGroup = createRedStringCopperKeyModel();
-    keyGroup.position.set(-1.46, 1.15, -3.46);
-    keyGroup.layers.set(LAYER_SPIRIT);
-    keyGroup.traverse((c) => c.layers.set(LAYER_SPIRIT));
+    keyGroup.position.set(-7.52, 0.99, -2.05);
+    keyGroup.visible = false;
 
     this.brassKeyVisual = keyGroup;
     this.scene.add(keyGroup);
-    this.spiritRelicVisuals.push({ obj: keyGroup, baseY: 1.15, phase: 0.2 });
+    this.spiritRelicVisuals.push({ obj: keyGroup, baseY: 0.99, phase: 0.2 });
 
     this.interactables.push({
       id: 'item-brass-key',
       type: 'key-item',
       label: '拾取道具：红绳铜钥匙',
-      position: new THREE.Vector3(-1.46, 1.15, -3.46),
-      radius: 2.3,
-      requiresVeil: true,
+      position: new THREE.Vector3(-7.52, 0.99, -2.05),
+      radius: 2.35,
+      requiresVeil: false,
       object: keyGroup,
       collected: false,
+      disabled: true,
       message: '获得【红绳铜钥匙】！身后红色门槛骤然升起暗红结界——阴风锁门，破阵前不得出宅！',
     });
   }
@@ -1979,6 +1995,47 @@ export class MansionScene {
     this.v13.candleFlames.right.visible = false;
   }
 
+  public setParlorCupLit(slot: ParlorCupSlot, lit: boolean): void {
+    this.v20Front.parlorCupFlames[slot].visible = lit;
+  }
+
+  public resetAllParlorCups(): void {
+    this.v20Front.parlorCupFlames.banquet.visible = false;
+    this.v20Front.parlorCupFlames.tea.visible = false;
+    this.v20Front.parlorCupFlames.console.visible = false;
+  }
+
+  public revealParlorBrassKey(): void {
+    this.v20Front.parlorKeyGlow.visible = true;
+    this.brassKeyVisual.visible = true;
+    const item = this.interactables.find((i) => i.id === 'item-brass-key');
+    if (item) {
+      item.disabled = false;
+      item.collected = false;
+    }
+  }
+
+  public setWellCrankInstalled(installed: boolean): void {
+    this.v13.wellCrankMesh.visible = installed;
+    this.v13.wellWinchInteractable.label = installed
+      ? '摇动古井辘轳打捞喜印 (0/4 · 会引鬼！)'
+      : '检查古井辘轳（缺少摇把）';
+  }
+
+  public setWellBucketStage(stage: number): void {
+    const clamped = Math.max(0, Math.min(4, stage));
+    this.wellTargetBucketY = 0.22 + clamped * 0.25;
+    this.v13.wellCrankMesh.rotation.x += Math.PI * 0.85;
+    if (clamped >= 4) {
+      this.v13.wellWinchInteractable.disabled = true;
+      this.v13.backyardSealGroup.visible = true;
+      this.v13.wellSealInteractable.disabled = false;
+      this.v13.wellSealInteractable.collected = false;
+    } else if (this.v13.wellCrankMesh.visible) {
+      this.v13.wellWinchInteractable.label = `继续摇动古井辘轳 (${clamped}/4 · 会引鬼！)`;
+    }
+  }
+
   public revealEastScroll(): void {
     this.v13.eastAltarGlow.visible = true;
     this.v13.eastScrollGroup.visible = true;
@@ -1989,6 +2046,13 @@ export class MansionScene {
   public randomizeV13Puzzles(): void {
     const trueIdx = Math.floor(Math.random() * 3);
     this.v13.trueShoeIndex = trueIdx;
+    const shoePlaceHints = [
+      '铜镜中的血泪鬼影抬起惨白手指，直直指向了【千工床畔的脚凳】……',
+      '铜镜中的血泪鬼影缓缓低头，森然盯着眼前【梳妆台面】……',
+      '铜镜中的血泪鬼影冷笑着斜睨向西北墙角的【嫁妆旧箱】……',
+    ];
+    this.v13.westMirrorClueInteractable.message = shoePlaceHints[trueIdx];
+
     this.v13.shoes.forEach((s, idx) => {
       s.shoeGroup.visible = true;
       s.bloodAura.visible = idx === trueIdx;
@@ -2000,6 +2064,42 @@ export class MansionScene {
         interact.disabled = false;
       }
     });
+
+    // Randomize Guest Parlor 3-Goblet blood numeral sequence (一 → 二 → 三)
+    const parlorOrders: ParlorCupSlot[][] = [
+      ['banquet', 'tea', 'console'],
+      ['tea', 'console', 'banquet'],
+      ['console', 'banquet', 'tea'],
+      ['tea', 'banquet', 'console'],
+    ];
+    const pOrder = parlorOrders[Math.floor(Math.random() * parlorOrders.length)];
+    this.v20Front.parlorSequence = [...pOrder];
+    const glyphs: ('一' | '二' | '三')[] = ['一', '二', '三'];
+    pOrder.forEach((slot, idx) => {
+      const mesh = this.v20Front.parlorNumeralMeshes[slot];
+      const mat = mesh.material as THREE.MeshBasicMaterial;
+      if (mat.map) mat.map.dispose();
+      mat.map = createBloodNumeralTexture(glyphs[idx]);
+      mat.needsUpdate = true;
+    });
+    this.resetAllParlorCups();
+    this.v20Front.parlorKeyGlow.visible = false;
+    this.brassKeyVisual.visible = false;
+    const keyItem = this.interactables.find((i) => i.id === 'item-brass-key');
+    if (keyItem) {
+      keyItem.disabled = true;
+      keyItem.collected = false;
+    }
+
+    // Reset Backyard Well Winch & Sunken Seal
+    this.wellTargetBucketY = 0.22;
+    this.v13.wellBucketGroup.position.y = 0.22;
+    this.v13.wellCrankMesh.visible = false;
+    this.v13.wellWinchInteractable.disabled = false;
+    this.v13.wellWinchInteractable.label = '检查古井辘轳（缺少摇把）';
+    this.v13.backyardSealGroup.visible = false;
+    this.v13.wellSealInteractable.disabled = true;
+    this.v13.wellSealInteractable.collected = false;
 
     const pick = CANDLE_MNEMONICS[Math.floor(Math.random() * CANDLE_MNEMONICS.length)];
     this.v13.candleSequence = [...pick.order];
@@ -2107,18 +2207,33 @@ export class MansionScene {
       }
     }
 
-    this.brassKeyVisual.visible = true;
+    this.brassKeyVisual.visible = false;
     this.redVeilPickupVisual.visible = true;
+    this.v20Front.tinderGroup.visible = true;
+    this.v20Front.crankGroup.visible = true;
+    this.v20Front.parlorIncenseFlame.visible = true;
+    this.v13.backyardIncenseFlame.visible = true;
     for (const item of this.interactables) {
-      if (item.type === 'relic' || item.type === 'key-item' || item.type === 'veil-item') {
+      if (
+        item.type === 'relic' ||
+        item.type === 'key-item' ||
+        item.type === 'veil-item' ||
+        item.type === 'kitchen-tinder' ||
+        item.type === 'kitchen-crank' ||
+        item.type === 'calming-incense' ||
+        item.type === 'parlor-cup'
+      ) {
         item.collected = false;
-        item.disabled = item.id === 'relic-scroll';
-        if (item.object) {
-          item.object.visible = item.id !== 'relic-scroll';
+        const hiddenUntilUnlocked =
+          item.id === 'relic-scroll' || item.id === 'relic-seal' || item.id === 'item-brass-key';
+        item.disabled = hiddenUntilUnlocked;
+        if (item.object && item.type !== 'parlor-cup') {
+          item.object.visible = !hiddenUntilUnlocked;
         }
       }
       if (item.id === 'dowry-shoes') {
-        item.message = '一口积满灰尘的朱漆嫁妆箱，盖面上隐隐透出一缕阴寒金气……披上红盖头看看吧。';
+        item.message =
+          '嫁妆箱的铜扣早被扯断，箱底留着一张血迹字条：「铜钥匙锁在会客厅西墙条案暗格，须披红盖头按血序一、二、三敬三处铜爵方开」。';
       }
       if (item.id === 'bridal-door') {
         item.label = '检查拜堂喜桌与香案';
@@ -2456,6 +2571,23 @@ export class MansionScene {
         if (shoe.smokeTimer <= 0) {
           shoe.smokePuff.visible = false;
         }
+      }
+    }
+
+    // Smoothly raise the Backyard Well bucket as the player cranks the windlass!
+    this.v13.wellBucketGroup.position.y = THREE.MathUtils.lerp(
+      this.v13.wellBucketGroup.position.y,
+      this.wellTargetBucketY,
+      Math.min(1, dt * 4.5)
+    );
+    // Gently spin floating Parlor blood numerals (一/二/三) and flicker goblet flames
+    for (const numMesh of Object.values(this.v20Front.parlorNumeralMeshes)) {
+      numMesh.rotation.y = elapsed * 0.9;
+    }
+    for (const flame of Object.values(this.v20Front.parlorCupFlames)) {
+      if (flame.visible) {
+        const s = 0.92 + Math.sin(elapsed * 16 + flame.position.x * 4) * 0.14;
+        flame.scale.set(s, 0.9 + Math.cos(elapsed * 13) * 0.18, s);
       }
     }
 
