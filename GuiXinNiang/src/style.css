@@ -493,25 +493,15 @@ body {
 }
 
 .objective-panel {
-  position: absolute;
-  top: clamp(72px, 16vh, 148px);
-  left: 50%;
-  transform: translateX(-50%);
-  max-width: min(360px, 76vw);
-  text-align: center;
-  background: rgba(9, 13, 16, 0.58);
-  border: 1px solid rgba(198, 156, 77, 0.42);
-  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
-  padding: 6px 14px 7px;
-  pointer-events: none;
-  z-index: 6;
-  transition: border-color 0.3s ease, box-shadow 0.3s ease, background 0.3s ease;
+  background: rgba(9, 13, 16, 0.84);
+  border: 1px solid rgba(198, 156, 77, 0.34);
+  padding: 6px 10px 7px;
+  transition: border-color 0.3s ease, box-shadow 0.3s ease;
 }
 
 .objective-panel.urgent {
-  background: rgba(34, 4, 8, 0.72);
-  border-color: rgba(255, 76, 76, 0.78);
-  box-shadow: 0 0 18px rgba(220, 26, 36, 0.45);
+  border-color: rgba(255, 76, 76, 0.72);
+  box-shadow: 0 0 14px rgba(220, 26, 36, 0.38);
 }
 
 .objective-panel.pulse {
@@ -521,11 +511,11 @@ body {
 @keyframes objective-flash {
   0% {
     border-color: rgba(255, 224, 130, 1);
-    box-shadow: 0 0 22px rgba(240, 180, 72, 0.78);
+    box-shadow: 0 0 18px rgba(240, 180, 72, 0.7);
   }
   100% {
-    border-color: rgba(198, 156, 77, 0.42);
-    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+    border-color: rgba(198, 156, 77, 0.34);
+    box-shadow: none;
   }
 }
 
@@ -533,32 +523,73 @@ body {
   font-size: 11px;
   font-weight: 700;
   color: #e2b458;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.14em;
   padding-bottom: 3px;
   margin-bottom: 4px;
-  border-bottom: 1px solid rgba(198, 156, 77, 0.24);
-}
-
-.objective-panel.urgent .objective-header {
-  color: #ff8e8e;
-  border-bottom-color: rgba(255, 92, 92, 0.35);
+  border-bottom: 1px solid rgba(198, 156, 77, 0.22);
 }
 
 .objective-text {
-  font-size: 13px;
-  font-weight: 600;
-  color: #f8ebd0;
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+  font-size: 12px;
+  color: #f0dfb8;
   letter-spacing: 0.06em;
   line-height: 1.4;
 }
 
 .relic-pills {
   display: flex;
-  justify-content: center;
   gap: 5px;
   flex-wrap: wrap;
-  margin-top: 5px;
+  margin-top: 6px;
+}
+
+/* Eye-catching upper-center callout during Evacuation Ghost-Wall reminding player to put on Red Veil! */
+#evac-veil-alert {
+  position: absolute;
+  top: clamp(92px, 21vh, 195px);
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: min(460px, 84vw);
+  text-align: center;
+  padding: 12px 24px;
+  background: linear-gradient(180deg, rgba(64, 4, 10, 0.88), rgba(24, 2, 5, 0.9));
+  border: 2px solid rgba(255, 86, 86, 0.92);
+  box-shadow:
+    0 0 28px rgba(255, 24, 34, 0.65),
+    inset 0 0 18px rgba(255, 48, 48, 0.25);
+  pointer-events: none;
+  z-index: 12;
+  animation: evac-veil-pulse 1.15s ease-in-out infinite;
+}
+
+.evac-veil-title {
+  font-size: clamp(18px, 2.5vw, 24px);
+  font-weight: 800;
+  color: #ffe3b0;
+  letter-spacing: 0.16em;
+  text-shadow:
+    0 0 12px rgba(255, 46, 46, 0.95),
+    0 2px 6px rgba(0, 0, 0, 0.95);
+  margin-bottom: 5px;
+}
+
+.evac-veil-sub {
+  font-size: clamp(13px, 1.5vw, 15px);
+  font-weight: 600;
+  color: #ff9e9e;
+  letter-spacing: 0.08em;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95);
+}
+
+@keyframes evac-veil-pulse {
+  0%, 100% {
+    transform: translateX(-50%) scale(1);
+    box-shadow: 0 0 24px rgba(255, 24, 34, 0.58), inset 0 0 14px rgba(255, 48, 48, 0.2);
+  }
+  50% {
+    transform: translateX(-50%) scale(1.035);
+    box-shadow: 0 0 38px rgba(255, 42, 42, 0.92), inset 0 0 24px rgba(255, 70, 70, 0.36);
+  }
 }
 
 .relic-pill {
@@ -1147,23 +1178,33 @@ body.touch-mode #message-toast {
     height: 4px;
   }
   .objective-panel {
-    top: max(42px, calc(env(safe-area-inset-top) + 34px));
-    left: 50%;
-    max-width: min(320px, 56vw);
-    padding: 3px 9px 4px;
+    flex: 1 0 100%;
+    padding: 4px 7px;
   }
   .objective-header {
     font-size: 9px;
     padding-bottom: 2px;
-    margin-bottom: 2px;
+    margin-bottom: 3px;
   }
   .objective-text {
-    font-size: 11px;
+    font-size: 10px;
     line-height: 1.25;
   }
   .relic-pills {
     gap: 3px;
     margin-top: 3px;
+  }
+  #evac-veil-alert {
+    top: max(48px, 16vh);
+    padding: 6px 14px;
+    max-width: min(360px, 72vw);
+  }
+  .evac-veil-title {
+    font-size: 15px;
+    margin-bottom: 2px;
+  }
+  .evac-veil-sub {
+    font-size: 11px;
   }
   .relic-pill {
     font-size: 9px;

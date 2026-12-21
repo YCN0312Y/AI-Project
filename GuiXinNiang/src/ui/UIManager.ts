@@ -43,6 +43,8 @@ export class UIManager {
   private readonly objectiveText: HTMLElement;
   private lastObjectiveText = '';
   private readonly warningBanner: HTMLElement;
+  private readonly evacVeilAlert: HTMLElement;
+  private readonly evacVeilSub: HTMLElement;
   private readonly lookbackWarning: HTMLElement;
   private readonly glitchFlash: HTMLElement;
   private readonly relicPillsWrap: HTMLElement;
@@ -101,6 +103,8 @@ export class UIManager {
     this.objectivePanel = document.getElementById('objective-panel')!;
     this.objectiveText = document.getElementById('objective-text')!;
     this.warningBanner = document.getElementById('warning-banner')!;
+    this.evacVeilAlert = document.getElementById('evac-veil-alert')!;
+    this.evacVeilSub = document.getElementById('evac-veil-sub')!;
     this.lookbackWarning = document.getElementById('lookback-warning')!;
     this.glitchFlash = document.getElementById('glitch-flash')!;
     this.relicPillsWrap = document.querySelector('.relic-pills') as HTMLElement;
@@ -133,6 +137,7 @@ export class UIManager {
     if (this.isTouchDevice) {
       document.body.classList.add('touch-mode');
       this.pcHint.classList.add('hidden');
+      this.evacVeilSub.textContent = '点击右下角【红盖头】披上盖头，循地上红线冲出大门！';
     }
 
     this.populateVeilTassels();
@@ -378,6 +383,9 @@ export class UIManager {
 
   public setPhase(phase: GamePhase): void {
     this.hud.classList.remove('bride-closeup');
+    if (phase !== 'EVACUATION') {
+      this.evacVeilAlert.classList.add('hidden');
+    }
     this.startScreen.classList.toggle('hidden', phase !== 'title');
     this.pauseScreen.classList.toggle('hidden', phase !== 'paused');
     this.gameoverScreen.classList.toggle('hidden', phase !== 'gameover');
@@ -544,9 +552,14 @@ export class UIManager {
     }
   }
 
+  public setEvacVeilAlert(visible: boolean): void {
+    this.evacVeilAlert.classList.toggle('hidden', !visible);
+  }
+
   public beginCapture(): void {
     this.hud.classList.add('hidden');
     this.mobileControls.classList.add('hidden');
+    this.evacVeilAlert.classList.add('hidden');
     this.redVeilOverlay.classList.remove('wearing');
     this.setLookBackVisuals(0, false);
     document.documentElement.style.setProperty('--assimilation', '0');

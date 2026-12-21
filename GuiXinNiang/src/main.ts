@@ -1106,6 +1106,7 @@ class GhostBrideGame {
         this.audio.stopEvacuationLoop();
         this.audio.playVictory();
         this.ui.setLookBackVisuals(0, false);
+      this.ui.setEvacVeilAlert(false);
         this.ui.setWarningBanner(null);
       }
 
@@ -1181,6 +1182,10 @@ class GhostBrideGame {
         );
 
         this.ui.setLookBackVisuals(evacStatus.lookBackRatio, evacStatus.showDontLookBack);
+        // Prominent center reminder whenever Ghost-Wall has been hit and player is NOT wearing Red Veil!
+        this.ui.setEvacVeilAlert(
+          this.evacuation.ghostWallCount > 0 && !this.veil.isWearing && !evacStatus.showDontLookBack
+        );
 
         const brideFear =
           brideStatus.distanceToPlayer < 10
