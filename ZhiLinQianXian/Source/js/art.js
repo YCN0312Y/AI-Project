@@ -1,6 +1,6 @@
 import {controlRegionGeometry} from './control-regions.js'
 
-export const C={paper:'#101813',panel:'#1a251e',raised:'#253228',ink:'#e4e8d7',muted:'#9ca995',line:'#42513d',olive:'#b0c881',gold:'#d9ac5a',red:'#df8060',blue:'#87bac0'}
+export const C={paper:'#0d1d1b',panel:'#152923',raised:'#213931',ink:'#f3efdd',muted:'#adc0af',line:'#425d4f',olive:'#bdd994',gold:'#edc67e',red:'#ff896b',blue:'#88c6d4'}
 export function brackets(c,x,y,w,h,color=C.olive){
   for(const [px,py,sx,sy] of [[x,y,1,1],[x+w,y,-1,1],[x,y+h,1,-1],[x+w,y+h,-1,-1]]){
     line(c,px,py,px+sx*15,py,color,2);line(c,px,py,px,py+sy*15,color,2)
@@ -10,8 +10,8 @@ export function box(c,x,y,w,h,fill,r=0,stroke){
   c.beginPath();c.moveTo(x+r,y);c.lineTo(x+w-r,y);c.quadraticCurveTo(x+w,y,x+w,y+r);c.lineTo(x+w,y+h-r);c.quadraticCurveTo(x+w,y+h,x+w-r,y+h);c.lineTo(x+r,y+h);c.quadraticCurveTo(x,y+h,x,y+h-r);c.lineTo(x,y+r);c.quadraticCurveTo(x,y,x+r,y);c.closePath();
   if(fill){c.fillStyle=fill;c.fill()}if(stroke){c.strokeStyle=stroke;c.lineWidth=1;c.stroke()}
 }
-export function text(c,value,x,y,size=16,color=C.ink,weight=400,align='left'){
-  c.font=`${weight} ${size}px "Microsoft YaHei", "PingFang SC", sans-serif`;c.textAlign=align;c.textBaseline='middle';c.fillStyle=color;c.fillText(String(value),x,y)
+export function text(c,value,x,y,size=16,color=C.ink,weight=400,align='left',maxWidth){
+  c.font=`${weight} ${size}px "Microsoft YaHei", "PingFang SC", sans-serif`;c.textAlign=align;c.textBaseline='middle';c.fillStyle=color;if(maxWidth)c.fillText(String(value),x,y,maxWidth);else c.fillText(String(value),x,y)
 }
 export function line(c,x,y,x2,y2,color=C.line,width=1){c.strokeStyle=color;c.lineWidth=width;c.beginPath();c.moveTo(x,y);c.lineTo(x2,y2);c.stroke()}
 export function circle(c,x,y,r,color){c.fillStyle=color;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill()}
@@ -51,65 +51,6 @@ export function commandMap(c,x,y,w,h,labels=true){
   }
   c.restore();brackets(c,x,y,w,h,C.olive)
 }
-export function baseRegionMap(c,w,h,bounds={x:0,y:0,w,h},landmarks=[],territories=landmarks.filter(p=>p.type==='base'),view=bounds){
-  const right=bounds.x+bounds.w,bottom=bounds.y+bounds.h
-  const viewLeft=Math.max(bounds.x,view.x-280),viewTop=Math.max(bounds.y,view.y-280)
-  const viewRight=Math.min(right,view.x+view.w+280),viewBottom=Math.min(bottom,view.y+view.h+280)
-  box(c,bounds.x,bounds.y,bounds.w,bounds.h,'#24352a',0,C.line)
-  poly(c,[[bounds.x,bounds.y],[1000,bounds.y],[830,80],[250,180],[bounds.x,0]],'#2c402f')
-  poly(c,[[2400,bounds.y],[right,bounds.y],[right,700],[3280,480],[3000,100]],'#2d4030')
-  poly(c,[[bounds.x,1200],[100,1450],[500,1900],[900,bottom],[bounds.x,bottom]],'#30412d')
-  poly(c,[[2750,1800],[3400,1550],[right,1680],[right,bottom],[2500,bottom]],'#3a4430')
-  // 用林地与田地块面铺出根据地周边。
-  poly(c,[[0,0],[1200,0],[1060,360],[480,530],[0,390]],'#2c3e2d')
-  poly(c,[[2140,0],[w,0],[w,780],[2700,680],[2420,380]],'#2d402f')
-  poly(c,[[0,1450],[650,1330],[1210,1560],[1340,h],[0,h]],'#2c3d2c')
-  poly(c,[[2230,1520],[2710,1350],[w,1460],[w,h],[2100,h]],'#2b3c2e')
-  for(let x=Math.ceil(viewLeft/100)*100;x<=viewRight;x+=100)line(c,x,viewTop,x,viewBottom,'#304236')
-  for(let y=Math.ceil(viewTop/100)*100;y<=viewBottom;y+=100)line(c,viewLeft,y,viewRight,y,'#304236')
-  // 控制区在地面层绘制，随后再绘制植被、山脉、田地、道路和点位。
-  controlRegions(c,territories,landmarks)
-  for(const [x,y] of [[380,300],[480,360],[630,250],[2570,310],[2680,400],[2810,330],[450,1580],[590,1650],[2660,1600],[2820,1550],[-250,250],[-120,330],[-210,1190],[-90,1340],[620,-100],[820,-140],[2680,-80],[2950,-120],[3350,330],[3440,440],[3410,1830],[3260,1930],[670,1980],[820,2040]]){
-    poly(c,[[x,y-35],[x-24,y+13],[x+24,y+13]],'#536248');line(c,x,y+9,x,y+28,'#748060',5)
-  }
-  // 固定地形网格的起点，让扩图和拖动画面不会移动原有景物。
-  const terrainX=-2300,terrainY=-1285
-  const firstRow=Math.ceil((Math.max(viewTop,bounds.y+140)-terrainY)/280)
-  const firstCol=Math.ceil((Math.max(viewLeft,bounds.x+100)-terrainX)/320)
-  for(let row=firstRow,y=terrainY+row*280;y<Math.min(bottom-60,viewBottom);row++,y+=280)for(let col=firstCol,x=terrainX+col*320;x<Math.min(right-50,viewRight);col++,x+=320){
-    const px=x+Math.sin(row*7+col*3)*60,py=y+Math.cos(col*5+row*2)*45
-    if(landmarks.some(p=>Math.hypot(p.x-px,p.y-py)<190))continue
-    const kind=((row*11+col*7)%5+5)%5
-    if(kind===0){
-      for(let peak=0;peak<2;peak++){const mx=px+peak*49,my=py+peak*13;poly(c,[[mx-43,my+29],[mx,my-48],[mx+50,my+29]],'#818780');poly(c,[[mx,my-48],[mx+12,my+29],[mx+50,my+29]],'#555d59');line(c,mx-10,my-29,mx,my-48,'#bcc1b9',2)}
-    }else if(kind<=2){
-      for(let tree=0;tree<5;tree++){const tx=px+(tree%3)*27-27,ty=py+Math.floor(tree/3)*32;line(c,tx,ty,tx,ty+23,'#687650',4);poly(c,[[tx,ty-35],[tx-19,ty+7],[tx+19,ty+7]],'#42643e');poly(c,[[tx,ty-18],[tx-23,ty+15],[tx+23,ty+15]],'#4d7247')}
-    }else if(kind===3){
-      for(let bush=0;bush<4;bush++){const bx=px+bush*19-28,by=py+(bush%2)*8;circle(c,bx,by,13,'#4b6940');circle(c,bx+6,by-5,9,'#5c7849')}
-    }else for(let stem=0;stem<7;stem++){const gx=px+stem*10-30,gy=py+(stem%3)*6;line(c,gx,gy,gx-4,gy-13,'#71845a',2);line(c,gx,gy,gx+5,gy-10,'#5e794f',2)}
-  }
-  for(const site of landmarks.filter(p=>p.strategic&&p.x>=viewLeft&&p.x<=viewRight&&p.y>=viewTop&&p.y<=viewBottom)){
-    if(site.type==='mountain')for(const [dx,dy,size] of [[-75,25,85],[20,-15,115],[100,35,65]]){
-      const x=site.x+dx,y=site.y+dy;poly(c,[[x-size*.6,y+size*.4],[x,y-size],[x+size*.65,y+size*.4]],'#818780');poly(c,[[x,y-size],[x+size*.15,y+size*.4],[x+size*.65,y+size*.4]],'#555d59')
-    }else if(site.type==='forest')for(const [dx,dy] of [[-110,-50],[-40,-95],[50,-70],[110,-10],[-85,65],[30,85]])tree(c,site.x+dx,site.y+dy,45,'#4d7247')
-    else if(site.type==='river'){
-      const river=()=>{c.beginPath();c.moveTo(site.x-200,site.y-100);c.bezierCurveTo(site.x+100,site.y-180,site.x-110,site.y+170,site.x+210,site.y+90)}
-      river();c.strokeStyle='#234e70';c.lineWidth=50;c.stroke();river();c.strokeStyle='#68a8d1';c.lineWidth=7;c.stroke()
-    }
-  }
-  text(c,'北部林地',1600,220,27,'#71836a',500,'center')
-  text(c,'南部农田',1600,1640,27,'#71836a',500,'center')
-  text(c,'西岭林地',-170,850,24,'#71836a',500,'center')
-  text(c,'北山林场',1600,-150,26,'#71836a',500,'center')
-  text(c,'东部荒野',3400,1000,24,'#8b916f',500,'center')
-  text(c,'南部旷野',1600,2010,26,'#8b916f',500,'center')
-  if(bounds.x<-2000){
-    text(c,'北方雪原',1250,-1250,30,'#8b916f',500,'center')
-    text(c,'南方水乡',2600,3110,30,'#8b916f',500,'center')
-    text(c,'西部高原',-1480,960,28,'#8b916f',500,'center')
-    text(c,'东部海岸',4620,1480,28,'#8b916f',500,'center')
-  }
-}
 let controlGeometryKey='',controlGeometry
 export function controlRegions(c,sites,landmarks){
   const key=JSON.stringify([sites,landmarks])
@@ -122,19 +63,7 @@ export function controlRegions(c,sites,landmarks){
   c.fillStyle='rgba(151,48,40,.34)';c.fill()
   c.beginPath()
   for(const [a,b] of controlGeometry.boundary){c.moveTo(a.x,a.y);c.lineTo(b.x,b.y)}
-  c.strokeStyle='#b76457';c.lineWidth=3;c.lineCap='round';c.stroke();c.restore()
-  const base=sites.find(site=>site.type==='base')
-  if(base)text(c,'根据地区域',base.x,base.y+235,23,'#d88a78',600,'center')
-}
-export function villageFields(c,fields,activeFields){
-  for(const field of fields){
-    const x=field.x-field.w/2,y=field.y-field.h/2,working=activeFields.has(field.id)
-    box(c,x,y,field.w,field.h,working?'#5b6534':'#465431',3,working?C.gold:'#7d8c50')
-    for(let row=12;row<field.h-5;row+=18){
-      line(c,x+8,y+row,x+field.w-8,y+row,working?'#9b9d57':'#7c8d4e',3)
-      for(let stem=15;stem<field.w-8;stem+=23)line(c,x+stem,y+row,x+stem+5,y+row-6,'#93a464',2)
-    }
-  }
+  c.strokeStyle='#fb9272';c.lineWidth=4;c.lineCap='round';c.stroke();c.restore()
 }
 export function regionRoads(c,roads,location,view){
   const visible=roads.flatMap(road=>{
@@ -148,7 +77,7 @@ export function regionRoads(c,roads,location,view){
   })
   c.save();c.lineCap='round';c.lineJoin='round'
   // 分层绘制全部道路，让乡道交汇处保持连续。
-  for(const [color,width] of [['#18261c',19],['#766d4f',9],['#a0966c',2]]){
+  for(const [color,width] of [['#18261c',14],['#856d49',10],['#c6ad78',5]]){
     c.strokeStyle=color;c.lineWidth=width
     for(const {road,from,to} of visible){
       c.lineWidth=road.outskirts?width*.7:width
@@ -157,11 +86,6 @@ export function regionRoads(c,roads,location,view){
     }
   }
   c.restore()
-}
-export function mapFlag(c,x,y,color,height=44){
-  const poleX=x-17,top=y-height
-  line(c,poleX,top,poleX,y,'#c9c5af',3)
-  poly(c,[[poleX,top],[poleX+34,top+4],[poleX+29,top+24],[poleX,top+21]],color)
 }
 export function icon(c,type,x,y,size=28,color=C.ink){
   c.save();c.translate(x,y);c.scale(size/28,size/28);c.strokeStyle=color;c.fillStyle=color;c.lineWidth=1.8;c.lineJoin='round';c.lineCap='round';
@@ -174,7 +98,7 @@ export function icon(c,type,x,y,size=28,color=C.ink){
   else if(type==='settings'){for(let i=0;i<8;i++){const a=i*Math.PI/4;line(c,Math.cos(a)*8,Math.sin(a)*8,Math.cos(a)*12,Math.sin(a)*12,color,3)}c.beginPath();c.arc(0,0,8,0,Math.PI*2);c.stroke();circle(c,0,0,3,color)}
   else if(type==='ammo'){for(const dx of [-7,0,7]){path([[dx-2,10],[dx-2,-5],[dx,-11],[dx+2,-5],[dx+2,10],[dx-2,10]]);line(c,dx-2,5,dx+2,5,color)}}
   else if(type==='shell'){path([[-6,11],[-6,-4],[0,-13],[6,-4],[6,11],[-6,11]]);line(c,-9,11,9,11,color,3);line(c,-6,4,6,4,color,2)}
-  else if(type==='grenade'){box(c,-8,-3,16,17,null,5,color);box(c,-4,-9,8,6,null,1,color);path([[0,-10],[8,-10],[10,-5]]);line(c,-7,3,7,3,color);line(c,0,-2,0,12,color)}
+  else if(type==='grenade'){c.rotate(.82);box(c,-5,-14,10,11,null,1,color);box(c,-2,-3,4,16,null,1,color);line(c,-5,-11,5,-11,color);line(c,-3,11,3,11,color)}
   else if(type==='target'){c.beginPath();c.arc(0,0,9,0,Math.PI*2);c.stroke();line(c,-14,0,14,0,color);line(c,0,-14,0,14,color);circle(c,0,0,3,color)}
   else if(type==='lock'){box(c,-8,-1,16,13,null,2,color);c.beginPath();c.arc(0,-1,5,Math.PI,Math.PI*2);c.stroke();circle(c,0,5,1.5,color)}
   else if(type==='flag'){path([[-8,13],[-8,-12],[10,-12],[5,-5],[10,1],[-8,1]])}
@@ -201,58 +125,242 @@ export function icon(c,type,x,y,size=28,color=C.ink){
   else if(type==='shield'){path([[-10,-9],[0,-13],[10,-9],[9,3],[0,13],[-9,3],[-10,-9]]);path([[-4,0],[0,5],[5,-5]])}
   c.restore()
 }
-function tree(c,x,y,s,color){line(c,x,y,x,y+s*0.6,'#697262',2);poly(c,[[x,y-s],[x-s*.46,y],[x+s*.46,y]],color);poly(c,[[x,y-s*.6],[x-s*.6,y+s*.3],[x+s*.6,y+s*.3]],color)}
+// 战场掩体：沙袋工事 / 木箱堆 / 石堆 / 残墙 / 灌丛。
+export function coverArt(c,cover){
+  const {w,h,type}=cover
+  c.save();c.translate(cover.x,cover.y)
+  c.fillStyle='rgba(8,15,10,.32)';c.beginPath();c.ellipse(0,h/2+2,w/2+2,4.5,0,0,Math.PI*2);c.fill()
+  if(type==='sandbag'){
+    for(let row=0;row<2;row++){
+      const count=row?2:3,sw=17,sh=9,yy=-h/2+row*9
+      for(let i=0;i<count;i++){
+        const xx=-w/2+1+i*sw+(row?sw/2:0)
+        box(c,xx,yy,sw-1,sh,'#8d875d',4,'#57543a')
+        line(c,xx+4,yy+3,xx+sw-6,yy+3,'#ada776',1)
+      }
+    }
+  }else if(type==='crate'){
+    box(c,-w/2,-h/2+4,22,h-4,'#7b5a36',2,'#4b3320')
+    box(c,w/2-14,-h/2,14,16,'#6f5130',2,'#4b3320')
+    line(c,-w/2+3,-h/2+7,w/2-14,h/2-1,'#9d7849',1.5)
+    line(c,-w/2+3,h/2-1,w/2-14,-h/2+7,'#9d7849',1.5)
+    line(c,w/2-12,-h/2+4,w/2-2,h/2-4,'#9d7849',1.5)
+  }else if(type==='rock'){
+    poly(c,[[-w/2,h/2],[-w/2+4,-h/4],[-w/4,-h/2],[w/4,-h/2+2],[w/2-3,-h/4],[w/2,h/2]],'#6e7466')
+    poly(c,[[-w/2+5,-h/4],[-w/4+2,-h/2+2],[2,-h/2+6],[-6,-h/4+2]],'#8b917f')
+    circle(c,w/6,h/6,7,'#5c6255');circle(c,-w/5,h/3,5,'#7d8372')
+  }else if(type==='wall'){
+    box(c,-w/2,-h/2,w,h,'#807e6a',1,'#4b4a3b')
+    for(let i=1;i<4;i++)line(c,-w/2+i*(w/4),-h/2+2,-w/2+i*(w/4),h/2-2,'#4f4e3f',1)
+    line(c,-w/2,-1,-w/2+w*.35,-1,'#4f4e3f',1);line(c,-w/2+w*.55,3,w/2,3,'#4f4e3f',1)
+    poly(c,[[-w/2-6,h/2-2],[-w/2-3,-3],[-w/2+2,h/2-2]],'#6f6d5c')
+  }else if(type==='house'){
+    box(c,-w/2+4,-2,w-8,h/2+2,'#8d7a55',1,'#4d4029')
+    poly(c,[[-w/2,0],[0,-h/2],[w/2,0],[w/2-5,3],[-w/2+5,3]],'#525d58')
+    line(c,-w/2+6,-1,0,-h/2+2,'#7c8982',1.5);line(c,0,-h/2+2,w/2-6,-1,'#3a433f',1.5)
+    box(c,-6,5,12,h/2-5,'#483621',1,'#2d2013')
+    box(c,-w/2+10,6,9,7,'#323c38',1,'#5c4c33');box(c,w/2-19,6,9,7,'#323c38',1,'#5c4c33')
+  }else if(type==='haystack'){
+    poly(c,[[-w/2+2,h/2],[-w/2+7,-2],[0,-h/2],[w/2-7,-2],[w/2-2,h/2]],'#b59a4b')
+    poly(c,[[0,-h/2],[w/2-7,-2],[w/2-2,h/2],[2,h/2]],'#8e7634')
+    line(c,-w/2+8,2,w/2-8,2,'#614f26',2)
+    for(let i=-2;i<=2;i++)line(c,i*6,-h/2+8,i*7,h/2-2,'#cbb265',1)
+  }else if(type==='fence'){
+    line(c,-w/2, -3,w/2,-3,'#7d5d38',3);line(c,-w/2,4,w/2,4,'#694d2d',3)
+    for(let i=0;i<5;i++){
+      const px=-w/2+5+i*((w-10)/4)
+      box(c,px-2.5,-h/2,5,h,'#89673e',1,'#4a351e')
+    }
+  }else if(type==='tree'){
+    box(c,-5,2,10,h/2-2,'#5e4328',1,'#392715')
+    for(const [dx,dy,r,col] of [[-12,-2,13,'#2a4b32'],[11,-1,12,'#26452e'],[0,-11,14,'#36603e'],[-4,2,11,'#315738'],[5,-6,10,'#427049']])circle(c,dx,dy,r,col)
+    circle(c,-6,-12,4.5,'#578a5d')
+  }else if(type==='log'){
+    box(c,-w/2+2,-h/2+2,w-6,h-4,'#6f5032',5,'#3f2b19')
+    line(c,-w/2+8,-2,w/2-10,-2,'#8d6844',2);line(c,-w/2+10,4,w/2-12,4,'#533a22',1.5)
+    circle(c,w/2-5,0,h/2-2,'#bfa374');circle(c,w/2-5,0,h/2-5,'#876843');circle(c,w/2-5,0,2,'#593f24')
+  }else if(type==='stump'){
+    poly(c,[[-w/2+2,h/2],[-w/2+7,-h/4],[w/2-7,-h/4],[w/2-2,h/2]],'#66492d')
+    line(c,-6,-2,-8,h/2-2,'#46301b',2);line(c,5,-1,7,h/2-2,'#46301b',2)
+    c.fillStyle='#b99b6a';c.beginPath();c.ellipse(0,-h/4,w/2-6,6,0,0,Math.PI*2);c.fill()
+    c.strokeStyle='#7a5c38';c.lineWidth=1.2;c.beginPath();c.ellipse(0,-h/4,w/2-11,3.2,0,0,Math.PI*2);c.stroke()
+  }else if(type==='boulder'){
+    poly(c,[[-w/2,h/2],[-w/2+3,-h/5],[-w/5,-h/2],[w/5,-h/2+2],[w/2-2,-h/6],[w/2,h/2]],'#616864')
+    poly(c,[[-w/2+5,-h/5],[-w/5+1,-h/2+2],[w/7,-h/2+4],[0,-2],[-w/4,2]],'#878f8a')
+    poly(c,[[w/7,-h/2+4],[w/2-2,-h/6],[w/2,h/2],[2,h/2]],'#484e4b')
+    line(c,-4,-4,10,8,'#3a403d',1.5)
+  }else if(type==='ridge'){
+    poly(c,[[-w/2,h/2],[-w/2+8,-h/2+3],[w/2-8,-h/2],[w/2,h/2]],'#6a634b')
+    poly(c,[[-w/2+8,-h/2+3],[w/2-8,-h/2],[w/2-12,0],[-w/2+10,2]],'#8e8667')
+    line(c,-w/2+10,-h/2+3,w/2-10,-h/2+1,'#ada480',1.5)
+  }else if(type==='reeds'){
+    c.fillStyle='#364b3a';c.beginPath();c.ellipse(0,h/2-2,w/2-2,5,0,0,Math.PI*2);c.fill()
+    for(const [dx,topY,lean,col] of [[-16,-14,-4,'#7a9050'],[-9,-17,-2,'#96a057'],[-2,-15,1,'#7d9250'],[6,-18,3,'#a3a159'],[13,-13,5,'#7f9452'],[18,-10,6,'#929e57']]){
+      line(c,dx,h/2-2,dx+lean,topY,col,2);circle(c,dx+lean,topY,2.2,'#cfc384')
+    }
+  }else if(type==='boat'){
+    poly(c,[[-w/2,2],[-w/3,-h/2+2],[w/3,-h/2+2],[w/2,2],[w/3,h/2-1],[-w/3,h/2-1]],'#725233')
+    poly(c,[[-w/2+4,1],[-w/3+2,-h/2+4],[w/3-2,-h/2+4],[w/2-4,1]],'#8c6742')
+    line(c,-w/2+3,1,w/2-3,1,'#47311d',2)
+    for(let i=-1;i<=1;i++)line(c,i*12,-h/2+4,i*12,h/2-2,'#4f3720',1.4)
+  }else if(type==='bunker'){
+    poly(c,[[-w/2,h/2],[-w/2+6,-h/2+4],[w/2-6,-h/2+4],[w/2,h/2]],'#6b706b')
+    box(c,-w/2+4,-h/2+1,w-8,8,'#858b84',2,'#464b46')
+    box(c,-16,-3,32,6,'#161c1a',1,'#3a403d')
+    line(c,-w/2+6,8,w/2-6,8,'#4f544f',1);line(c,0,8,0,h/2-2,'#4f544f',1)
+  }else if(type==='barricade'){
+    box(c,-w/2+4,0,w-8,h/2,'#847d57',3,'#4f4b34')
+    box(c,-w/2+8,-h/2+5,w-16,9,'#7d5d38',1,'#4a351e')
+    for(const sx of [-w/2+6,w/2-6]){line(c,sx-5,-h/2,sx+5,h/2,'#a07d4f',2.5);line(c,sx+5,-h/2,sx-5,h/2,'#6e5231',2.5)}
+  }else{
+    for(const [dx,dy,r,color] of [[-w/4,h/8,11,'#36553a'],[0,-h/4,12,'#3f6244'],[w/4,h/10,10,'#36553a'],[-2,h/6,9,'#44684a']])circle(c,dx,dy,r,color)
+    circle(c,-w/5,-h/5,5,'#4d7352');circle(c,w/6,-h/8,4,'#4d7352')
+  }
+  c.restore()
+}
 export function tank(c,x,y,s,color,angle=0){
   c.save();c.translate(x,y);c.rotate(angle);c.scale(s,s);box(c,-22,-15,44,30,'#263a31',5);box(c,-19,-18,38,7,'#1f302a',2);box(c,-19,11,38,7,'#1f302a',2);box(c,-19,-11,38,22,color,3);box(c,-9,-9,21,18,'#94a071',4);box(c,3,-3,33,6,'#b1b593',1);line(c,-16,-7,-9,-7,'#c0c4a0');c.restore()
 }
-export function weaponArt(c,id,x,y,scale=1,color=C.olive){
-  c.save();c.translate(x,y);c.scale(scale,scale)
-  if(id==='rifle'){
-    // 三八式长步枪侧影：通长木护木、直枪托、枪机盖和细长外露枪管。
-    // 独立绘制，避免沿用现代步枪的手枪握把与外露弹匣轮廓。
-    poly(c,[[-67,-1],[-42,-3],[-30,2],[-18,0],[44,0],[46,6],[-19,8],[-31,9],[-43,18],[-66,19]],'#925f36')
-    poly(c,[[-64,1],[-43,0],[-31,5],[-20,3],[42,2],[43,4],[-24,6],[-34,7],[-46,14],[-64,15]],'#bc8951')
-    line(c,-59,10,-44,7,'#d5a46c',1)
-    line(c,-60,15,-47,12,'#714a2b',1)
-    // 金属机匣与防尘盖。
-    box(c,-24,-6,32,7,'#65736e',1)
-    box(c,-20,-8,22,3,'#95a29a',1)
-    line(c,-17,-6,-17,-2,'#b8bdb0',1)
-    line(c,-23,-3,-29,3,'#b1b7a9',2)
-    circle(c,-30,4,2.5,'#9da99d')
-    // 护木、箍环、准星和枪口。
-    box(c,8,-3,38,4,'#a67a45',1)
-    box(c,45,-3,30,3,'#a1aea4',0)
-    box(c,72,-5,4,6,'#6f8075',0)
-    box(c,69,-8,3,5,'#bcc3b4',0)
-    box(c,14,-5,3,12,'#6d796e',0)
-    box(c,42,-4,4,11,'#7e8b7c',0)
-    box(c,6,-7,8,3,'#a7b1a3',0)
-    line(c,19,8,68,8,'#8e9a8b',1)
-    // 扳机护圈和枪托底板。
-    c.strokeStyle='#a5af9d';c.lineWidth=1.5;c.beginPath();c.ellipse(-17,10,7,4,0,0,Math.PI);c.stroke()
-    line(c,-18,8,-16,11,'#c4c8b8',1)
-    line(c,-67,-1,-66,19,'#8d9b8b',2)
-  }else if(id==='pistol'){
-    box(c,-32,-14,66,15,color,2);box(c,27,-12,10,10,'#9da88c',1)
-    poly(c,[[-23,0],[-2,0],[-9,32],[-31,29]],'#788663')
-    c.strokeStyle=color;c.lineWidth=3;c.strokeRect(-2,1,18,13)
-    line(c,-24,-9,27,-9,'#d4ddc5',2);box(c,-24,-19,6,5,color,1)
-  }else if(id==='mortar'){
-    box(c,-32,22,66,7,'#67765b',2);line(c,-9,24,7,-20,color,12);line(c,4,-18,15,-34,color,13)
-    line(c,8,-4,29,24,'#a3ac8a',4);line(c,8,-4,-20,24,'#a3ac8a',4);box(c,8,-38,15,7,'#c3cbaa',1)
-  }else{
-    const sniper=id==='sniper',mg=id==='machinegun'
-    poly(c,[[-57,-7],[-34,-7],[-27,0],[-38,9],[-57,14]],'#71805c')
-    box(c,-34,-9,57,17,color,2);box(c,21,-5,sniper?47:34,7,'#9da88c',1);box(c,sniper?65:53,-7,8,11,'#6a785d',1)
-    poly(c,[[-20,6],[-8,6],[-13,24],[-24,22]],'#788663')
-    if(mg){box(c,-2,7,24,25,'#a29261',2);line(c,30,1,22,25,'#95a580',3);line(c,30,1,42,25,'#95a580',3)}
-    else poly(c,[[0,6],[13,6],[10,24],[0,21]],'#98a584')
-    if(sniper){box(c,-21,-23,37,9,'#aab69b',2);line(c,-12,-14,-12,-8,'#8d9a80',3);line(c,9,-14,9,-8,'#8d9a80',3)}
-    else{box(c,-18,-14,14,5,'#a5af91',1);box(c,28,-11,4,8,'#9eaa90',1)}
-    line(c,-26,-3,10,-3,'#e1e5bc',1)
-  }
+// 侧视军械插画，按同一中心点缩放。木质、发蓝钢和黄铜分别着色。
+const gunInk='#101918',brass='#e7b769'
+function gunPart(c,points,fill,stroke=gunInk,width=1.4){
+  poly(c,points,fill)
+  c.strokeStyle=stroke;c.lineWidth=width;c.stroke()
+}
+function metal(c,x,y,w,h,r=1,green=false){
+  const g=c.createLinearGradient?.(x,y,x,y+h)
+  const palette=green?['#d1ce96','#8c9b65','#535f3a','#313d2c']:['#e4e3ce','#99acac','#4e646a','#233339']
+  if(g)for(const [i,t] of [0,.26,.6,1].entries())g.addColorStop(t,palette[i])
+  box(c,x,y,w,h,g||palette[1],r,gunInk)
+}
+function rivet(c,x,y){
+  circle(c,x,y,1.6,gunInk);circle(c,x-.25,y-.3,1,brass)
+}
+function trigger(c,x,y){
+  c.save();c.translate(x,y)
+  c.beginPath();c.moveTo(-6,0);c.bezierCurveTo(-6,11,8,10,8,0)
+  c.lineWidth=2.7;c.strokeStyle=gunInk;c.stroke()
+  c.lineWidth=1.25;c.strokeStyle='#adb3a4';c.stroke()
+  c.beginPath();c.moveTo(-1,0);c.quadraticCurveTo(-2,3,1,5)
+  c.lineWidth=1.7;c.strokeStyle=brass;c.stroke()
   c.restore()
+}
+function stock(c,sniper){
+  gunPart(c,[[-85,-2],[-61,-4],[-44,0],[-32,-3],[-18,-3],[-18,5],[-42,7],[-57,16],[-85,19]],sniper?'#82452e':'#995831')
+  poly(c,[[-83,0],[-61,-3],[-45,1],[-34,-2],[-23,-2],[-24,2],[-45,4],[-62,1],[-83,5]],'#dd9855')
+  poly(c,[[-83,15],[-60,12],[-45,5],[-36,6],[-56,15],[-83,18]],'#603420')
+  for(let i=0;i<3;i++){
+    c.beginPath();c.moveTo(-80,6+i*4);c.bezierCurveTo(-67,7+i*2,-64,2+i*5,-51,5+i*1.5)
+    c.strokeStyle=i===1?'#713a24':'#c5844b';c.lineWidth=1;c.stroke()
+  }
+  metal(c,-86,-2,4,21)
+  if(sniper)gunPart(c,[[-79,-3],[-74,-7],[-57,-7],[-50,-1],[-61,1],[-79,1]],'#b07143')
+  rivet(c,-74,9);rivet(c,-44,3)
+}
+function longGun(c,sniper){
+  stock(c,sniper)
+  trigger(c,-31,6)
+  metal(c,-24,2,14,sniper?11:6)
+  metal(c,-4,-6,89,6)
+  metal(c,81,-7,5,8)
+  const end=sniper?31:56
+  gunPart(c,[[-34,0],[-7,-2],[2,-6],[end-3,-6],[end,-1],[end,4],[-36,7]],sniper?'#95472b':'#b16b39')
+  line(c,-28,2,end-3,0,'#f2b664',1.6)
+  line(c,-23,5,end-4,2,'#75381e',1.5)
+  metal(c,-37,-8,34,9,2);metal(c,-32,-10,23,4)
+  line(c,-30,-5,-11,-5,'#cbd3ca',1)
+  line(c,-33,-5,-39,3,gunInk,4);line(c,-33,-5,-39,3,'#c5cfbd',2)
+  circle(c,-39,4,3,gunInk);circle(c,-39,3.6,2,'#acb9ac')
+  for(const a of [6,end-5])metal(c,a,-7,5,12)
+  if(sniper){
+    for(const a of [-27,-2])metal(c,a,-18,5,11)
+    metal(c,-39,-23,57,9,3);metal(c,-42,-25,13,13,2)
+    metal(c,-16,-26,8,5);metal(c,11,-26,17,15,2)
+    box(c,24,-24,3,11,'#66c0c8',1);line(c,25,-23,25,-19,'#c9faff',1)
+    for(const a of [-26,-4,13])box(c,a,-23,2,9,brass)
+    line(c,37,-3,78,-3,'#afc4c9',1)
+  }else{
+    metal(c,-2,-10,12,4);metal(c,74,-12,4,7)
+    line(c,55,4,76,4,'#c4b694',1.6)
+    for(const a of [-48,48])rivet(c,a,3)
+  }
+}
+function pistol(c){
+  // 老式长管手枪，深色木握把和方形机匣。
+  metal(c,5,-24,52,8);metal(c,52,-25,7,10);metal(c,51,-30,4,6)
+  metal(c,-48,-25,12,8);metal(c,-41,-30,6,7)
+  gunPart(c,[[-38,-21],[-14,-17],[-20,3],[-28,30],[-26,35],[-52,35],[-54,30],[-43,2],[-34,-8]],'#314145')
+  gunPart(c,[[-37,-1],[-24,0],[-31,30],[-49,30]],'#a35b32')
+  poly(c,[[-36,0],[-31,0],[-43,29],[-48,29]],'#d7944e')
+  for(let j=0;j<6;j++)line(c,-36-j*1.6,4+j*4,-27-j*1.1,4+j*4,'#67331f',1.6)
+  rivet(c,-37,15);metal(c,-52,31,26,4,2)
+  c.save();c.translate(-14,-3);c.scale(1.45,1.6);trigger(c,0,0);c.restore()
+  metal(c,-4,-11,20,24,2);box(c,-1,-6,13,15,'#354748',1)
+  metal(c,-6,10,24,4)
+  metal(c,-40,-25,59,11,2);metal(c,-37,-15,54,13)
+  box(c,-34,-13,25,8,'#233437',2,'#89958c')
+  for(let i=0;i<5;i++)line(c,-35+i*3,-23,-36+i*3,-17,'#263a3e',1.5)
+  rivet(c,-29,-9);rivet(c,-14,-9);metal(c,-18,-29,15,4)
+}
+function machineGun(c){
+  gunPart(c,[[-84,-4],[-59,-6],[-42,-2],[-29,-3],[-28,6],[-51,6],[-64,12],[-84,14]],'#9d582e')
+  poly(c,[[-81,-2],[-61,-4],[-44,0],[-52,2],[-80,4]],'#d99855')
+  metal(c,-85,-4,4,18);line(c,-75,9,-57,4,'#66371e',2)
+  gunPart(c,[[-41,5],[-28,5],[-34,24],[-47,24]],'#a05b31')
+  line(c,-39,8,-43,21,'#efb468',1.7);trigger(c,-23,7)
+  for(const foot of [32,68]){
+    line(c,49,2,foot,31,gunInk,5);line(c,49,2,foot,31,'#aab9b0',2.6)
+    metal(c,foot-4,29,9,4)
+  }
+  metal(c,14,-6,69,8);metal(c,71,-8,14,12)
+  metal(c,16,-8,42,12)
+  for(let i=0;i<9;i++)box(c,20+i*4,-5,2,7,'#122427',1)
+  metal(c,45,-9,7,17);rivet(c,48,5);metal(c,62,-15,4,10)
+  gunPart(c,[[-12,-8],[-11,-32],[5,-32],[7,-25],[8,-9]],'#647676')
+  for(let i=0;i<3;i++)line(c,-8+i*5,-29,-7+i*5,-11,'#2c3a3d',2)
+  metal(c,-42,-9,59,17,2);box(c,-37,-4,45,9,'#354649',1)
+  for(let i=0;i<4;i++)rivet(c,-31+i*11,0)
+  metal(c,10,-10,7,20);metal(c,15,5,21,6)
+  line(c,-39,-7,-16,-7,'#e3e2c2',1)
+}
+function mortar(c){
+  gunPart(c,[[-52,29],[-43,22],[-9,22],[1,29],[-2,35],[-52,35]],'#52604b')
+  metal(c,-53,29,55,6,2,true)
+  for(const a of [-45,-8])rivet(c,a,32)
+  c.save();c.translate(-29,26);c.rotate(-1.08)
+  metal(c,-4,-9,71,18,3,true)
+  metal(c,2,-10,13,20,2);metal(c,60,-11,10,22,1)
+  box(c,67,-8,3,16,gunInk,1);metal(c,34,-11,7,22)
+  line(c,16,-5,32,-5,'#ece2ac',2)
+  c.restore()
+  for(const a of [4,46]){
+    line(c,25,1,a,33,gunInk,7);line(c,25,1,a,33,'#83967a',4)
+    metal(c,a-5,31,12,4)
+  }
+  metal(c,-10,-10,38,7);metal(c,19,-15,9,19,2,true)
+  circle(c,24,-6,6,gunInk);circle(c,24,-6,4,brass);circle(c,24,-6,2,'#4c4736')
+  line(c,14,17,36,17,'#a5aa89',2)
+}
+export function weaponArt(c,id,x,y,scale=1){
+  c.save();c.translate(x,y);c.scale(scale,scale);c.lineJoin='round';c.lineCap='round'
+  if(id==='mortar')mortar(c)
+  else if(id==='pistol'){c.rotate(-.12);pistol(c)}
+  else if(id==='machinegun'){c.rotate(-.09);machineGun(c)}
+  else{c.rotate(-.2);longGun(c,id==='sniper')}
+  c.restore()
+}
+
+export function displayPlate(c,x,y,w,h){
+  const bg=c.createLinearGradient?.(x,y,x+w,y+h)
+  if(bg){bg.addColorStop(0,'#344840');bg.addColorStop(.55,'#1c302d');bg.addColorStop(1,'#11231f')}
+  box(c,x,y,w,h,bg||C.panel,5,'#65715d')
+  for(let i=20;i<w;i+=20)line(c,x+i,y+2,x+i,y+h-2,'#e5cd870d')
+  for(let i=21;i<h;i+=21)line(c,x+2,y+i,x+w-2,y+i,'#e5cd870d')
+  for(const a of [7,w-7])for(const b of [7,h-7])rivet(c,x+a,y+b)
+}
+export function weaponPlate(c,id,x,y){
+  displayPlate(c,x,y,180,84)
+  weaponArt(c,id,x+90,y+42,.94)
 }
 function bunker(c,x,y,s,color){
   c.save();c.translate(x,y);c.scale(s,s);poly(c,[[-42,-10],[10,-30],[49,-8],[-3,13]],'#c0c2a6');poly(c,[[-42,-10],[-3,13],[-3,39],[-42,16]],color);poly(c,[[-3,13],[49,-8],[49,18],[-3,39]],'#53614d');box(c,9,13,22,7,'#273b32');line(c,-32,6,-15,16,'#354535',5);c.restore()

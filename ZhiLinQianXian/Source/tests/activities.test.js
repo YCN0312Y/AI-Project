@@ -83,7 +83,7 @@ test('无枪创建与编制耕地界面可操作，显示占用并阻止上战�
   assert.deepEqual(s.formations[0].weapons,empty)
   assert(stationTroops(s,MAP_FIELDS[0].villageId,[1]).ok)
   g.openMapField(MAP_FIELDS[0].id);draw(g);click(g,'farm-unit-1');draw(g);click(g,'farm-start')
-  assert.deepEqual(farmTaskAt(s,MAP_FIELDS[0].id).unitIds,[1]);assert.equal(farmTaskAt(s,MAP_FIELDS[0].id).workers,7);draw(g)
+  assert.deepEqual(farmTaskAt(s,MAP_FIELDS[0].id).unitIds,[1]);assert.equal(farmTaskAt(s,MAP_FIELDS[0].id).workers,12);draw(g)
   g.openCampaignDeployment(1);g.toggleDeployment(1);assert.deepEqual(g.deploymentIds,[])
   g.openMapField(MAP_FIELDS[0].id);draw(g);click(g,'farm-cancel');g.updateLogistics(1);assert.equal(farmTaskAt(s,MAP_FIELDS[0].id),null)
   g.open('formation');draw(g);g.openFormationList('squad');draw(g)
@@ -133,4 +133,14 @@ test('编辑已有武器可减号卸枪或全部卸下，取消不生效，补�
   assert.equal(s.formations[0].troops,12)
   assert.deepEqual(s.formations[0].weapons,empty);assert.deepEqual(s.weaponCounts,stock)
   assert.equal(formationResources(s).weapons.rifle,120);assert.deepEqual(normalizeSave(s),s)
+})
+
+test('添加编制默认人数：未编不低于上限取上限，在上下限间取未编人数，低于下限取下限',()=>{
+  const s=freshSave(),g=game(s)
+  g.editFormation();assert.equal(g.formationDraft.troops,12);assert.equal(g.formationDraft.weapons.rifle,12)
+  draw(g);click(g,'formation-type-platoon');assert.equal(g.formationDraft.troops,40);assert.equal(g.formationDraft.weapons.rifle,40)
+  draw(g);click(g,'formation-type-company');assert.equal(g.formationDraft.troops,120);assert.equal(g.formationDraft.weapons.rifle,120)
+  draw(g);click(g,'formation-type-battalion');assert.equal(g.formationDraft.troops,400)
+  g.openFormationList('company');draw(g);click(g,'formation-list-add');assert.equal(g.formationDraft.troops,120)
+  s.troops=10;g.editFormation();assert.equal(g.formationDraft.troops,10)
 })

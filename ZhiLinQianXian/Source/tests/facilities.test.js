@@ -87,7 +87,7 @@ test('赠金币与食物支持可合并、享受代耕减耗，切换报名速�
   const old=normalizeSave({mobilizationCoins:10,recruitElapsed:7});assert.equal(old.recruitElapsed,7)
 })
 
-test('工厂每分钟按10人步枪、5人手枪、3人手雷和2人子弹生产，产出不占商城限额',()=>{
+test('工厂每分钟按10人步枪、5人手枪、3人手榴弹和2人子弹生产，产出不占商城限额',()=>{
   for(const [product,amount] of [['rifle',1],['pistol',2],['grenades',3],['bullets',5]]){
     const s=ready(),before=structuredClone(s.shopStock),coins=s.coins
     const stock=['rifle','pistol'].includes(product)?s.weaponCounts:s,initial=stock[product]
@@ -109,7 +109,7 @@ test('旧武器项目迁移保留进度，兵工厂可同时派驻三项并单�
   click(g,'facility-unit-1');assert.deepEqual(g.facilitySelected,[])
   click(g,'facility-unit-2');draw(g);click(g,'facility-start');draw(g)
   click(g,'factory-product-grenades');draw(g);click(g,'facility-unit-3');draw(g);click(g,'facility-start');draw(g)
-  assert(['步枪','手枪','手雷','子弹','已派 1 支'].every(name=>labels.includes(name)))
+  assert(['步枪','手枪','手榴弹','子弹','已派 1 支'].every(name=>labels.includes(name)))
   assert.deepEqual(advanceFacilities(s,16).produced,[{product:'rifle',amount:1}])
   assert.equal(s.armoryTasks.pistol.elapsed,16);assert.equal(s.armoryTasks.grenades.elapsed,16)
   assert.deepEqual(normalizeSave(s),s)

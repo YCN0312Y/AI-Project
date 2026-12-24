@@ -452,7 +452,7 @@ test('根据地中心显示未派出兵力，派出、驻村分兵与撤回时�
   const g=game();setFormation(g.save,'company',100);g.save.cookedRice=100
   assert.equal(baseForces(g.save).troops,120);assert.equal(baseForces(g.save).unassigned,20);assert.equal(baseForces(g.save).units.length,1)
   const labels=[];g.ctx.fillText=value=>labels.push(String(value));g.openWorldMap();draw(g)
-  assert(labels.includes('根据地中心 · 兵力 120人'));assert(labels.includes('1连 100人、未编 20人'))
+  assert(labels.includes('根据地中心'));assert(labels.includes('兵力 120人'));assert(labels.includes('1连 100人'));assert(labels.includes('未编 20人'))
   assert(labels.includes('根据地中心 · 兵力 120 人'));assert(labels.includes('未派出兵力留守：1 支编制 · 未编 20 人'))
   labels.length=0;g.open('base');modal(g);assert(labels.includes('根据地指挥中心 · 留守兵力 120 人'))
   assert(startMarch(g.save,'village',1,[1]).ok)
@@ -465,7 +465,7 @@ test('根据地中心显示未派出兵力，派出、驻村分兵与撤回时�
   assert.equal(baseForces(g.save).troops,20);assert.deepEqual(villageLocalUnits(g.save,1).map(unit=>unit.id),[1,split.id])
   assert(recallGarrison(g.save,1,1).ok);assert(stationTroops(g.save,2,[split.id]).ok)
   assert.equal(recallGarrison(g.save,2,split.id).destination,'base')
-  labels.length=0;g.openWorldMap();draw(g);assert(labels.includes('根据地中心 · 兵力 120人'))
+  labels.length=0;g.openWorldMap();draw(g);assert(labels.includes('根据地中心'));assert(labels.includes('兵力 120人'))
 })
 
 test('设置中点击暂停游戏后停止时间、音乐并锁定一切操作，只能点击继续游戏恢复',()=>{
@@ -536,6 +536,7 @@ test('设置中重新开始需确认，保存成功后恢复初始兵力并返�
   assert.deepEqual(g.save.formations,[])
   assert.equal(g.save.troops,120)
   assert.equal(g.save.coins,600)
+  assert.equal(g.save.bullets,200)
   assert.deepEqual(g.save.settings,previous.settings)
   assert.deepEqual(g.save,stored)
   assert.deepEqual(normalizeSave(stored).mapRegions,stored.mapRegions)

@@ -368,7 +368,7 @@ function raidEnemyUnits(alert){
 const occupationUnits=order=>raidSite(order.siteId).type==='city'?raidEnemyUnits(order):order.sentUnits
 export function makeRaidBattle(deployment,ammoStock=null){
   const {alert,site,units,troops}=deployment
-  const battle=new CampaignBattle(1,units,raidEnemyUnits(alert),ammoStock)
+  const battle=new CampaignBattle(1,units,raidEnemyUnits(alert),ammoStock,'raid:'+site.id,site?.type||null)
   // 攻击间隔随来袭兵力变化，单轮伤害由战斗引擎统一计算。
   const pressure=Math.min(1,alert.force/(Math.max(1,troops)*.9))**2
   battle.enemyIntervalMultiplier=1+(RAID_ENEMY_INTERVAL-1)*pressure
@@ -377,18 +377,24 @@ export function makeRaidBattle(deployment,ammoStock=null){
 }
 export function resolveRaidAutomatically(battle){
   battle.autoRaidExchange=true
+  for(const unit of battle.units)unit.fire.grenades=!!battle.ammoStock?.grenades
   const step=.05,limit=180/step
   for(let tick=0;tick<limit&&!battle.done;tick++){
     for(const unit of battle.units){
       if(unit.hp<=0)continue
-      const range=battle.attackRange(unit)
       let target=null,distance=Infinity
       for(const enemy of battle.enemies){
         const gap=Math.hypot(enemy.x-unit.x,enemy.y-unit.y)
         if(enemy.hp>0&&gap<distance){target=enemy;distance=gap}
       }
+      // 自动应敌时进入射程才架炮，下一波目标较远时收炮前进。
+      unit.fire.mortarAmmo=unit.groups.some(g=>g.weapon?.id==='mortar'&&battle.canFire(g)&&distance<g.weapon.range)
+      const range=battle.attackRange(unit)
       unit.target={x:unit.x,y:unit.y}
-      if(target&&distance>=range){
+      if(target&&battle.getNav().solids.length&&!unit.fire.mortarAmmo&&battle.shotBlocked(unit,target,'rifle')){
+        // 走向目标的可达一侧，避免在射程内隔着建筑一直等待。
+        unit.target={x:target.x,y:target.y}
+      }else if(target&&distance>=range){
         const approach=(distance-range+20)/distance
         unit.target={x:unit.x+(target.x-unit.x)*approach,y:unit.y+(target.y-unit.y)*approach}
       }

@@ -105,7 +105,9 @@ test('部分派遣、人口增长与招募随机在整段/分步推进一致，�
 
 test('地图村名下展示多支驻军，村庄人口可见；分遣班耕田和工厂流程可用且不越界',()=>{
   const g=game(),s=g.save,labels=[];setFormation(s,'squad',10);stationTroops(s,1,[2]);g.ctx.fillText=value=>labels.push(String(value))
-  g.openWorldMap();g.buttons=[];g.drawWorldMap();assert(labels.some(value=>value.includes('1排')&&value.includes('1班')))
+  g.openWorldMap();g.buttons=[];g.drawWorldMap()
+  const row=labels.indexOf('1排 40人')
+  assert(row>=0);assert.equal(labels[row+1],'1班 10人')
   g.openVillage(1);draw(g);assert(labels.some(value=>value.includes('村民 200 / 200')))
   g.openMapField(MAP_FIELDS[0].id);draw(g);click(g,'farm-detach');draw(g);click(g,'work-root-1');draw(g);click(g,'work-type-squad');draw(g);click(g,'work-confirm')
   assert.equal(farmTaskAt(s,MAP_FIELDS[0].id).workers,7);assert.equal(farmTaskAt(s,MAP_FIELDS[0].id).allocations[0].type,'squad');assert.equal(s.formations[0].troops,40)

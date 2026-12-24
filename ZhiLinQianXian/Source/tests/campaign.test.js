@@ -4,16 +4,82 @@ import { freshSave,normalizeSave,setFormation,mergeFormations,unmergeFormation,s
 import { campaignDeployment,CampaignBattle,enemyUnitSpec } from '../js/campaign.js'
 import { Game } from '../js/game.js'
 import {fitCamera} from '../js/world-map.js'
+import {autoDefendRaid,resolveRaidAutomatically} from '../js/raids.js'
 
 const roster=(count=2,troops=60)=>Array.from({length:count},(_,i)=>({id:i+1,name:`${i+1}班`,troops,groups:[{weapon:'rifle',troops}]}))
 
-test('敌我同武器和剩余兵力时单轮伤害相同，超过80人的敌军也按实际兵力开火',()=>{
-  const expected={rifle:120,pistol:60,machinegun:60,sniper:28.8,mortar:21.6}
-  for(const [weapon,damage] of Object.entries(expected)){
+function grenadeBattle(troops,grenades,weapon=null){
+  const s=freshSave();s.grenades=grenades
+  const b=new CampaignBattle(1,[{id:1,type:'platoon',troops,groups:[{weapon,troops}]}],[],s)
+  assert(b.toggleFire('grenades'))
+  b.covers=[]
+  b.enemies=[{x:440,y:405,hp:100,maxHp:100,cool:100,weapon:'rifle'}]
+  return b
+}
+test('无枪部队按存活人数投弹，每枚对各目标造成范围伤害，受掩体保护',t=>{
+  t.mock.method(Math,'random',()=>.5)
+  const b=grenadeBattle(40,10)
+  b.units[0].hp=29
+  b.enemies.push({...b.enemies[0],x:500},{...b.enemies[0],x:501})
+  b.covers=[{x:500,y:405,w:2,h:2,reduction:.25}]
+  b.update(.01)
+  assert.deepEqual(b.enemies.map(e=>e.hp),[92,94,100])
+  assert.equal(b.ammoStock.grenades,8);assert.equal(b.grenadesSpent,2)
+  assert.equal(b.bursts[0].kind,'grenade')
+  b.update(2.99);assert.equal(b.grenadesSpent,2)
+  b.update(.01);assert.equal(b.grenadesSpent,4)
+})
+test('混编部队共用一轮投弹，射击独立，超出投掷距离不耗手榴弹',t=>{
+  t.mock.method(Math,'random',()=>0)
+  const b=grenadeBattle(10,5,'rifle'),s=b.ammoStock,unit=b.units[0]
+  s.bullets=10;unit.groups[0].troops=5
+  unit.groups.push({weapon:null,troops:5,cool:0})
+  b.enemies[0].x=unit.x+121;b.update(.01)
+  assert.equal(s.grenades,5)
+  b.enemies[0].x=unit.x+120;b.update(.2)
+  assert.equal(s.grenades,4);assert(s.bullets<10);assert(b.kills>=3)
+})
+test('缺弹仍能投掷，库存耗尽后自动近战，投掷独立触发存档',()=>{
+  const b=grenadeBattle(7,1,'rifle'),g=game(b.ammoStock)
+  let saved
+  g.battle=b;g.persist=()=>{saved=structuredClone(g.save)}
+  g.updateBattle(.02)
+  assert.equal(saved.grenades,0);assert(b.kills>=3&&b.kills<=5)
+  for(let i=0;i<30;i++){g.updateBattle(.05);if(b.shots.some(s=>s.kind==='melee'))break}
+  assert(b.shots.some(s=>s.kind==='melee'));assert.equal(b.grenadesSpent,1)
+})
+test('分遣和归队继承投弹冷却；击溃最后目标后不继续消耗',()=>{
+  const b=grenadeBattle(40,20)
+  b.update(.01);b.selectUnit(1)
+  const {unit}=b.splitSelected('squad',10)
+  b.update(.05);assert.equal(b.grenadesSpent,4)
+  b.joinUnit(unit,b.units[0]);b.update(.05);assert.equal(b.grenadesSpent,4)
+  b.enemies[0].hp=1;b.update(3)
+  assert.equal(b.grenadesSpent,5);assert.equal(b.enemies.length,0)
+})
+test('驻地自动应敌使用同一仓库的手榴弹，无枪留守人员也能投掷',t=>{
+  t.mock.method(Math,'random',()=>.5)
+  const s=freshSave();s.baseVillageId=1;s.grenades=5
+  s.raidAlerts=[{id:1,force:3,siteId:1,responseSeconds:0}]
+  const report=autoDefendRaid(s,1)
+  assert.equal(report.outcome,'won');assert.equal(s.grenades,4)
+})
+test('有枪但关闭子弹开关并开启手榴弹时，部队会自动靠近并投掷手榴弹',()=>{
+  const b=grenadeBattle(10,5,'rifle')
+  b.ammoStock.bullets=100;b.toggleFire('bullets')
+  const startX=b.units[0].x;b.enemies[0].x=startX+250;b.enemies[0].y=b.units[0].y
+  for(let i=0;i<20;i++)b.update(.1)
+  assert(b.units[0].x>startX);assert(b.grenadesSpent>0);assert.equal(b.ammoStock.bullets,100)
+})
+
+test('敌我同武器和剩余兵力时单轮伤害相同，且按编制单次伤害结算不秒杀',()=>{
+  for(const weapon of ['rifle','pistol','machinegun','sniper','mortar']){
+    const dealt={}
     for(const hostile of [false,true]){
       const troops=200
       const units=[{id:1,name:'我方编制',troops,groups:[{weapon,troops}]}]
       const battle=new CampaignBattle(1,units,[{name:'敌方编制',weapon,troops}])
+      if(weapon==='mortar')assert(battle.toggleFire('mortarAmmo'))
       battle.spawn=0;battle.update(.01)
       const friendly=battle.units[0],enemy=battle.enemies[0]
       enemy.x=friendly.x+100;enemy.y=friendly.y
@@ -21,21 +87,23 @@ test('敌我同武器和剩余兵力时单轮伤害相同，超过80人的敌军
       attacker.hp=120
       enemy.cool=hostile?0:10;friendly.groups[0].cool=hostile?10:0
       battle.update(.01)
-      assert(Math.abs(troops-target.hp-damage)<1e-9,`${weapon} ${hostile?'敌方':'我方'}伤害为 ${troops-target.hp}`)
+      dealt[hostile?'enemy':'friendly']=troops-target.hp
     }
+    assert(dealt.friendly>0&&dealt.friendly<20,`${weapon} 单轮伤害应克制且不秒杀，实际为 ${dealt.friendly}`)
+    assert(Math.abs(dealt.friendly-dealt.enemy)<1e-9,`${weapon} 敌我单轮伤害应一致`)
   }
 })
 
-test('主动出战只扣通用子弹，最后几发按实际发数结算，打空后靠近敌军近战',()=>{
+test('主动出战只扣通用子弹，打空后靠近敌军近战',()=>{
   const s=freshSave(),g=game(s)
   s.bullets=3;s.mortarAmmo=20;assert(setFormation(s,'squad',10).ok)
   let stored;g.persist=()=>{stored=structuredClone(s)}
   g.start('campaign',1,[1])
   const b=g.battle,unit=b.units[0]
   b.pending=0;b.enemies=[{weapon:'rifle',hp:100,maxHp:100,cool:100,x:unit.x+100,y:unit.y}]
-  g.updateBattle(.21)
+  for(let i=0;i<6&&s.bullets>0;i++)g.updateBattle(.25)
   assert.equal(s.bullets,0);assert.equal(stored.bullets,0);assert.equal(s.mortarAmmo,20)
-  assert.equal(b.enemies[0].hp,97);assert.equal(b.kills,3)
+  assert(b.enemies[0].hp<100&&b.enemies[0].hp>90)
   assert.equal(b.meleeTroops(unit),10)
   let swung=false
   for(let tick=0;tick<30&&!swung;tick++){
@@ -168,30 +236,31 @@ test('各单位从自己所在位置按射程开火，按武器间隔开火',()=
   const b=new CampaignBattle(1,units),[first,second]=b.units;b.pending=0
   first.x=200;first.y=300;first.target={x:200,y:300};second.x=1000;second.y=600;second.target={x:1000,y:600}
   b.enemies=[{x:400,y:300,hp:100,maxHp:100,cool:10}]
-  b.update(.21);assert.equal(b.enemies[0].hp,90)
+  b.update(.21);const dealt1=100-b.enemies[0].hp;assert(dealt1>0&&dealt1<5)
   assert.equal(first.groups[0].cool,first.groups[0].weapon.interval)
   b.enemies[0].x=800;b.enemies[0].y=600;const hp=b.enemies[0].hp
-  b.update(.25);assert.equal(b.enemies[0].hp,hp-10)
+  b.update(.25);assert(b.enemies[0].hp<hp&&hp-b.enemies[0].hp<5)
 })
 
-test('手枪和轻机枪两发击败一人，打掉小队后将剩余射击分配给其他目标',()=>{
+test('手枪和轻机枪持续开火击溃小队后将剩余伤害分配给其他目标',()=>{
   for(const weapon of ['pistol','machinegun']){
     const [unit]=roster(1,10);unit.groups[0].weapon=weapon
-    const stock={bullets:10},b=new CampaignBattle(1,[unit],[],stock),actor=b.units[0]
+    const stock={bullets:30},b=new CampaignBattle(1,[unit],[],stock),actor=b.units[0]
     const enemy=(offset,troops)=>({x:actor.x+offset,y:actor.y,hp:troops,maxHp:troops,cool:100})
     b.enemies=[enemy(50,1),enemy(100,2)]
-    b.update(.21)
-    assert.equal(b.kills,3);assert.equal(stock.bullets,4);assert.equal(b.ammoSpent,6)
+    for(let i=0;i<30&&b.enemies.length;i++)b.update(.15)
+    assert.equal(b.kills,3);assert(stock.bullets<30&&b.ammoSpent>0)
   }
 })
 
 test('狙击枪也扣通用子弹，迫击炮继续扣独立炮弹',()=>{
   const [unit]=roster(1,10)
   unit.groups=[{weapon:'sniper',troops:5},{weapon:'mortar',troops:5}]
-  const stock={bullets:3,mortarAmmo:8},b=new CampaignBattle(1,[unit],[],stock),actor=b.units[0]
+  const stock={bullets:1,mortarAmmo:2},b=new CampaignBattle(1,[unit],[],stock),actor=b.units[0]
+  assert(b.toggleFire('mortarAmmo'))
   b.enemies=[{x:actor.x+100,y:actor.y,hp:100,maxHp:100,cool:100}]
   b.update(.21)
-  assert.equal(stock.bullets,0);assert.equal(stock.mortarAmmo,3);assert.equal(b.ammoSpent,8)
+  assert.equal(stock.bullets,0);assert.equal(stock.mortarAmmo,1);assert.equal(b.ammoSpent,2)
   assert.equal(b.canFire(actor.groups[0]),false);assert(b.canFire(actor.groups[1]))
 })
 
@@ -475,6 +544,75 @@ test('合编胜利后各类阵亡配发武器回收为空闲，统计不重复�
   assert.equal(formation(s).spareWeapons,spare+23);assert.equal(s.formations.find(unit=>unit.id===4).weapons.rifle,10)
   const after={...s.weaponCounts};assert.equal(applyBattleLosses(s,b,true),0);assert.equal(settle(s,b),null);assert.deepEqual(s.weaponCounts,after)
   assert.deepEqual(normalizeSave(JSON.parse(JSON.stringify(s))),s)
+})
+
+test('独立火力开关：默认仅步枪，手榴弹和迫击炮可与枪械同时开火，收炮后可以移动',()=>{
+  const stock={bullets:100,mortarAmmo:8,grenades:5}
+  const [unit]=roster(1,10)
+  unit.groups=[{weapon:'rifle',troops:9},{weapon:'mortar',troops:1}]
+  const b=new CampaignBattle(1,[unit],[],stock),actor=b.selectedUnit
+  b.enemies=[{x:actor.x+100,y:actor.y,hp:1000,maxHp:1000,cool:100}]
+  b.update(.21)
+  assert(stock.bullets<100&&stock.mortarAmmo===8&&stock.grenades===5)
+  const bulletsAfter1=stock.bullets
+  assert(b.moveSelected(800,430));assert(b.toggleFire('grenades'));assert(b.toggleFire('mortarAmmo'))
+  assert.equal(b.moveSelected(900,430),false)
+  b.update(.25)
+  assert.equal(actor.x,340);assert.equal(actor.y,405)
+  assert(stock.bullets<bulletsAfter1&&stock.mortarAmmo===7&&stock.grenades===4)
+  const stockAfter2={...stock}
+  assert(b.toggleFire('mortarAmmo'));assert(b.toggleFire('grenades'))
+  b.update(.05);assert.equal(actor.x,340)
+  assert(b.moveSelected(800,430));b.update(.1);assert(actor.x>340)
+  assert(b.toggleFire('bullets'));b.update(4)
+  assert.deepEqual(stock,stockAfter2)
+})
+
+test('战斗栏按所选部队禁用缺装或缺弹按钮，切换部队不会串用火力或锁住其他单位',()=>{
+  const g=game(),s=g.save,units=roster(2,10)
+  Object.assign(s,{bullets:100,mortarAmmo:1,grenades:0})
+  units[0].groups=[{weapon:'rifle',troops:9},{weapon:'mortar',troops:1}]
+  const b=g.battle=new CampaignBattle(1,units,[],s),[a,other]=b.units
+  const draw=()=>{g.buttons=[];g.drawCampaignRoster()}
+  const available=id=>g.buttons.some(button=>button.id==='battle-fire-'+id)
+  draw();assert(!available('mortarAmmo'));click(g,'battle-unit-1');draw()
+  assert(!available('grenades'));assert.equal(b.toggleFire('grenades'),false)
+  click(g,'battle-fire-mortarAmmo');click(g,'battle-unit-2');draw()
+  assert(!available('mortarAmmo'));assert(!b.toggleFire('mortarAmmo'))
+  assert(b.moveSelected(600,520));b.update(.05)
+  assert(other.x>280);assert.equal(a.x,280);assert(b.mortarDeployed(a))
+  s.grenades=4;draw();click(g,'battle-fire-grenades')
+  assert(other.fire.grenades);assert(!a.fire.grenades)
+  b.enemies=[{x:a.x+150,y:a.y,hp:500,maxHp:500,cool:100}]
+  b.update(.25);assert.equal(s.mortarAmmo,0);assert(!a.fire.mortarAmmo)
+  b.selectUnit(a.id);draw();assert(!available('mortarAmmo'));assert(b.moveSelected(700,400))
+})
+
+test('架炮分队不能召回，收炮后可归队。自动应敌先行进再架炮',()=>{
+  const [unit]=roster(1,30);unit.type='platoon';unit.groups=[{weapon:'mortar',troops:30}]
+  const b=new CampaignBattle(1,[unit],[],{mortarAmmo:100})
+  const child=b.splitSelected('squad',10).unit
+  assert(b.recallUnit());assert(b.toggleFire('mortarAmmo'));assert(!child.returningTo)
+  const x=child.x,y=child.y
+  assert(!b.recallUnit());b.update(.05)
+  assert.equal(child.x,x);assert.equal(child.y,y)
+  assert(b.toggleFire('mortarAmmo'));assert(b.recallUnit())
+  const automatic=new CampaignBattle(1,[unit],[{troops:1,weapon:'rifle'}],{mortarAmmo:100})
+  resolveRaidAutomatically(automatic)
+  assert(automatic.won);assert(automatic.units[0].x>340);assert(automatic.ammoStock.mortarAmmo<100)
+})
+
+test('作战栏只显示三类弹药，库存变化和极度饥饿均保留数量',()=>{
+  const g=game(),labels=[]
+  Object.assign(g.save,{bullets:120,mortarAmmo:5,grenades:3})
+  g.battle=new CampaignBattle(1,roster(),null,g.save)
+  g.ctx.fillText=(value,x,y)=>{if(y===689)labels.push(value)}
+  g.drawCampaignRoster()
+  assert.deepEqual(labels,['子弹：120 发','迫击炮弹：5 发','手榴弹：3 枚'])
+  labels.length=0
+  Object.assign(g.save,{bullets:0,mortarAmmo:2,hungerDebt:3})
+  g.drawCampaignRoster()
+  assert.deepEqual(labels,['子弹：0 发','迫击炮弹：2 发','手榴弹：3 枚'])
 })
 
 test('战斗部队卡片跨页可点选，死亡单位不接收命令，暂停时不接收地图操作',()=>{

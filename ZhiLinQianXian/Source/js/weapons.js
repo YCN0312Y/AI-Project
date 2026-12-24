@@ -6,6 +6,8 @@ export function restoreBulletCount(record){
 }
 
 // 游戏内平衡数值。伤害基于部队兵力计算，不对应现实武器参数。
+// 全队共享的消耗品，不占士兵的枪械配发名额。
+export const GRENADE={range:120,splash:60,interval:3,minDamage:3,maxDamage:5,troopsPerThrow:10}
 export const WEAPONS = [
   {id:'rifle',ammo:'bullets',name:'步枪',role:'均衡火力',desc:'标准配装，兼顾射速与射程',price:40,interval:.24,damage:1,damagePerRound:1,range:470,splash:0,color:'#b0c881'},
   {id:'pistol',ammo:'bullets',name:'手枪',role:'近距速射',desc:'轻便配装，适合近距离交战',price:30,interval:.2,damage:.65,damagePerRound:.5,range:320,splash:0,color:'#a7bdac'},

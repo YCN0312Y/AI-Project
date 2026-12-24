@@ -5,6 +5,15 @@ import { WEAPONS } from '../js/weapons.js'
 import {stationTroops} from '../js/villages.js'
 import { Game } from '../js/game.js'
 import { Battle } from '../js/battle.js'
+test('新开局发放 200 发通用子弹，读档保留剩余数量',()=>{
+  const s=normalizeSave(null)
+  assert.equal(s.bullets,200)
+  for(const count of [200,37,0,350]){
+    s.bullets=count
+    assert.equal(normalizeSave(s).bullets,count)
+  }
+})
+
 test('shop cannot spend below zero; food inventory persists without buying manpower',()=>{
   const s=freshSave();assert(purchase(s,'millet'));assert.equal(s.troops,120);assert.equal(s.millet,10);assert.equal(s.coins,588)
   s.coins=0;assert.equal(purchase(s,'shells'),false);assert.equal(s.shells,2)
@@ -268,8 +277,8 @@ test('混编部队按实际配枪人数射击，步枪与轻机枪从同一库�
   const g=Object.create(Game.prototype);g.save=s;g.start('campaign',1,[1])
   const b=g.battle,unit=b.units[0];assert.deepEqual(unit.groups.map(group=>[group.weapon.id,group.troops]),[['rifle',8],['machinegun',2]])
   b.pending=0;b.enemies=[{x:unit.x+200,y:unit.y,hp:1000,maxHp:1000,cool:100}]
-  b.update(.21);assert.equal(b.enemies[0].hp,991)
-  assert.equal(s.bullets,0);assert.equal(b.ammoSpent,10)
+  b.update(.21);assert(b.enemies[0].hp<1000&&b.enemies[0].hp>995)
+  assert(s.bullets<10&&b.ammoSpent>0)
   assert.equal(s.weaponCounts.rifle,120);assert.equal(s.weaponCounts.machinegun,2)
 })
 

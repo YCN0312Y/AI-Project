@@ -1,7 +1,7 @@
 import {OCCUPIABLE_SITES,mapRegion} from './world-map.js'
 import {FORMATION_TYPES,detachGarrison,formationRoots,recallToStandby,syncIdleBranches} from './state.js'
 import {formationActivity} from './base.js'
-import {campaignDeployment} from './campaign.js'
+import {campaignDeployment,shareCounts} from './campaign.js'
 import {weaponById} from './weapons.js'
 import {RECRUITMENT} from './logistics.js'
 import {villageUnits,villageLocalUnits,recallGarrison,evacuateVillage,armorySiteIds,destroyArmory} from './villages.js'
@@ -116,7 +116,15 @@ export function recallRegion(s,id,unitId){
   return result
 }
 export function survivingEnemyUnits(battle){
-  return [...battle.enemies.filter(unit=>unit.hp>0).map(unit=>({name:unit.name,type:unit.type,weapon:unit.weapon,troops:Math.ceil(unit.hp)})),...(battle.regionEnemyQueue||[]).map(unit=>({...unit}))]
+  const active=battle.enemies.filter(unit=>unit.hp>0)
+  if(battle.siege?.originalGarrison?.length){
+    const total=active.reduce((sum,u)=>sum+Math.ceil(u.hp),0)
+    if(total<=0)return []
+    const orig=battle.siege.originalGarrison
+    const counts=shareCounts(orig.map(u=>Math.max(1,u.troops||1)),total)
+    return orig.map((u,i)=>({...u,troops:counts[i]})).filter(u=>u.troops>0)
+  }
+  return [...active.map(unit=>({name:unit.name,type:unit.type,weapon:unit.weapon,troops:Math.ceil(unit.hp)})),...(battle.regionEnemyQueue||[]).map(unit=>({...unit}))]
 }
 export function resolveRegionBattle(s,battle){
   const record=regionRecord(s,battle.regionId)

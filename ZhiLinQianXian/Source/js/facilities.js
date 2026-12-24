@@ -14,7 +14,7 @@ const BULLETS_PER_ORE=10
 export const PRODUCTS=[
   {id:'rifle',name:'步枪',unit:'把',workers:10,recipe:{ore:10,wood:5}},
   {id:'pistol',name:'手枪',unit:'把',workers:5,recipe:{ore:5,wood:2}},
-  {id:'grenades',name:'手雷',unit:'枚',workers:3,recipe:{ore:5}},
+  {id:'grenades',name:'手榴弹',unit:'枚',workers:3,recipe:{ore:5}},
   {id:'bullets',name:'子弹',unit:'发',workers:2,recipe:{ore:1},recipeQuantity:BULLETS_PER_ORE},
 ]
 const bounded=value=>Number.isFinite(value)?Math.max(0,Math.min(MATERIAL_LIMIT,Math.floor(value))):0

@@ -14,14 +14,14 @@ export const SAVE_KEY = 'zhihuiqianxian.save.v1'
 export const BASE_RESERVE_ACTOR_ID='base-reserve'
 const FORMATION_NUMBER_VERSION=1
 export const FORMATION_TYPES = [
-  {id:'squad',name:'班',min:7,max:12},
-  {id:'platoon',name:'排',min:25,max:40},
-  {id:'company',name:'连',min:100,max:150},
-  {id:'battalion',name:'营',min:400,max:1000},
-  {id:'regiment',name:'团',min:1000,max:3000},
-  {id:'brigade',name:'旅',min:3000,max:6000},
-  {id:'division',name:'师',min:8000,max:15000},
-  {id:'army',name:'军',min:30000,max:80000},
+  {id:'squad',name:'班',min:7,max:12,attackDamage:.55,frontage:12},
+  {id:'platoon',name:'排',min:25,max:40,attackDamage:1.4,frontage:40},
+  {id:'company',name:'连',min:100,max:150,attackDamage:4.2,frontage:100},
+  {id:'battalion',name:'营',min:400,max:1000,attackDamage:18,frontage:220},
+  {id:'regiment',name:'团',min:1000,max:3000,attackDamage:48,frontage:420},
+  {id:'brigade',name:'旅',min:3000,max:6000,attackDamage:95,frontage:650},
+  {id:'division',name:'师',min:8000,max:15000,attackDamage:210,frontage:950},
+  {id:'army',name:'军',min:30000,max:80000,attackDamage:580,frontage:1400},
 ]
 // 驻军分出的部队带上级称呼：1排-1班、1连-1排-1班。
 export const formationName = unit => `${unit.splitPrefix?unit.splitPrefix+'-':''}${unit.number??unit.id}${FORMATION_TYPES.find(v=>v.id===unit.type).name}`
@@ -412,7 +412,7 @@ export const MODES = [
 export const GOODS = [
   {id:'bullets',name:'子弹',category:'ammo',desc:'步枪、手枪、轻机枪、狙击枪通用',price:40,amount:30,unit:'发',icon:'ammo'},
   {id:'mortarAmmo',name:'迫击炮弹',category:'ammo',desc:'迫击炮开火时消耗',price:80,amount:5,unit:'发',icon:'shell'},
-  {id:'grenades',name:'手雷',category:'ammo',desc:'投掷物资 · 库存储备',price:60,amount:1,unit:'枚',icon:'grenade'},
+  {id:'grenades',name:'手榴弹',category:'ammo',desc:'战斗中点击开启，近距离自动投掷，无枪也能使用',price:60,amount:1,unit:'枚',icon:'grenade'},
   ...FOODS,
 ]
 export const MISSIONS = [
@@ -437,6 +437,7 @@ export function applyRequestedRiceSupply(s){
 export function freshSave(){return {...freshRaids(),...freshGathering(),...freshLogistics(),...freshShop(),...freshBase(),...freshFacilities(),...freshVillages(),...freshRegions(),...freshMarches(),baseVillageId:null,warehouseRiceSupply20261117:true,warehouseFoodAdjustmentVersion:1,name:'新晋指挥官',coins:600,troops:120,shells:2,bullets:0,mortarAmmo:0,grenades:0,stage:1,wins:0,kills:0,bestWave:0,expeditions:0,recruitedTroops:0,recruitmentCount:0,claimed:[],formations:[],formationNumberVersion:FORMATION_NUMBER_VERSION,weaponStockVersion:2,weaponCounts:Object.fromEntries(WEAPONS.map(w=>[w.id,w.id==='rifle'?120:0])),equippedWeapon:'rifle',settings:{effects:true,vibration:true,music:true}}}
 export function createNewGameSave(random=Math.random){
   const s=freshSave()
+  s.bullets=200
   Object.assign(s,generateStartingRegions(random))
   for(const {id} of POPULATION_SITES){
     const cap=s.villagePopulation[id],min=Math.ceil(cap*.7)

@@ -19,8 +19,8 @@ export const MAP_SITES=[
 export const REGION_ZOOM=.55
 export const REGION_KINDS={village:'村庄',mountain:'山地',forest:'树林',river:'河流',city:'城池'}
 export const MAP_TERRAIN_STYLES={
-  village:{color:'#e4bd53',fill:'#302c1e'},forest:{color:'#6fb65a',fill:'#203322'},
-  mountain:{color:'#a5aaa4',fill:'#2b302e'},river:{color:'#64afe2',fill:'#1d303d'},city:{color:'#d6b780',fill:'#322b20'}
+  village:{color:'#e5d3a1',fill:'#2f2b20'},forest:{color:'#5ea872',fill:'#1b3123'},
+  mountain:{color:'#a6b0ad',fill:'#272d2c'},river:{color:'#4da8c9',fill:'#18303b'},city:{color:'#e8b948',fill:'#362916'}
 }
 export const MAP_FLAG_COLORS={player:'#e65545',enemy:'#4c94e8'}
 const originalCities=[
