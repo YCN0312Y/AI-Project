@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#18231e"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="manifest" href="preview/manifest.json"><title>指挥前线 · 前线指挥部</title>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#18231e"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="manifest" href="preview/manifest.json"><title>指临前线 · 前线指挥部</title>
 <style>*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#18231e;overscroll-behavior:none}body{height:100dvh}canvas{display:block;touch-action:none;width:100%;height:100%}#rotate{display:none;position:fixed;inset:0;background:#18231ef5;color:#e8e6db;z-index:3;align-items:center;justify-content:center;text-align:center;font:16px/2 system-ui}#rotate b{font-size:38px;color:#b7c48b}#rotate-skip{margin-top:20px;padding:9px 20px;border:1px solid #b7c48b;background:transparent;color:#e8e6db;border-radius:6px;font:14px system-ui;cursor:pointer}#rotate-skip:hover{background:#b7c48b22}@media(orientation:portrait){#rotate{display:flex}}</style></head>
 <body><div id="rotate"><div><b>↻</b><br>请横屏指挥战场<br><small>旋转手机，展开你的作战地图</small><br><button id="rotate-skip" type="button">仍以竖屏查看</button></div></div><noscript>请启用 JavaScript。</noscript><script>
 (() => {
@@ -66,7 +66,7 @@
     const previousFocus = document.activeElement;
     const code = String(options.code || '');
     const json = String(options.json || '');
-    const filename = String(options.filename || 'zhihuiqianxian-save.json');
+    const filename = String(options.filename || 'zhilinqianxian-save.json');
     const overlay = document.createElement('div');
     overlay.style.cssText = 'position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:16px;background:#08110cda;font-family:system-ui,"Microsoft YaHei",sans-serif;color:#e4e8d7';
     const box = document.createElement('div');
@@ -277,7 +277,7 @@ if (demo) {
     if (demo === 'command') {setFormation(save, 'platoon', 30); setFormation(save, 'platoon', 30)}
     wx.setStorageSync(SAVE_KEY, save)
   }
-  document.title = {merge:'三合一编制演示',command:'部队指挥演示',march:'地图行军演示',start:'开局选址演示'}[demo] + ' · 指挥前线'
+  document.title = {merge:'三合一编制演示',command:'部队指挥演示',march:'地图行军演示',start:'开局选址演示'}[demo] + ' · 指临前线'
 }
 
 function startGame() {
@@ -995,7 +995,7 @@ class Game {
   }
   saveExportFilename(){
     const d=new Date(),pad=n=>String(n).padStart(2,'0')
-    return `指挥前线-存档-${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}.json`
+    return `指临前线-存档-${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}.json`
   }
   exportSave(){
     if(!this.saveTransfer){this.notify('当前版本不支持跨设备存档导出');return}
@@ -1680,7 +1680,7 @@ class Game {
     const c=this.ctx,relocating=this.relocatingBase
     crest(c,67,51);title(c,relocating?'迁移根据地中心':'选择根据地中心',126,39,34)
     text(c,relocating?`当前根据地 ${mapBase(this.save).name} · 点击地图上任意无敌军据点选择新址。`:'点选任意无敌军据点，确认后建立你的根据地。',127,78,17,C.muted)
-    if(!relocating){title(c,'指挥前线',1190,45,38);text(c,'战  区  部  署',1194,79,14,C.gold,600)}
+    if(!relocating){title(c,'指临前线',1190,45,38);text(c,'战  区  部  署',1194,79,14,C.gold,600)}
     if(relocating)this.button('map-base-cancel',1190,26,200,46,'取消迁移',()=>{this.openWorldMap();this.mapSelected='base';this.open('base')},'light')
     text(c,selected?selected.name:'请选择一个据点',44,729,25,C.ink,700)
     if(!selected)text(c,'可放大查看据点名称和周边地形',44,767,17,C.muted)
@@ -2862,7 +2862,7 @@ class Game {
     const heading=type==='result'&&this.battle?.raidId?'驻地防守结果':this.localVillage&&type==='base-armory'?mapLocation(this.localVillage,s).name+' · '+names[type]:names[type]
     const dispatchSite=type==='campaign-deploy'&&mapRegion(this.deploymentRegionId)
     const dispatchHint=dispatchSite?`${REGION_KINDS[dispatchSite.type]} · ${regionRecord(s,dispatchSite.id).enemies.length?regionRecord(s,dispatchSite.id).enemies.slice(0,3).map(u=>`${u.name} ${u.troops.toLocaleString()}人`).join(' / '):'无敌军，可直接派驻占领'}`:null
-    title(c,heading,312,179,32);text(c,dispatchHint||(type==='shop'?this.shopRestockLabel():type==='farm'?'军民同心 · 完工后按出工人数分粮':type==='recruitment'?'军民同心 · 暂停乡亲物资补给':'指挥前线  /  作战指挥部'),312,215,14,type==='shop'?C.gold:C.muted,500)
+    title(c,heading,312,179,32);text(c,dispatchHint||(type==='shop'?this.shopRestockLabel():type==='farm'?'军民同心 · 完工后按出工人数分粮':type==='recruitment'?'军民同心 · 暂停乡亲物资补给':'指临前线  /  作战指挥部'),312,215,14,type==='shop'?C.gold:C.muted,500)
     if(!['result','march-attack'].includes(type))this.button('close',1080,157,48,44,'×',()=>{
       if(type==='work-dispatch')this.returnWorkDispatch()
       else if(type==='work-config')this.modal='work-dispatch'
@@ -2951,7 +2951,7 @@ class Game {
       text(c,'重新开始游戏',312,restartY,22,C.ink,700);text(c,'清空当前进度，重新选择根据地',312,restartY+(transfer?25:27),15,C.muted)
       this.button('settings-restart',935,restartY-14,190,btnH,'重新开始游戏',()=>this.open('restart'),'gold')
       text(c,transfer?'进度自动保存在当前设备，也可通过上方导入导出跨设备同步。':'进度自动保存在当前设备。战斗进行中退出不会保存战场。',312,612,15,C.muted)
-      text(c,transfer?'指挥前线  /  网页存档版 0.1.0':'指挥前线  /  小程序版 0.1.0',312,644,13,C.muted)
+      text(c,transfer?'指临前线  /  网页存档版 0.1.0':'指临前线  /  小程序版 0.1.0',312,644,13,C.muted)
       if(typeof wx!=='undefined'&&wx.canFullscreen?.())this.button('settings-fullscreen',935,594,190,54,wx.isFullscreen()?'退出全屏':'进入全屏',()=>{
         wx.toggleFullscreen().catch(()=>this.notify('当前浏览器无法进入全屏，请在系统浏览器中打开'))
       },'accent')
@@ -7406,7 +7406,7 @@ function importSaveData(rawText){
   }
   let candidate=parsed
   if(parsed&&typeof parsed==='object'&&!Array.isArray(parsed)&&Object.hasOwn(parsed,'save')){
-    if(parsed.app!==undefined&&parsed.app!=='zhihuiqianxian')return {ok:false,message:'这不是《指挥前线》的存档文件'}
+    if(parsed.app!==undefined&&parsed.app!=='zhihuiqianxian'&&parsed.app!=='zhilinqianxian')return {ok:false,message:'这不是《指临前线》的存档文件'}
     candidate=parsed.save
   }
   if(!isSaveLikeObject(candidate))return {ok:false,message:'存档内容不完整或格式不正确，未覆盖当前进度'}

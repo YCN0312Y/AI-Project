@@ -849,7 +849,7 @@ export function importSaveData(rawText){
   }
   let candidate=parsed
   if(parsed&&typeof parsed==='object'&&!Array.isArray(parsed)&&Object.hasOwn(parsed,'save')){
-    if(parsed.app!==undefined&&parsed.app!=='zhihuiqianxian')return {ok:false,message:'这不是《指挥前线》的存档文件'}
+    if(parsed.app!==undefined&&parsed.app!=='zhihuiqianxian'&&parsed.app!=='zhilinqianxian')return {ok:false,message:'这不是《指临前线》的存档文件'}
     candidate=parsed.save
   }
   if(!isSaveLikeObject(candidate))return {ok:false,message:'存档内容不完整或格式不正确，未覆盖当前进度'}

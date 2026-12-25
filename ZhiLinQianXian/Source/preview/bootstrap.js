@@ -20,7 +20,7 @@ if (demo) {
     if (demo === 'command') {setFormation(save, 'platoon', 30); setFormation(save, 'platoon', 30)}
     wx.setStorageSync(SAVE_KEY, save)
   }
-  document.title = {merge:'三合一编制演示',command:'部队指挥演示',march:'地图行军演示',start:'开局选址演示'}[demo] + ' · 指挥前线'
+  document.title = {merge:'三合一编制演示',command:'部队指挥演示',march:'地图行军演示',start:'开局选址演示'}[demo] + ' · 指临前线'
 }
 
 function startGame() {

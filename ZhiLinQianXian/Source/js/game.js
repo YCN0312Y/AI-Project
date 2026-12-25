@@ -720,7 +720,7 @@ export class Game {
   }
   saveExportFilename(){
     const d=new Date(),pad=n=>String(n).padStart(2,'0')
-    return `指挥前线-存档-${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}.json`
+    return `指临前线-存档-${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}.json`
   }
   exportSave(){
     if(!this.saveTransfer){this.notify('当前版本不支持跨设备存档导出');return}
@@ -1405,7 +1405,7 @@ export class Game {
     const c=this.ctx,relocating=this.relocatingBase
     crest(c,67,51);title(c,relocating?'迁移根据地中心':'选择根据地中心',126,39,34)
     text(c,relocating?`当前根据地 ${mapBase(this.save).name} · 点击地图上任意无敌军据点选择新址。`:'点选任意无敌军据点，确认后建立你的根据地。',127,78,17,C.muted)
-    if(!relocating){title(c,'指挥前线',1190,45,38);text(c,'战  区  部  署',1194,79,14,C.gold,600)}
+    if(!relocating){title(c,'指临前线',1190,45,38);text(c,'战  区  部  署',1194,79,14,C.gold,600)}
     if(relocating)this.button('map-base-cancel',1190,26,200,46,'取消迁移',()=>{this.openWorldMap();this.mapSelected='base';this.open('base')},'light')
     text(c,selected?selected.name:'请选择一个据点',44,729,25,C.ink,700)
     if(!selected)text(c,'可放大查看据点名称和周边地形',44,767,17,C.muted)
@@ -2587,7 +2587,7 @@ export class Game {
     const heading=type==='result'&&this.battle?.raidId?'驻地防守结果':this.localVillage&&type==='base-armory'?mapLocation(this.localVillage,s).name+' · '+names[type]:names[type]
     const dispatchSite=type==='campaign-deploy'&&mapRegion(this.deploymentRegionId)
     const dispatchHint=dispatchSite?`${REGION_KINDS[dispatchSite.type]} · ${regionRecord(s,dispatchSite.id).enemies.length?regionRecord(s,dispatchSite.id).enemies.slice(0,3).map(u=>`${u.name} ${u.troops.toLocaleString()}人`).join(' / '):'无敌军，可直接派驻占领'}`:null
-    title(c,heading,312,179,32);text(c,dispatchHint||(type==='shop'?this.shopRestockLabel():type==='farm'?'军民同心 · 完工后按出工人数分粮':type==='recruitment'?'军民同心 · 暂停乡亲物资补给':'指挥前线  /  作战指挥部'),312,215,14,type==='shop'?C.gold:C.muted,500)
+    title(c,heading,312,179,32);text(c,dispatchHint||(type==='shop'?this.shopRestockLabel():type==='farm'?'军民同心 · 完工后按出工人数分粮':type==='recruitment'?'军民同心 · 暂停乡亲物资补给':'指临前线  /  作战指挥部'),312,215,14,type==='shop'?C.gold:C.muted,500)
     if(!['result','march-attack'].includes(type))this.button('close',1080,157,48,44,'×',()=>{
       if(type==='work-dispatch')this.returnWorkDispatch()
       else if(type==='work-config')this.modal='work-dispatch'
@@ -2676,7 +2676,7 @@ export class Game {
       text(c,'重新开始游戏',312,restartY,22,C.ink,700);text(c,'清空当前进度，重新选择根据地',312,restartY+(transfer?25:27),15,C.muted)
       this.button('settings-restart',935,restartY-14,190,btnH,'重新开始游戏',()=>this.open('restart'),'gold')
       text(c,transfer?'进度自动保存在当前设备，也可通过上方导入导出跨设备同步。':'进度自动保存在当前设备。战斗进行中退出不会保存战场。',312,612,15,C.muted)
-      text(c,transfer?'指挥前线  /  网页存档版 0.1.0':'指挥前线  /  小程序版 0.1.0',312,644,13,C.muted)
+      text(c,transfer?'指临前线  /  网页存档版 0.1.0':'指临前线  /  小程序版 0.1.0',312,644,13,C.muted)
       if(typeof wx!=='undefined'&&wx.canFullscreen?.())this.button('settings-fullscreen',935,594,190,54,wx.isFullscreen()?'退出全屏':'进入全屏',()=>{
         wx.toggleFullscreen().catch(()=>this.notify('当前浏览器无法进入全屏，请在系统浏览器中打开'))
       },'accent')

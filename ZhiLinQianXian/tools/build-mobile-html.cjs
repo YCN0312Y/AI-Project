@@ -77,6 +77,6 @@ let html = indexHtml
   .replace('<script src="preview/wx-shim.js"></script>', `<script>\n${safe(shim)}\n</script>`)
   .replace('<script type="module" src="preview/bootstrap.js"></script>', `<script>\n${safe(bundled)}\n</script>`);
 
-const outPath = path.join(projectRoot, '指挥前线-手机版.html');
+const outPath = path.join(projectRoot, '指临前线-手机版.html');
 fs.writeFileSync(outPath, html, 'utf8');
 console.log('Built:', outPath, Math.round(html.length / 1024) + 'KB');

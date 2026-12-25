@@ -62,7 +62,7 @@
     const previousFocus = document.activeElement;
     const code = String(options.code || '');
     const json = String(options.json || '');
-    const filename = String(options.filename || 'zhihuiqianxian-save.json');
+    const filename = String(options.filename || 'zhilinqianxian-save.json');
     const overlay = document.createElement('div');
     overlay.style.cssText = 'position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:16px;background:#08110cda;font-family:system-ui,"Microsoft YaHei",sans-serif;color:#e4e8d7';
     const box = document.createElement('div');
