@@ -18,7 +18,7 @@ function weaponPower(weapon){
   if(weapon===MELEE)return .55
   if(weapon.id==='machinegun')return (weapon.damagePerRound||.5)*1.4
   if(weapon.damagePerRound)return weapon.damagePerRound
-  if(weapon.id==='sniper')return (weapon.damage||4)*.45
+  if(weapon.id==='sniper')return (weapon.damage||4)*.62
   return (weapon.damage||3)*.5
 }
 function distanceFactor(distance,weapon){
@@ -887,7 +887,7 @@ export class CampaignBattle extends Battle {
     if(!attacker||!target||target.isGate)return false
     // 迫击炮曲射与手榴弹抛投可越过城墙和低矮建筑；城墙上的守军居高临下拥有对城内外的直接射界。
     const id=weapon?.id||weapon
-    if(id==='grenade'||id==='mortar'||weapon===GRENADE||attacker.onWall||target.onWall)return false
+    if(this.autoRaidExchange||id==='grenade'||id==='mortar'||weapon===GRENADE||attacker.onWall||target.onWall)return false
     if(!this.siege){
       return this.getNav().solids.some(r=>segmentIntersectsRect(attacker.x,attacker.y,target.x,target.y,r,0))
     }
@@ -961,14 +961,15 @@ export class CampaignBattle extends Battle {
     return det
   }
   maybeSplitEnemies(dt,alive,orders){
-    if(!this.arena.expanded||this.autoRaidExchange||!alive.length||this.enemies.length>=16)return
+    if(!this.arena.expanded||!alive.length||this.enemies.length>=16||this.autoRaidExchange)return
+    const maxSplits=this.raidId?1:2
     for(const enemy of [...this.enemies]){
-      if(enemy.hp<=0||enemy.isDetachment||(enemy.splitsDone||0)>=2)continue
+      if(enemy.hp<=0||enemy.isDetachment||(enemy.splitsDone||0)>=maxSplits)continue
       if(enemy.patrol&&enemy.patrol.mode!=='engaged')continue
       const target=enemy.patrol?orders.get(enemy):nearestEnemy(enemy,alive)
       if(!target)continue
       const dist=Math.hypot(target.x-enemy.x,target.y-enemy.y)
-      const engaged=dist<1050||enemy.hp<enemy.maxHp||this.siege
+      const engaged=dist<700||enemy.hp<enemy.maxHp||this.siege
       if(!engaged)continue
       if(enemy.splitCool===undefined)enemy.splitCool=2.4+((this.enemies.indexOf(enemy)%3)*.9)
       enemy.splitCool-=dt
@@ -1161,6 +1162,8 @@ export class CampaignBattle extends Battle {
     }
     const allCovers=this.siege?.buildings?[...this.covers,...this.siege.buildings]:this.covers
     let factor=coverReduction(allCovers,target.x,target.y)
+    // 无人自动应敌按驻地正面交火估算：双方均不依赖随机地图掩体或侧翼秒杀，我方守军仅保微弱主场防线减伤(8%)。
+    if(this.autoRaidExchange)return this.units.includes(target)?.92:1
     // 狙击枪擅长点杀掩体后目标，无视一半掩体减伤。
     if(weapon?.id==='sniper'&&factor<1)factor=1-(1-factor)*.5
     // 遭多方向夹击时掩体失效并受到 +40% 侧翼额外伤害。
@@ -1244,6 +1247,30 @@ export class CampaignBattle extends Battle {
       }
       if(this.bursts.length<32)this.bursts.push({kind:'grenade',fromX:unit.x,fromY:unit.y,x:target.x,y:target.y,life:.64,radius:GRENADE.splash,count})
     }
+  }
+  throwEnemyGrenades(enemy,alive){
+    if(!(this.enemyGrenades>0)||enemy.hp<=0||!alive.length)return false
+    const cooldown=GRENADE.interval*1.8
+    if(enemy.lastThrow!=null&&this.time-enemy.lastThrow+1e-8<cooldown)return false
+    const target=nearestEnemy(enemy,alive,GRENADE.range+1e-8)
+    if(!target)return false
+    const capacity=Math.max(1,Math.min(5,Math.floor(Math.ceil(enemy.hp)/(GRENADE.troopsPerThrow*3))))
+    const count=Math.min(this.enemyGrenades,capacity)
+    let damage=0
+    for(let i=0;i<count;i++){
+      damage+=GRENADE.minDamage+Math.floor(Math.random()*(GRENADE.maxDamage-GRENADE.minDamage+1))
+    }
+    this.enemyGrenades-=count
+    this.enemyGrenadesSpent=(this.enemyGrenadesSpent||0)+count
+    enemy.lastThrow=this.time
+    for(const unit of alive){
+      if(unit.hp>0&&Math.hypot(unit.x-target.x,unit.y-target.y)<=GRENADE.splash){
+        unit.hp=Math.max(0,unit.hp-damage*this.targetFactor(enemy,unit,'grenade'))
+        unit.suppression=Math.min(1,(unit.suppression||0)+.24)
+      }
+    }
+    if(this.bursts.length<32)this.bursts.push({kind:'grenade',hostile:true,fromX:enemy.x,fromY:enemy.y,x:target.x,y:target.y,life:.64,radius:GRENADE.splash,count})
+    return true
   }
   meleeTroops(unit){
     return unit.groups.reduce((count,group)=>count+(this.canFire(group)?0:group.troops),0)
@@ -1331,13 +1358,17 @@ export class CampaignBattle extends Battle {
     const siege=this.siege,nav=this.getNav(),obstacles=nav.obstacles,a=this.arena
     const aliveFriendlies=this.units.filter(unit=>unit.hp>0)
     const aliveEnemies=this.enemies.filter(enemy=>enemy.hp>0)
+    // 夹击角度与射线遮挡每隔 0.15 秒更新一次，避免 60fps 下重复做数千次射线检测拖慢手机帧率。
+    this.flankElapsed=(this.flankElapsed??.15)+dt
+    const checkFlank=this.flankElapsed>=.15
+    if(checkFlank)this.flankElapsed=0
     for(const unit of aliveFriendlies){
       unit.suppression=Math.max(0,(unit.suppression||0)-.22*dt)
-      unit.flanked=isFlankedBy(unit,this.garrison?aliveEnemies.filter(e=>!e.patrol||e.patrol.mode==='engaged'&&!this.shotBlocked(e,unit,'rifle')):aliveEnemies)
+      if(checkFlank)unit.flanked=isFlankedBy(unit,this.garrison?aliveEnemies.filter(e=>!e.patrol||e.patrol.mode==='engaged'&&!this.shotBlocked(e,unit,'rifle')):aliveEnemies)
     }
     for(const enemy of aliveEnemies){
       enemy.suppression=Math.max(0,(enemy.suppression||0)-.22*dt)
-      enemy.flanked=isFlankedBy(enemy,aliveFriendlies)
+      if(checkFlank)enemy.flanked=isFlankedBy(enemy,aliveFriendlies)
     }
     for (const unit of this.units) {
       if (unit.hp <= 0||this.mortarDeployed(unit)) continue
@@ -1381,11 +1412,20 @@ export class CampaignBattle extends Battle {
     this.spawn -= dt
     if (this.pending > 0 && this.spawn <= 0 && this.enemies.length < 40) {
       const spec=this.regionEnemyQueue?this.regionEnemyQueue.shift():enemyUnitSpec(this.level,this.wave,this.enemySequence++)
-      const sx=a.expanded?a.x+a.w-460:1340,sy=a.expanded?a.y+300+Math.random()*(a.h-600):195+Math.random()*380
-      const enemy={...spec,x:sx,y:sy,hp:spec.troops,maxHp:spec.troops,cool:.7 + Math.random()}
+      const sx=a.expanded?a.x+a.w-460:1340
+      let sy
+      if(this.raidId&&a.expanded){
+        // 敌袭部队沿进攻正面以中轴对称紧凑编队协同推进，避免零散分批送死。
+        const slot=this.raidSpawnIndex=(this.raidSpawnIndex||0)+1
+        const offset=[0,-135,135,-270,270][(slot-1)%5]
+        sy=clamp(a.y+a.h/2+offset,a.minY+160,a.maxY-160)
+      }else{
+        sy=a.expanded?a.y+300+Math.random()*(a.h-600):195+Math.random()*380
+      }
+      const enemy={...spec,x:sx,y:sy,hp:spec.troops,maxHp:spec.troops,cool:this.raidId?.25:.7 + Math.random()}
       if(this.garrison)this.startPatrol(enemy,this.enemySequence++)
       this.enemies.push(enemy)
-      this.pending--; this.spawn = Math.max(.45, 1.3 - this.wave * .045)
+      this.pending--; this.spawn = this.spawnInterval ?? Math.max(.45, 1.3 - this.wave * .045)
     }
     const contacts=this.garrison?this.guardContacts(this.units.filter(u=>u.hp>0)):null
     const openingExchange=this.autoRaidExchange?new Map(this.enemies.filter(enemy=>enemy.hp>0&&!enemy.hasFired).map(enemy=>[enemy,enemy.hp])):null
@@ -1427,10 +1467,12 @@ export class CampaignBattle extends Battle {
         if(enemy.onWall){
           this.moveWallGuard(enemy,target,dt,moveFactor)
         }else{
-          // 敌军分遣部队主动拉向侧翼包抄我军，母队保持正面推进；若视线被城墙或建筑挡住则主动机动找射界。
+          // 敌军分遣部队主动拉向侧翼包抄我军，母队保持正面推进；携带手榴弹的突击/分遣近战部队会逼近投弹；视线被挡则绕行找射界。
           let goalX=target.x,goalY=target.y
           const blockedLos=this.shotBlocked(enemy,target,weapon)
-          let shouldMove=movingOnly||distance>Math.min(330,weapon.range*.7)||blockedLos
+          const grenadeReady=this.enemyGrenades>0&&weapon.id!=='sniper'&&weapon.id!=='mortar'&&(enemy.lastThrow==null||this.time-enemy.lastThrow>=GRENADE.interval*1.8)&&(enemy.isDetachment||distance<=240)
+          const desiredDist=grenadeReady?GRENADE.range-14:Math.min(330,weapon.range*.7)
+          let shouldMove=movingOnly||distance>desiredDist||blockedLos
           if(enemy.flankGoal){
             if(Math.hypot(enemy.x-enemy.flankGoal.x,enemy.y-enemy.flankGoal.y)<45)enemy.flankGoal=null
             else{goalX=enemy.flankGoal.x;goalY=enemy.flankGoal.y;shouldMove=true}
@@ -1462,6 +1504,7 @@ export class CampaignBattle extends Battle {
           }
         }
       }
+      if(!movingOnly)this.throwEnemyGrenades(enemy,alive)
       enemy.cool-=dt*(1-(enemy.suppression||0)*.3)
       if(movingOnly||distance>=weapon.range+rangeBonus||enemy.cool>0&&!returnFire)continue
       // 严格射线遮挡判定：即使城门已攻破，城内外或城内地面单位仍不能穿过残余实体城墙与建筑射击。

@@ -53,7 +53,8 @@ export function commandMap(c,x,y,w,h,labels=true){
 }
 let controlGeometryKey='',controlGeometry
 export function controlRegions(c,sites,landmarks){
-  const key=JSON.stringify([sites,landmarks])
+  let key=String(landmarks.length)
+  for(const s of sites)key+=`|${s.id}:${s.x},${s.y}`
   if(key!==controlGeometryKey){controlGeometry=controlRegionGeometry(sites,undefined,landmarks);controlGeometryKey=key}
   // 同向复合路径只填一次：连接处不会颜色叠深，也不会出现内部边界。
   c.save();c.beginPath()
@@ -66,23 +67,30 @@ export function controlRegions(c,sites,landmarks){
   c.strokeStyle='#fb9272';c.lineWidth=4;c.lineCap='round';c.stroke();c.restore()
 }
 export function regionRoads(c,roads,location,view){
-  const visible=roads.flatMap(road=>{
+  const main=[],outskirts=[]
+  for(const road of roads){
     const from=location(road.from),to=road.end||location(road.to)
     if(view){
       const [x1,y1,x2,y2]=road.controls,margin=10
       if(Math.max(from.x,to.x,x1,x2)<view.x-margin||Math.min(from.x,to.x,x1,x2)>view.x+view.w+margin||
-         Math.max(from.y,to.y,y1,y2)<view.y-margin||Math.min(from.y,to.y,y1,y2)>view.y+view.h+margin)return []
+         Math.max(from.y,to.y,y1,y2)<view.y-margin||Math.min(from.y,to.y,y1,y2)>view.y+view.h+margin)continue
     }
-    return [{road,from,to}]
-  })
+    ;(road.outskirts?outskirts:main).push({road,from,to})
+  }
+  if(!main.length&&!outskirts.length)return
   c.save();c.lineCap='round';c.lineJoin='round'
-  // 分层绘制全部道路，让乡道交汇处保持连续。
+  // 分层批量绘制道路，避免逐段 stroke 造成大量 Canvas 状态开销。
   for(const [color,width] of [['#18261c',14],['#856d49',10],['#c6ad78',5]]){
-    c.strokeStyle=color;c.lineWidth=width
-    for(const {road,from,to} of visible){
-      c.lineWidth=road.outskirts?width*.7:width
-      c.beginPath();c.moveTo(from.x,from.y)
-      c.bezierCurveTo(...road.controls,to.x,to.y);c.stroke()
+    c.strokeStyle=color
+    if(main.length){
+      c.lineWidth=width;c.beginPath()
+      for(const {road,from,to} of main){c.moveTo(from.x,from.y);c.bezierCurveTo(...road.controls,to.x,to.y)}
+      c.stroke()
+    }
+    if(outskirts.length){
+      c.lineWidth=width*.7;c.beginPath()
+      for(const {road,from,to} of outskirts){c.moveTo(from.x,from.y);c.bezierCurveTo(...road.controls,to.x,to.y)}
+      c.stroke()
     }
   }
   c.restore()

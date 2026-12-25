@@ -164,17 +164,9 @@ function wildRidge(c,x,y,s,seed){
   else crag(c,x+s*.68,y+s*.20,s*.22,1-seed)
 }
 
-export function baseRegionMap(c,bounds,landmarks,territories,view,zoom){
-  const {x,y,w,h}=bounds,detail=zoom>=.23
-  if(relief===undefined)relief=buildRelief()
-  if(relief)c.drawImage(relief,x,y,w,h)
-  else tint(c,x,y,w,h,'#415e4a','#284b40')
-  c.save();c.beginPath();c.rect(x,y,w,h);c.clip()
-  const left=view.x-300,top=view.y-300,right=view.x+view.w+300,bottom=view.y+view.h+300
-  const step=detail?200:800
-  for(let i=Math.ceil(left/step)*step;i<right;i+=step)line(c,i,top,i,bottom,'#e5e7bc1a',1/zoom)
-  for(let j=Math.ceil(top/step)*step;j<bottom;j+=step)line(c,left,j,right,j,'#e5e7bc1a',1/zoom)
-  controlRegions(c,territories,landmarks)
+const isCompactDevice=()=>typeof window!=='undefined'&&(Math.min(window.innerWidth||9999,window.innerHeight||9999)<=520||!!window.matchMedia?.('(pointer: coarse)').matches)
+let worldDecorCache=null,worldDecorKey=''
+function paintWorldDecor(c,bounds,landmarks,left,top,right,bottom,detail,zoom){
   const nearLandmark=(px,py,pad)=>landmarks.some(s=>Math.abs(s.x-px)<pad&&Math.abs(s.y-py)<pad)
   // 荒野连绵山丘与岩峰（大尺度地貌，避开据点与农田，缩小视角也清晰可见）
   if(zoom>=.15){
@@ -194,7 +186,6 @@ export function baseRegionMap(c,bounds,landmarks,territories,view,zoom){
       if(seed<.24){
         for(let k=0;k<4;k++)pine(c,px+Math.sin(k*4+seed*19)*43,py+k*14,31+noise(i,j+k)*48,k%2?'#547f54':'#67895b')
       }else if(seed<.40){
-        // 散落石头与乱石堆
         if(nearLandmark(px,py,95))continue
         const count=2+Math.floor(noise(i+7,j+3)*3)
         for(let k=0;k<count;k++){
@@ -202,11 +193,9 @@ export function baseRegionMap(c,bounds,landmarks,territories,view,zoom){
           boulder(c,px+Math.cos(k*2.3+seed*9)*28,py+Math.sin(k*2.3+seed*9)*16,10+s2*13,s2)
         }
       }else if(seed<.52){
-        // 突兀岩块与石坡
         if(nearLandmark(px,py,115))continue
         crag(c,px,py,24+noise(i+19,j)*22,noise(j+7,i))
       }else if(seed<.63){
-        // 小土丘与碎石小山包
         if(nearLandmark(px,py,140))continue
         lowHill(c,px,py,34+noise(i+31,j+5)*20,noise(i,j+17))
       }else if(seed<.77){
@@ -236,6 +225,49 @@ export function baseRegionMap(c,bounds,landmarks,territories,view,zoom){
       }
     }else if(type==='river')stream(c,a,b,detail)
   }
+}
+function getWorldDecorCache(bounds,landmarks){
+  const key=`${bounds.x},${bounds.y},${bounds.w},${bounds.h}:${landmarks.length}`
+  if(worldDecorCache&&worldDecorKey===key)return worldDecorCache
+  const scale=isCompactDevice()?.28:.35
+  const cw=Math.max(1,Math.round(bounds.w*scale)),ch=Math.max(1,Math.round(bounds.h*scale))
+  const surface=typeof OffscreenCanvas==='function'?new OffscreenCanvas(cw,ch):globalThis.document?.createElement?.('canvas')
+  if(!surface?.getContext)return null
+  surface.width=cw;surface.height=ch
+  const layer=surface.getContext('2d')
+  if(!layer)return null
+  layer.scale(scale,scale);layer.translate(-bounds.x,-bounds.y)
+  paintWorldDecor(layer,bounds,landmarks,bounds.x,bounds.y,bounds.x+bounds.w,bounds.y+bounds.h,true,1)
+  worldDecorCache={surface,scale};worldDecorKey=key
+  return worldDecorCache
+}
+
+export function baseRegionMap(c,bounds,landmarks,territories,view,zoom){
+  const {x,y,w,h}=bounds,detail=zoom>=.23
+  if(relief===undefined)relief=buildRelief()
+  if(relief)c.drawImage(relief,x,y,w,h)
+  else tint(c,x,y,w,h,'#415e4a','#284b40')
+  c.save();c.beginPath();c.rect(x,y,w,h);c.clip()
+  const left=view.x-300,top=view.y-300,right=view.x+view.w+300,bottom=view.y+view.h+300
+  const step=detail?200:800
+  c.strokeStyle='#e5e7bc1a';c.lineWidth=1/zoom;c.beginPath()
+  for(let i=Math.ceil(left/step)*step;i<right;i+=step){c.moveTo(i,top);c.lineTo(i,bottom)}
+  for(let j=Math.ceil(top/step)*step;j<bottom;j+=step){c.moveTo(left,j);c.lineTo(right,j)}
+  c.stroke()
+  controlRegions(c,territories,landmarks)
+  const cached=getWorldDecorCache(bounds,landmarks)
+  if(cached){
+    // 仅裁剪绘制当前视野范围内的预渲染地貌，避免每帧重绘数千棵树与岩石。
+    const vx0=Math.max(x,view.x-40),vy0=Math.max(y,view.y-40)
+    const vx1=Math.min(x+w,view.x+view.w+40),vy1=Math.min(y+h,view.y+view.h+40)
+    if(vx1>vx0&&vy1>vy0){
+      const sx=(vx0-x)*cached.scale,sy=(vy0-y)*cached.scale
+      const sw=(vx1-vx0)*cached.scale,sh=(vy1-vy0)*cached.scale
+      c.drawImage(cached.surface,sx,sy,sw,sh,vx0,vy0,vx1-vx0,vy1-vy0)
+    }
+  }else{
+    paintWorldDecor(c,bounds,landmarks,left,top,right,bottom,detail,zoom)
+  }
   c.restore()
   box(c,x,y,w,h,null,0,'#c6b379')
 }
@@ -248,12 +280,12 @@ export function villageFields(c,fields,activeFields,zoom){
     for(let i=0;i<3;i++){
       const a=x+5+i*61
       box(c,a,y+5,57,f.h-10,working?'#bd9846':['#80914c','#a29b55','#859b52'][i],2)
-      if(zoom<.23)continue
+      if(zoom<.32)continue
       for(let k=0;k<6;k++){
         const b=y+13+k*15
         line(c,a+2,b,a+55,b,'#3a4a28ad',4)
         line(c,a+2,b-3,a+55,b-3,'#d9d388a8',2)
-        for(let stem=6;stem<55;stem+=12)line(c,a+stem,b,a+stem+5,b-7,'#cad575',2)
+        if(zoom>=.45)for(let stem=6;stem<55;stem+=12)line(c,a+stem,b,a+stem+5,b-7,'#cad575',2)
       }
     }
   }
@@ -284,35 +316,51 @@ function house(c,x,y,s,roof){
   for(let i=0;i<3;i++)line(c,-7+i*6,-30,-14+i*7,-22,'#ffdda063',1)
   c.restore()
 }
-export function siteArt(c,type,color,selected,eligible){
-  const main=type==='base',city=type==='city',r=main?37:city?30:24
+function hqRedStarBadge(c,x,y,r=16){
+  c.save();c.translate(x,y)
+  circle(c,0,2,r+1.5,'#091512cc')
+  circle(c,0,0,r,'#8e241b')
+  circle(c,0,0,r-1.5,'#f4cb66')
+  circle(c,0,0,r-4,'#fff2c7')
+  ring(c,0,0,r-4,'#b98a2f',1)
+  star(c,0,0,r*.66,'#d9261e')
+  star(c,0,0,r*.32,'#ff6652')
+  c.restore()
+}
+export function siteArt(c,type,color,selected,eligible,terrainType=type){
+  const main=type==='base',artType=main?(terrainType&&terrainType!=='base'?terrainType:'village'):type
+  const city=artType==='city',r=main?37:type==='city'?30:24
   if(selected||eligible){
     ring(c,0,0,r+5,selected?'#fff3ac':'#ffe28b',selected?3:1.5)
     if(selected)brackets(c,-r-9,-r-9,(r+9)*2,(r+9)*2,'#fff4c2')
   }
   circle(c,0,3,r+2,'#0d211f99');circle(c,0,0,r+1,'#132421')
-  ring(c,0,0,r-1,color,2)
-  if(main||city||type==='village'){
-    if(main||city){
-      c.save();c.scale(r/35,r/35)
-      house(c,0,-1,1,'#c55137')
-      house(c,-24,11,.63,'#ac5438');house(c,24,11,.63,'#ac5438')
-      box(c,-29,-1,58,21,'#b58053',1,'#33251d')
-      box(c,-28,0,56,5,'#e5b970')
-      for(let k=-27;k<28;k+=10)box(c,k,-5,6,6,'#efcf8a')
-      box(c,-7,7,14,14,'#342921',6);box(c,-7,15,14,6,'#342921')
-      star(c,0,-12,6,'#ae3426')
-      c.restore()
-    }else{
-      house(c,10,6,.65,'#ad5c37');house(c,-6,13,.83,'#ce7840')
-    }
-  }else if(type==='mountain'){
+  ring(c,0,0,r-1,color,main?2.5:2)
+  if(main)ring(c,0,0,r-4.5,'#f4cb6688',1)
+  c.save()
+  if(city){
+    c.scale(r/35,r/35)
+    house(c,0,-1,1,'#c55137')
+    house(c,-24,11,.63,'#ac5438');house(c,24,11,.63,'#ac5438')
+    box(c,-29,-1,58,21,'#b58053',1,'#33251d')
+    box(c,-28,0,56,5,'#e5b970')
+    for(let k=-27;k<28;k+=10)box(c,k,-5,6,6,'#efcf8a')
+    box(c,-7,7,14,14,'#342921',6);box(c,-7,15,14,6,'#342921')
+    star(c,0,-12,6,'#ae3426')
+  }else if(artType==='village'){
+    if(main)c.scale(1.18,1.18)
+    house(c,10,6,.65,'#ad5c37');house(c,-6,13,.83,'#ce7840')
+  }else if(artType==='mountain'){
+    if(main)c.scale(1.18,1.18)
     peak(c,-7,4,19);peak(c,9,9,16)
-  }else if(type==='forest'){
+  }else if(artType==='forest'){
+    if(main)c.scale(1.14,1.14)
     pine(c,10,12,25,'#96c961');pine(c,-10,12,25,'#73bd69');pine(c,0,17,35,'#b0d971')
   }else{
-    icon(c,'river',0,1,29,color)
+    icon(c,'river',0,1,main?34:29,main?'#4da8c9':color)
   }
+  c.restore()
+  if(main)hqRedStarBadge(c,25,-23,15.5)
 }
 
 export function overviewPin(c,site,color,owner,selected,eligible,picking){
@@ -330,6 +378,7 @@ export function overviewPin(c,site,color,owner,selected,eligible,picking){
     const r=base?46:city?32:25
     circle(c,0,0,r+6,'#132d26')
     circle(c,0,0,r,picking?(owner==='neutral'?'#748575':owner==='enemy'?'#548bc1':'#da6956'):color)
+    if(base)hqRedStarBadge(c,0,0,30)
     if(!picking)text(c,site.name,0,55,21,color,700,'center')
   }
 }
@@ -424,11 +473,11 @@ export function title(c,value,x,y,size){
   c.textAlign='left';c.textBaseline='middle';c.fillStyle=C.ink;c.fillText(value,x,y)
 }
 export function buttonFace(c,x,y,w,h,style){
-  const accent=style==='accent',gold=style==='gold'
-  const [a,b,edge]=accent?['#f5d491','#d6a763','#ffe6aa']:gold?['#9b5436','#773a27','#e29567']:style==='dark'?['#385449','#253f37','#708473']:['#2a423c','#203530','#536b5e']
+  const accent=style==='accent',gold=style==='gold',active=style==='active'
+  const [a,b,edge]=accent?['#f5d491','#d6a763','#ffe6aa']:active?['#4a7d58','#2f5c3e','#92d19e']:gold?['#9b5436','#773a27','#e29567']:style==='dark'?['#385449','#253f37','#708473']:['#2a423c','#203530','#536b5e']
   box(c,x,y+2,w,h,'#06110f66',5)
   tint(c,x,y,w,h,a,b,5,edge)
-  line(c,x+5,y+1.5,x+w-5,y+1.5,accent?'#fff6d4ad':'#ffffff13')
+  line(c,x+5,y+1.5,x+w-5,y+1.5,accent?'#fff6d4ad':active?'#c9f3d280':'#ffffff13')
   return accent?'#2c281e':C.ink
 }
 export function modalFrame(c){
@@ -684,8 +733,8 @@ function coverShield(c,sx,y,scale=1){
   poly(c,[[sx,y-10*scale],[sx+9*scale,y-7*scale],[sx+7*scale,y+3*scale],[sx,y+11*scale]],'#6da39d')
 }
 export function siegeCovers(c,covers){
+  // 静态攻城掩体建筑已在 cityCache 的 paintCity 中一次性烘培，每帧仅绘制轻量的盾牌图标。
   for(const cover of covers||[]){
-    if(!cover.existingArt)fieldPosition(c,cover)
     if(!cover.labelHasShield)coverShield(c,cover.x,cover.y,.85)
   }
 }
@@ -693,16 +742,19 @@ function fieldBackdrop(c,terrain,arena,covers){
   const {w,h}=arena
   let surface=fieldCache.get(covers)
   if(!surface){
-    const bitmap=typeof OffscreenCanvas==='function'?new OffscreenCanvas(w,h):globalThis.document?.createElement?.('canvas')
-    if(bitmap){bitmap.width=w;bitmap.height=h}
+    const scale=isCompactDevice()?.55:.85
+    const bw=Math.max(1,Math.round(w*scale)),bh=Math.max(1,Math.round(h*scale))
+    const bitmap=typeof OffscreenCanvas==='function'?new OffscreenCanvas(bw,bh):globalThis.document?.createElement?.('canvas')
+    if(bitmap){bitmap.width=bw;bitmap.height=bh}
     const layer=bitmap?.getContext?.('2d')
     if(layer){
+      layer.scale(scale,scale)
       paintField(layer,terrain,covers)
       surface=bitmap
       fieldCache.set(covers,surface)
     }
   }
-  if(surface)c.drawImage(surface,0,0,w,h)
+  if(surface)c.drawImage(surface,0,0,surface.width,surface.height,0,0,w,h)
   else paintField(c,terrain,covers)
   // 标识在原画布上绘制，缩放时地名仍然清晰。标识中心也是可直接点选的掩体点。
   for(const {x,y,label} of covers){
@@ -1338,6 +1390,7 @@ function paintCity(c,siege,left,top,width,height,covers=[]){
   text(c,'北郊迂回阵地',cx-260,ct-180,15,'rgba(226,219,184,.40)',600,'center')
   text(c,'南郊迂回阵地',cx-260,cb+180,15,'rgba(226,219,184,.40)',600,'center')
   if(hasMoat)text(c,'护城河',cl-mg-mw/2,ct+120,13,'rgba(170,218,232,.55)',600,'center')
+  for(const cover of covers||[])if(!cover.existingArt)fieldPosition(c,cover)
 }
 const cityCache=new WeakMap()
 export function battleGround(c,left,width,terrain=null,siege=null,arena=null,covers=null){
@@ -1351,19 +1404,22 @@ export function battleGround(c,left,width,terrain=null,siege=null,arena=null,cov
   c.save()
   c.beginPath();c.rect(left,top,width,height);c.clip()
   if(siege){
-    // 静态街区只绘制一次，城门与耐久条需逐帧更新。
+    // 静态街区与外围工事只烘培一次，城门与耐久条逐帧更新；移动端按比例降采样降低显存与填充率开销。
     let surface=cityCache.get(siege)
     if(!surface){
-      const bitmap=typeof OffscreenCanvas==='function'?new OffscreenCanvas(width,height):globalThis.document?.createElement?.('canvas')
-      if(bitmap){bitmap.width=width;bitmap.height=height}
+      const scale=isCompactDevice()?.55:.85
+      const bw=Math.max(1,Math.round(width*scale)),bh=Math.max(1,Math.round(height*scale))
+      const bitmap=typeof OffscreenCanvas==='function'?new OffscreenCanvas(bw,bh):globalThis.document?.createElement?.('canvas')
+      if(bitmap){bitmap.width=bw;bitmap.height=bh}
       const layer=bitmap?.getContext?.('2d')
       if(layer){
+        layer.scale(scale,scale);layer.translate(-left,-top)
         paintCity(layer,siege,left,top,width,height,covers)
         surface=bitmap
         cityCache.set(siege,surface)
       }
     }
-    if(surface)c.drawImage(surface,left,top)
+    if(surface)c.drawImage(surface,0,0,surface.width,surface.height,left,top,width,height)
     else paintCity(c,siege,left,top,width,height,covers)
     for(const gate of siege.gates)drawSiegeGate(c,gate,siege)
     c.restore()

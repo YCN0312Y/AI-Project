@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {freshSave,setFormation,normalizeSave,removeFormation,mergeFormations,baseForces} from '../js/state.js'
 import {MAP_BASE,MAP_SITES,MAP_FIELDS,MAP_REGIONS,MAP_ROADS,MAP_REGION_ROADS,fitCamera,mapBase,mapRegion} from '../js/world-map.js'
-import {startMarch,startGarrisonTransfer,startRetreatMarch,startRecallMarch,findRetreatSite,RETREAT_PRIORITY,advanceMarches,marchPosition,marchPositionAt,marchUnitPositions,MARCH_COLUMN_SPACING,routeLength,normalizeMarches,MARCH_SPEED} from '../js/marching.js'
+import {startMarch,startGarrisonTransfer,startRetreatMarch,startRecallMarch,marchOriginInfo,previewMarchReroute,rerouteMarch,returnMarchToOrigin,findRetreatSite,RETREAT_PRIORITY,advanceMarches,marchPosition,marchPositionAt,marchUnitPositions,MARCH_COLUMN_SPACING,routeLength,normalizeMarches,MARCH_SPEED} from '../js/marching.js'
 import {formationActivity,startFarming} from '../js/base.js'
 import {villageUnits,stationTroops} from '../js/villages.js'
 import {occupyRegion,regionUnits,regionOwner,regionEnemyTroops} from '../js/regions.js'
@@ -347,4 +347,132 @@ test('撤退目标严格按 1村庄 > 2树林 > 3河流 > 4山地 > 5城池 优�
     assert.equal(chosen.type,type,`应按顺序优先撤往 ${type}`)
     sAll.mapRegions[pickedByType[type].id].enemies=[{name:'敌1班',type:'squad',weapon:'rifle',troops:10}]
   }
+})
+
+test('行军途中可修改目的地（村庄、敌占据点、根据地），从当前位置沿路改道且刷新保留',()=>{
+  const s=setup(),before=structuredClone(s)
+  const start=startMarch(s,'village',1,[1,2]);assert(start.ok)
+  advanceMarches(s,2.5)
+  const midPos=marchPosition(start.order)
+  assert.notDeepEqual(midPos,{x:MAP_BASE.x,y:MAP_BASE.y})
+  // 拒绝改成同一目的地
+  assert.equal(rerouteMarch(s,start.order.id,'village',1).ok,false)
+  // 改道前往 2 号村庄
+  const rerouted=rerouteMarch(s,start.order.id,'village',2)
+  assert(rerouted.ok,rerouted.message)
+  assert.equal(start.order.kind,'village');assert.equal(start.order.targetId,2)
+  assert.equal(start.order.travelled,0)
+  near(marchPosition(start.order).x,midPos.x);near(marchPosition(start.order).y,midPos.y)
+  advanceMarches(s,1)
+  const loaded=normalizeSave(structuredClone(s))
+  assert.deepEqual(loaded,s)
+  advanceMarches(loaded,10000)
+  assert.equal(loaded.marchingOrders.length,0)
+  assert.deepEqual(villageUnits(loaded,2).map(u=>u.id),[1,2])
+  assert.equal(villageUnits(loaded,1).length,0)
+  assert.equal(loaded.troops,before.troops);assert.deepEqual(loaded.weaponCounts,before.weaponCounts)
+
+  // 行军途中改道前往敌占据点，抵达后进入 awaiting-battle
+  const s2=setup(),enemySite=MAP_REGIONS.find(r=>regionEnemyTroops(s2,r.id)>0)
+  const m2=startMarch(s2,'village',1,[1]);assert(m2.ok)
+  advanceMarches(s2,1.5)
+  const rEnemy=rerouteMarch(s2,m2.order.id,'region',enemySite.id)
+  assert(rEnemy.ok,rEnemy.message)
+  assert.equal(m2.order.kind,'region');assert.equal(m2.order.targetId,enemySite.id)
+  advanceMarches(s2,10000)
+  assert.equal(m2.order.status,'awaiting-battle')
+
+  // 行军途中改道返回根据地中心，抵达后回到总部待命
+  const s3=setup(),m3=startMarch(s3,'village',3,[1]);assert(m3.ok)
+  advanceMarches(s3,1.5)
+  const rBase=rerouteMarch(s3,m3.order.id,'base','base')
+  assert(rBase.ok,rBase.message)
+  assert.equal(m3.order.kind,'base')
+  advanceMarches(s3,10000)
+  assert.equal(s3.marchingOrders.length,0)
+  assert(baseForces(s3).units.some(u=>u.id===1))
+})
+
+test('行军途中可返回原本驻地：原驻军恢复驻防、原撤回可中途取消、原驻地沦陷自动改道总部',()=>{
+  // 场景 A：转移驻地途中折返，沿原路返回并在抵达后恢复原驻防
+  const s=setup()
+  assert(stationTroops(s,1,[1]).ok)
+  const t=startGarrisonTransfer(s,1,1,2);assert(t.ok)
+  assert.equal(t.order.originId,1);assert.equal(t.order.originStationed,true)
+  advanceMarches(s,2)
+  const mid=marchPosition(t.order)
+  const back=returnMarchToOrigin(s,t.order.id)
+  assert(back.ok,back.message)
+  assert.equal(t.order.kind,'village');assert.equal(t.order.targetId,1)
+  near(marchPosition(t.order).x,mid.x);near(marchPosition(t.order).y,mid.y)
+  // 已在返程途中不允许重复触发
+  assert.equal(returnMarchToOrigin(s,t.order.id).ok,false)
+  const loaded=normalizeSave(structuredClone(s))
+  assert.deepEqual(loaded,s)
+  advanceMarches(loaded,10000)
+  assert.equal(loaded.marchingOrders.length,0)
+  assert.deepEqual(villageUnits(loaded,1).map(u=>u.id),[1])
+  assert.equal(villageUnits(loaded,2).length,0)
+
+  // 场景 B：点击「撤回总部」后反悔，中途点击「返回原本驻地」回到原据点重新驻防
+  const s2=setup(),site=MAP_REGIONS.find(r=>!r.enemyTroops&&r.id!==mapBase(s2).roadId&&r.villageId!==s2.baseVillageId)
+  assert(occupyRegion(s2,site.id,[2]).ok)
+  const rec=startRecallMarch(s2,site.id,2);assert(rec.ok&&rec.order)
+  advanceMarches(s2,1.5)
+  const backSite=returnMarchToOrigin(s2,rec.order.id)
+  assert(backSite.ok,backSite.message)
+  advanceMarches(s2,10000)
+  assert.equal(s2.marchingOrders.length,0)
+  assert.deepEqual(regionUnits(s2,site.id).map(u=>u.id),[2])
+
+  // 场景 C：原驻地在中途被敌军占领时，返回原本驻地自动改道撤回根据地中心
+  const s3=setup()
+  assert(stationTroops(s3,1,[1]).ok)
+  const t3=startGarrisonTransfer(s3,1,1,2);assert(t3.ok)
+  advanceMarches(s3,1.5)
+  s3.mapRegions[1].enemies=[{name:'敌1班',type:'squad',weapon:'rifle',troops:10}]
+  const info3=marchOriginInfo(s3,t3.order)
+  assert.equal(info3.fallbackToBase,true)
+  const backBase=returnMarchToOrigin(s3,t3.order.id)
+  assert(backBase.ok&&backBase.fallbackToBase)
+  assert.equal(t3.order.kind,'base')
+  advanceMarches(s3,10000)
+  assert.equal(s3.marchingOrders.length,0)
+  assert(baseForces(s3).units.some(u=>u.id===1))
+})
+
+test('大地图点击行军部队可打开行军调度，支持修改目的地与返回原本驻地',()=>{
+  const s=setup()
+  assert(stationTroops(s,1,[1]).ok)
+  const t=startGarrisonTransfer(s,1,1,2);assert(t.ok)
+  advanceMarches(s,1.5)
+  const g=game(s)
+  fitCamera(g.mapCamera)
+  g.buttons=[];g.drawMapMarches()
+  const marchBtn=g.buttons.find(b=>b.id==='map-march-'+t.order.id)
+  assert(marchBtn,'大地图行军部队应注册可点击热区')
+  marchBtn.fn()
+  assert.equal(g.modal,'march-control')
+
+  // 点「修改目的地」进入大地图选点，再选 3 号村庄确认改道
+  g.buttons=[];g.drawModal()
+  assert(g.buttons.some(b=>b.id==='march-control-return'))
+  assert(g.buttons.some(b=>b.id==='march-control-reroute'))
+  g.buttons.find(b=>b.id==='march-control-reroute').fn()
+  assert.equal(g.modal,null);assert.equal(g.marchReroute?.orderId,t.order.id)
+  g.selectMarchRerouteTarget(MAP_SITES[2],false)
+  assert.equal(g.modal,'march-reroute')
+  g.buttons=[];g.drawModal()
+  g.buttons.find(b=>b.id==='march-reroute-confirm').fn()
+  assert.equal(g.modal,null);assert.equal(g.marchReroute,null)
+  assert.equal(t.order.targetId,3)
+
+  // 再次点开行军调度并点「返回原本驻地」
+  g.openMarchControl(t.order.id)
+  g.buttons=[];g.drawModal()
+  g.buttons.find(b=>b.id==='march-control-return').fn()
+  assert.equal(g.modal,null)
+  assert.equal(t.order.kind,'village');assert.equal(t.order.targetId,1)
+  advanceMarches(g.save,10000)
+  assert.deepEqual(villageUnits(g.save,1).map(u=>u.id),[1])
 })

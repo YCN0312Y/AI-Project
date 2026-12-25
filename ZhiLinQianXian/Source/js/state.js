@@ -19,14 +19,14 @@ export const SAVE_PASSPHRASE_MAX = 32
 export const BASE_RESERVE_ACTOR_ID='base-reserve'
 const FORMATION_NUMBER_VERSION=1
 export const FORMATION_TYPES = [
-  {id:'squad',name:'班',min:7,max:12,attackDamage:.55,frontage:12},
-  {id:'platoon',name:'排',min:25,max:40,attackDamage:1.4,frontage:40},
-  {id:'company',name:'连',min:100,max:150,attackDamage:4.2,frontage:100},
-  {id:'battalion',name:'营',min:400,max:1000,attackDamage:18,frontage:220},
-  {id:'regiment',name:'团',min:1000,max:3000,attackDamage:48,frontage:420},
-  {id:'brigade',name:'旅',min:3000,max:6000,attackDamage:95,frontage:650},
-  {id:'division',name:'师',min:8000,max:15000,attackDamage:210,frontage:950},
-  {id:'army',name:'军',min:30000,max:80000,attackDamage:580,frontage:1400},
+  {id:'squad',name:'班',min:7,max:12,attackDamage:.38,frontage:12},
+  {id:'platoon',name:'排',min:25,max:40,attackDamage:1.15,frontage:40},
+  {id:'company',name:'连',min:100,max:150,attackDamage:4,frontage:100},
+  {id:'battalion',name:'营',min:400,max:1000,attackDamage:20,frontage:220},
+  {id:'regiment',name:'团',min:1000,max:3000,attackDamage:54,frontage:420},
+  {id:'brigade',name:'旅',min:3000,max:6000,attackDamage:112,frontage:650},
+  {id:'division',name:'师',min:8000,max:15000,attackDamage:260,frontage:950},
+  {id:'army',name:'军',min:30000,max:80000,attackDamage:800,frontage:1400},
 ]
 // 驻军分出的部队带上级称呼：1排-1班、1连-1排-1班。
 export const formationName = unit => `${unit.splitPrefix?unit.splitPrefix+'-':''}${unit.number??unit.id}${FORMATION_TYPES.find(v=>v.id===unit.type).name}`
