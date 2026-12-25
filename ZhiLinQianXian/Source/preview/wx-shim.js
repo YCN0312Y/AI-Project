@@ -57,6 +57,116 @@
     });
     if(options.editable){input.focus();input.select()}else confirm.focus();
   }
+  function openSaveExport(options = {}) {
+    if (modal) return;
+    const previousFocus = document.activeElement;
+    const code = String(options.code || '');
+    const json = String(options.json || '');
+    const filename = String(options.filename || 'zhihuiqianxian-save.json');
+    const overlay = document.createElement('div');
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:16px;background:#08110cda;font-family:system-ui,"Microsoft YaHei",sans-serif;color:#e4e8d7';
+    const box = document.createElement('div');
+    box.setAttribute('role', 'dialog');box.setAttribute('aria-modal', 'true');box.setAttribute('aria-labelledby', 'save-export-title');
+    box.style.cssText = 'width:540px;max-width:100%;max-height:100%;overflow:auto;padding:22px;background:#1a251e;border:1px solid #b0c881;box-shadow:0 18px 70px #0008;box-sizing:border-box';
+    const title = document.createElement('h2');title.id = 'save-export-title';title.textContent = '导出存档';title.style.cssText = 'font-size:21px;margin:0 0 10px';
+    const desc = document.createElement('p');desc.textContent = '复制下方存档码发到微信或备忘录，或下载 .json 文件；在另一台设备的「设置 → 导入存档」中即可恢复进度。';desc.style.cssText = 'font-size:14px;line-height:1.5;margin:0 0 14px;color:#b8c3b2';
+    const area = document.createElement('textarea');
+    area.readOnly = true;area.rows = 5;area.spellcheck = false;area.value = code;area.setAttribute('aria-label', '存档码');
+    area.style.cssText = 'display:block;box-sizing:border-box;width:100%;resize:vertical;border:1px solid #758b60;border-radius:2px;background:#101813;color:#eef3e2;padding:10px;font:13px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace;word-break:break-all;outline-color:#b0c881';
+    area.addEventListener('click', () => area.select());
+    const status = document.createElement('p');status.setAttribute('aria-live', 'polite');status.style.cssText = 'font-size:14px;min-height:20px;margin:10px 0 16px;color:#b0c881';
+    const actions = document.createElement('div');actions.style.cssText = 'display:flex;flex-wrap:wrap;gap:10px';
+    const copyBtn = document.createElement('button');copyBtn.type = 'button';copyBtn.textContent = '一键复制存档码';
+    const downloadBtn = document.createElement('button');downloadBtn.type = 'button';downloadBtn.textContent = '下载 .json 文件';
+    const closeBtn = document.createElement('button');closeBtn.type = 'button';closeBtn.textContent = '关闭';
+    for (const btn of [copyBtn, downloadBtn, closeBtn]) btn.style.cssText = 'flex:1 1 140px;min-height:44px;padding:0 12px;border:1px solid #758b60;border-radius:2px;color:#eef3e2;background:#29372b;font:600 15px system-ui;cursor:pointer';
+    copyBtn.style.background = '#546c3c';downloadBtn.style.background = '#384c35';
+    const close = () => {overlay.remove();modal = null;if (previousFocus?.isConnected) previousFocus.focus?.()};
+    copyBtn.addEventListener('click', async () => {
+      let copied = false;
+      try {if (navigator.clipboard?.writeText) {await navigator.clipboard.writeText(code);copied = true}} catch {}
+      if (!copied) {
+        try {area.focus();area.select();area.setSelectionRange(0, code.length);copied = document.execCommand('copy')} catch {}
+      }
+      status.style.color = copied ? '#b0c881' : '#dfaa76';
+      status.textContent = copied ? '存档码已复制！可直接粘贴到微信、备忘录或另一台设备。' : '浏览器限制自动复制，请长按上方输入框手动全选复制。';
+    });
+    downloadBtn.addEventListener('click', () => {
+      try {
+        const blob = new Blob([json], {type: 'application/json;charset=utf-8'});
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');link.href = url;link.download = filename;
+        document.body.appendChild(link);link.click();link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        status.style.color = '#b0c881';status.textContent = `已触发下载：${filename}`;
+      } catch {
+        status.style.color = '#dfaa76';status.textContent = '当前浏览器不支持直接下载文件，请使用上方「一键复制存档码」。';
+      }
+    });
+    closeBtn.addEventListener('click', close);
+    overlay.addEventListener('click', e => {if (e.target === overlay) close()});
+    overlay.addEventListener('keydown', e => {if (e.key === 'Escape') {e.preventDefault();close()}});
+    actions.append(copyBtn, downloadBtn, closeBtn);
+    box.append(title, desc, area, status, actions);overlay.appendChild(box);document.body.appendChild(overlay);modal = overlay;
+    copyBtn.focus();
+  }
+  function openSaveImport(options = {}) {
+    if (modal) return;
+    const previousFocus = document.activeElement;
+    const overlay = document.createElement('div');
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:16px;background:#08110cda;font-family:system-ui,"Microsoft YaHei",sans-serif;color:#e4e8d7';
+    const form = document.createElement('form');
+    form.setAttribute('role', 'dialog');form.setAttribute('aria-modal', 'true');form.setAttribute('aria-labelledby', 'save-import-title');
+    form.style.cssText = 'width:540px;max-width:100%;max-height:100%;overflow:auto;padding:22px;background:#1a251e;border:1px solid #b0c881;box-shadow:0 18px 70px #0008;box-sizing:border-box';
+    const title = document.createElement('h2');title.id = 'save-import-title';title.textContent = '导入存档';title.style.cssText = 'font-size:21px;margin:0 0 10px';
+    const desc = document.createElement('p');desc.textContent = '粘贴另一台设备导出的存档码（ZLQX1:...），或选择 .json 存档文件。导入成功后将覆盖当前设备的进度。';desc.style.cssText = 'font-size:14px;line-height:1.5;margin:0 0 12px;color:#b8c3b2';
+    const fileRow = document.createElement('div');fileRow.style.cssText = 'display:flex;align-items:center;gap:10px;margin:0 0 12px';
+    const fileInput = document.createElement('input');fileInput.type = 'file';fileInput.accept = '.json,.txt,application/json,text/plain';fileInput.style.display = 'none';
+    const fileBtn = document.createElement('button');fileBtn.type = 'button';fileBtn.textContent = '从 .json 文件读取';
+    fileBtn.style.cssText = 'min-height:38px;padding:0 14px;border:1px solid #758b60;border-radius:2px;color:#eef3e2;background:#29372b;font:600 14px system-ui;cursor:pointer';
+    const fileHint = document.createElement('span');fileHint.textContent = '也可直接在下方粘贴存档码';fileHint.style.cssText = 'font-size:13px;color:#93a18f';
+    fileRow.append(fileBtn, fileHint, fileInput);
+    const area = document.createElement('textarea');
+    area.rows = 5;area.spellcheck = false;area.placeholder = '在此粘贴 ZLQX1:... 存档码或 .json 存档内容';area.setAttribute('aria-label', '存档码或 JSON 内容');
+    area.style.cssText = 'display:block;box-sizing:border-box;width:100%;resize:vertical;border:1px solid #758b60;border-radius:2px;background:#101813;color:#eef3e2;padding:10px;font:13px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace;word-break:break-all;outline-color:#b0c881';
+    const feedback = document.createElement('p');feedback.setAttribute('aria-live', 'polite');feedback.style.cssText = 'font-size:14px;min-height:20px;margin:10px 0 16px;color:#dfaa76';
+    const actions = document.createElement('div');actions.style.cssText = 'display:flex;gap:12px';
+    const cancel = document.createElement('button');cancel.type = 'button';cancel.textContent = '取消';
+    const confirm = document.createElement('button');confirm.type = 'submit';confirm.textContent = '确认导入';
+    for (const btn of [cancel, confirm]) btn.style.cssText = 'flex:1;min-height:46px;border:1px solid #758b60;border-radius:2px;color:#eef3e2;background:#29372b;font:600 16px system-ui;cursor:pointer';
+    confirm.style.background = '#546c3c';
+    const close = () => {overlay.remove();modal = null;if (previousFocus?.isConnected) previousFocus.focus?.()};
+    fileBtn.addEventListener('click', () => {fileInput.value = '';fileInput.click()});
+    fileInput.addEventListener('change', () => {
+      const file = fileInput.files?.[0];if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        area.value = String(reader.result || '');
+        feedback.style.color = '#b0c881';
+        feedback.textContent = `已读取文件：${file.name}，点击「确认导入」即可覆盖当前进度。`;
+      };
+      reader.onerror = () => {
+        feedback.style.color = '#dfaa76';
+        feedback.textContent = '读取文件失败，请重试或直接粘贴存档码。';
+      };
+      reader.readAsText(file, 'utf-8');
+    });
+    area.addEventListener('input', () => {feedback.textContent = ''});
+    cancel.addEventListener('click', close);
+    overlay.addEventListener('click', e => {if (e.target === overlay) close()});
+    overlay.addEventListener('keydown', e => {if (e.key === 'Escape') {e.preventDefault();close()}});
+    form.addEventListener('submit', e => {
+      e.preventDefault();
+      const result = options.onImport?.(area.value);
+      if (result?.ok) {close();return}
+      feedback.style.color = '#dfaa76';
+      feedback.textContent = result?.message || '导入失败，请检查存档码或文件内容。';
+      area.focus();
+    });
+    actions.append(cancel, confirm);
+    form.append(title, desc, fileRow, area, feedback, actions);overlay.appendChild(form);document.body.appendChild(overlay);modal = overlay;
+    area.focus();
+  }
   const safeAreaProbe=document.createElement('div');
   safeAreaProbe.style.cssText='position:fixed;width:0;height:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px)';
   document.body.append(safeAreaProbe);
@@ -126,6 +236,8 @@
       };
     },
     showModal,
+    openSaveExport,
+    openSaveImport,
   };
   const hide = () => {pointers.clear();emit('cancel',{touches:[],changedTouches:[]});emit('hide')};
   document.addEventListener('visibilitychange',()=>{if(document.hidden)hide();else emit('show')});

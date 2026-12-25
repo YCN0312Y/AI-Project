@@ -24,7 +24,7 @@ if (demo) {
 }
 
 function startGame() {
-  const game = new Game({applyRequestedRiceSupply:local&&!demo})
+  const game = new Game({applyRequestedRiceSupply:local&&!demo,saveTransfer:true})
   if (demo === 'merge') game.open('formation')
   if (demo === 'command') game.open('campaign')
   if (local && params.has('debug')) window.game = game

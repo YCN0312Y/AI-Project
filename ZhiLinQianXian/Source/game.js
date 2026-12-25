@@ -1,2 +1,2 @@
 import { Game } from './js/game.js'
-new Game()
+new Game({ saveTransfer: false })

@@ -61,6 +61,116 @@
     });
     if(options.editable){input.focus();input.select()}else confirm.focus();
   }
+  function openSaveExport(options = {}) {
+    if (modal) return;
+    const previousFocus = document.activeElement;
+    const code = String(options.code || '');
+    const json = String(options.json || '');
+    const filename = String(options.filename || 'zhihuiqianxian-save.json');
+    const overlay = document.createElement('div');
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:16px;background:#08110cda;font-family:system-ui,"Microsoft YaHei",sans-serif;color:#e4e8d7';
+    const box = document.createElement('div');
+    box.setAttribute('role', 'dialog');box.setAttribute('aria-modal', 'true');box.setAttribute('aria-labelledby', 'save-export-title');
+    box.style.cssText = 'width:540px;max-width:100%;max-height:100%;overflow:auto;padding:22px;background:#1a251e;border:1px solid #b0c881;box-shadow:0 18px 70px #0008;box-sizing:border-box';
+    const title = document.createElement('h2');title.id = 'save-export-title';title.textContent = '导出存档';title.style.cssText = 'font-size:21px;margin:0 0 10px';
+    const desc = document.createElement('p');desc.textContent = '复制下方存档码发到微信或备忘录，或下载 .json 文件；在另一台设备的「设置 → 导入存档」中即可恢复进度。';desc.style.cssText = 'font-size:14px;line-height:1.5;margin:0 0 14px;color:#b8c3b2';
+    const area = document.createElement('textarea');
+    area.readOnly = true;area.rows = 5;area.spellcheck = false;area.value = code;area.setAttribute('aria-label', '存档码');
+    area.style.cssText = 'display:block;box-sizing:border-box;width:100%;resize:vertical;border:1px solid #758b60;border-radius:2px;background:#101813;color:#eef3e2;padding:10px;font:13px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace;word-break:break-all;outline-color:#b0c881';
+    area.addEventListener('click', () => area.select());
+    const status = document.createElement('p');status.setAttribute('aria-live', 'polite');status.style.cssText = 'font-size:14px;min-height:20px;margin:10px 0 16px;color:#b0c881';
+    const actions = document.createElement('div');actions.style.cssText = 'display:flex;flex-wrap:wrap;gap:10px';
+    const copyBtn = document.createElement('button');copyBtn.type = 'button';copyBtn.textContent = '一键复制存档码';
+    const downloadBtn = document.createElement('button');downloadBtn.type = 'button';downloadBtn.textContent = '下载 .json 文件';
+    const closeBtn = document.createElement('button');closeBtn.type = 'button';closeBtn.textContent = '关闭';
+    for (const btn of [copyBtn, downloadBtn, closeBtn]) btn.style.cssText = 'flex:1 1 140px;min-height:44px;padding:0 12px;border:1px solid #758b60;border-radius:2px;color:#eef3e2;background:#29372b;font:600 15px system-ui;cursor:pointer';
+    copyBtn.style.background = '#546c3c';downloadBtn.style.background = '#384c35';
+    const close = () => {overlay.remove();modal = null;if (previousFocus?.isConnected) previousFocus.focus?.()};
+    copyBtn.addEventListener('click', async () => {
+      let copied = false;
+      try {if (navigator.clipboard?.writeText) {await navigator.clipboard.writeText(code);copied = true}} catch {}
+      if (!copied) {
+        try {area.focus();area.select();area.setSelectionRange(0, code.length);copied = document.execCommand('copy')} catch {}
+      }
+      status.style.color = copied ? '#b0c881' : '#dfaa76';
+      status.textContent = copied ? '存档码已复制！可直接粘贴到微信、备忘录或另一台设备。' : '浏览器限制自动复制，请长按上方输入框手动全选复制。';
+    });
+    downloadBtn.addEventListener('click', () => {
+      try {
+        const blob = new Blob([json], {type: 'application/json;charset=utf-8'});
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');link.href = url;link.download = filename;
+        document.body.appendChild(link);link.click();link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        status.style.color = '#b0c881';status.textContent = `已触发下载：${filename}`;
+      } catch {
+        status.style.color = '#dfaa76';status.textContent = '当前浏览器不支持直接下载文件，请使用上方「一键复制存档码」。';
+      }
+    });
+    closeBtn.addEventListener('click', close);
+    overlay.addEventListener('click', e => {if (e.target === overlay) close()});
+    overlay.addEventListener('keydown', e => {if (e.key === 'Escape') {e.preventDefault();close()}});
+    actions.append(copyBtn, downloadBtn, closeBtn);
+    box.append(title, desc, area, status, actions);overlay.appendChild(box);document.body.appendChild(overlay);modal = overlay;
+    copyBtn.focus();
+  }
+  function openSaveImport(options = {}) {
+    if (modal) return;
+    const previousFocus = document.activeElement;
+    const overlay = document.createElement('div');
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:16px;background:#08110cda;font-family:system-ui,"Microsoft YaHei",sans-serif;color:#e4e8d7';
+    const form = document.createElement('form');
+    form.setAttribute('role', 'dialog');form.setAttribute('aria-modal', 'true');form.setAttribute('aria-labelledby', 'save-import-title');
+    form.style.cssText = 'width:540px;max-width:100%;max-height:100%;overflow:auto;padding:22px;background:#1a251e;border:1px solid #b0c881;box-shadow:0 18px 70px #0008;box-sizing:border-box';
+    const title = document.createElement('h2');title.id = 'save-import-title';title.textContent = '导入存档';title.style.cssText = 'font-size:21px;margin:0 0 10px';
+    const desc = document.createElement('p');desc.textContent = '粘贴另一台设备导出的存档码（ZLQX1:...），或选择 .json 存档文件。导入成功后将覆盖当前设备的进度。';desc.style.cssText = 'font-size:14px;line-height:1.5;margin:0 0 12px;color:#b8c3b2';
+    const fileRow = document.createElement('div');fileRow.style.cssText = 'display:flex;align-items:center;gap:10px;margin:0 0 12px';
+    const fileInput = document.createElement('input');fileInput.type = 'file';fileInput.accept = '.json,.txt,application/json,text/plain';fileInput.style.display = 'none';
+    const fileBtn = document.createElement('button');fileBtn.type = 'button';fileBtn.textContent = '从 .json 文件读取';
+    fileBtn.style.cssText = 'min-height:38px;padding:0 14px;border:1px solid #758b60;border-radius:2px;color:#eef3e2;background:#29372b;font:600 14px system-ui;cursor:pointer';
+    const fileHint = document.createElement('span');fileHint.textContent = '也可直接在下方粘贴存档码';fileHint.style.cssText = 'font-size:13px;color:#93a18f';
+    fileRow.append(fileBtn, fileHint, fileInput);
+    const area = document.createElement('textarea');
+    area.rows = 5;area.spellcheck = false;area.placeholder = '在此粘贴 ZLQX1:... 存档码或 .json 存档内容';area.setAttribute('aria-label', '存档码或 JSON 内容');
+    area.style.cssText = 'display:block;box-sizing:border-box;width:100%;resize:vertical;border:1px solid #758b60;border-radius:2px;background:#101813;color:#eef3e2;padding:10px;font:13px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace;word-break:break-all;outline-color:#b0c881';
+    const feedback = document.createElement('p');feedback.setAttribute('aria-live', 'polite');feedback.style.cssText = 'font-size:14px;min-height:20px;margin:10px 0 16px;color:#dfaa76';
+    const actions = document.createElement('div');actions.style.cssText = 'display:flex;gap:12px';
+    const cancel = document.createElement('button');cancel.type = 'button';cancel.textContent = '取消';
+    const confirm = document.createElement('button');confirm.type = 'submit';confirm.textContent = '确认导入';
+    for (const btn of [cancel, confirm]) btn.style.cssText = 'flex:1;min-height:46px;border:1px solid #758b60;border-radius:2px;color:#eef3e2;background:#29372b;font:600 16px system-ui;cursor:pointer';
+    confirm.style.background = '#546c3c';
+    const close = () => {overlay.remove();modal = null;if (previousFocus?.isConnected) previousFocus.focus?.()};
+    fileBtn.addEventListener('click', () => {fileInput.value = '';fileInput.click()});
+    fileInput.addEventListener('change', () => {
+      const file = fileInput.files?.[0];if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        area.value = String(reader.result || '');
+        feedback.style.color = '#b0c881';
+        feedback.textContent = `已读取文件：${file.name}，点击「确认导入」即可覆盖当前进度。`;
+      };
+      reader.onerror = () => {
+        feedback.style.color = '#dfaa76';
+        feedback.textContent = '读取文件失败，请重试或直接粘贴存档码。';
+      };
+      reader.readAsText(file, 'utf-8');
+    });
+    area.addEventListener('input', () => {feedback.textContent = ''});
+    cancel.addEventListener('click', close);
+    overlay.addEventListener('click', e => {if (e.target === overlay) close()});
+    overlay.addEventListener('keydown', e => {if (e.key === 'Escape') {e.preventDefault();close()}});
+    form.addEventListener('submit', e => {
+      e.preventDefault();
+      const result = options.onImport?.(area.value);
+      if (result?.ok) {close();return}
+      feedback.style.color = '#dfaa76';
+      feedback.textContent = result?.message || '导入失败，请检查存档码或文件内容。';
+      area.focus();
+    });
+    actions.append(cancel, confirm);
+    form.append(title, desc, fileRow, area, feedback, actions);overlay.appendChild(form);document.body.appendChild(overlay);modal = overlay;
+    area.focus();
+  }
   const safeAreaProbe=document.createElement('div');
   safeAreaProbe.style.cssText='position:fixed;width:0;height:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px)';
   document.body.append(safeAreaProbe);
@@ -130,6 +240,8 @@
       };
     },
     showModal,
+    openSaveExport,
+    openSaveImport,
   };
   const hide = () => {pointers.clear();emit('cancel',{touches:[],changedTouches:[]});emit('hide')};
   document.addEventListener('visibilitychange',()=>{if(document.hidden)hide();else emit('show')});
@@ -169,7 +281,7 @@ if (demo) {
 }
 
 function startGame() {
-  const game = new Game({applyRequestedRiceSupply:local&&!demo})
+  const game = new Game({applyRequestedRiceSupply:local&&!demo,saveTransfer:true})
   if (demo === 'merge') game.open('formation')
   if (demo === 'command') game.open('campaign')
   if (local && params.has('debug')) window.game = game
@@ -186,7 +298,7 @@ if (location.origin === 'http://localhost:8136' && !demo) {
 
 };
 __mods["js/game.js"]=function(__exp,__req,__bind){
-let C, box, text, line, circle, icon, tank, poly, brackets, weaponArt, weaponPlate, coverArt, regionRoads;__bind('js/art.js',m=>{C=m.C;box=m.box;text=m.text;line=m.line;circle=m.circle;icon=m.icon;tank=m.tank;poly=m.poly;brackets=m.brackets;weaponArt=m.weaponArt;weaponPlate=m.weaponPlate;coverArt=m.coverArt;regionRoads=m.regionRoads;});let supplyArt, supplyPlate;__bind('js/supply-art.js',m=>{supplyArt=m.supplyArt;supplyPlate=m.supplyPlate;});let coverAt;__bind('js/covers.js',m=>{coverAt=m.coverAt;});let baseRegionMap, villageFields, mapFlag, siteArt, overviewPin, plate, compass, atlasMargins, mapFrame, crest, title, buttonFace, modalFrame, battleGround, siegeCovers, siegeLabels, tacticalMarker, UNIT_COLORS;__bind('js/atlas.js',m=>{baseRegionMap=m.baseRegionMap;villageFields=m.villageFields;mapFlag=m.mapFlag;siteArt=m.siteArt;overviewPin=m.overviewPin;plate=m.plate;compass=m.compass;atlasMargins=m.atlasMargins;mapFrame=m.mapFrame;crest=m.crest;title=m.title;buttonFace=m.buttonFace;modalFrame=m.modalFrame;battleGround=m.battleGround;siegeCovers=m.siegeCovers;siegeLabels=m.siegeLabels;tacticalMarker=m.tacticalMarker;UNIT_COLORS=m.UNIT_COLORS;});let REGION_ZOOM, MAP_BOUNDS, MAP_VIEW, MAP_LOCAL_VILLAGES, MAP_REGIONS, MAP_REGION_ROADS, REGION_KINDS, MAP_TERRAIN_STYLES, MAP_FLAG_COLORS, mapBase, mapBaseSite, mapRegion, mapVillage, MAP_ROADS, MAP_TRAILS, MAP_FIELDS, mapField, mapLocation, mapMarkerScale, createCamera, mapToScreen, screenToMap, anchorCamera, zoomCamera, panCamera, fitCamera, focusCamera, constrainCamera;__bind('js/world-map.js',m=>{REGION_ZOOM=m.REGION_ZOOM;MAP_BOUNDS=m.MAP_BOUNDS;MAP_VIEW=m.MAP_VIEW;MAP_LOCAL_VILLAGES=m.MAP_LOCAL_VILLAGES;MAP_REGIONS=m.MAP_REGIONS;MAP_REGION_ROADS=m.MAP_REGION_ROADS;REGION_KINDS=m.REGION_KINDS;MAP_TERRAIN_STYLES=m.MAP_TERRAIN_STYLES;MAP_FLAG_COLORS=m.MAP_FLAG_COLORS;mapBase=m.mapBase;mapBaseSite=m.mapBaseSite;mapRegion=m.mapRegion;mapVillage=m.mapVillage;MAP_ROADS=m.MAP_ROADS;MAP_TRAILS=m.MAP_TRAILS;MAP_FIELDS=m.MAP_FIELDS;mapField=m.mapField;mapLocation=m.mapLocation;mapMarkerScale=m.mapMarkerScale;createCamera=m.createCamera;mapToScreen=m.mapToScreen;screenToMap=m.screenToMap;anchorCamera=m.anchorCamera;zoomCamera=m.zoomCamera;panCamera=m.panCamera;fitCamera=m.fitCamera;focusCamera=m.focusCamera;constrainCamera=m.constrainCamera;});let regionRecord, regionUnits, regionLocalUnits, regionEnemyTroops, regionOwner, regionDispatch, occupyRegion, recallRegion, resolveRegionBattle;__bind('js/regions.js',m=>{regionRecord=m.regionRecord;regionUnits=m.regionUnits;regionLocalUnits=m.regionLocalUnits;regionEnemyTroops=m.regionEnemyTroops;regionOwner=m.regionOwner;regionDispatch=m.regionDispatch;occupyRegion=m.occupyRegion;recallRegion=m.recallRegion;resolveRegionBattle=m.resolveRegionBattle;});let startMarch, startGarrisonTransfer, advanceMarches, marchPosition, marchUnitPositions, marchTarget, marchRegionId, routeLength, MARCH_SPEED;__bind('js/marching.js',m=>{startMarch=m.startMarch;startGarrisonTransfer=m.startGarrisonTransfer;advanceMarches=m.advanceMarches;marchPosition=m.marchPosition;marchUnitPositions=m.marchUnitPositions;marchTarget=m.marchTarget;marchRegionId=m.marchRegionId;routeLength=m.routeLength;MARCH_SPEED=m.MARCH_SPEED;});let farmTravelPosition, farmRouteLength, FARM_TRAVEL_SPEED;__bind('js/farm-travel.js',m=>{farmTravelPosition=m.farmTravelPosition;farmRouteLength=m.farmRouteLength;FARM_TRAVEL_SPEED=m.FARM_TRAVEL_SPEED;});let SAVE_KEY, MODES, GOODS, MISSIONS, FORMATION_TYPES, normalizeSave, formation, baseForces, unitName, lineageRows, formationRoots, formationPool, formationParent, previewFormationMerge, mergeFormations, unmergeFormation, formationResources, autoFormationWeapons, formationMinimum, validateFormation, setFormation, removeFormation, garrisonSplitTypes, splitGarrisonUnit, purchase, purchaseWeapon, claim, settle, applyBattleLosses, applyWarehouseFoodAdjustment, applyRequestedRiceSupply;__bind('js/state.js',m=>{SAVE_KEY=m.SAVE_KEY;MODES=m.MODES;GOODS=m.GOODS;MISSIONS=m.MISSIONS;FORMATION_TYPES=m.FORMATION_TYPES;normalizeSave=m.normalizeSave;formation=m.formation;baseForces=m.baseForces;unitName=m.formationName;lineageRows=m.lineageRows;formationRoots=m.formationRoots;formationPool=m.formationPool;formationParent=m.formationParent;previewFormationMerge=m.previewFormationMerge;mergeFormations=m.mergeFormations;unmergeFormation=m.unmergeFormation;formationResources=m.formationResources;autoFormationWeapons=m.autoFormationWeapons;formationMinimum=m.formationMinimum;validateFormation=m.validateFormation;setFormation=m.setFormation;removeFormation=m.removeFormation;garrisonSplitTypes=m.garrisonSplitTypes;splitGarrisonUnit=m.splitGarrisonUnit;purchase=m.purchase;purchaseWeapon=m.purchaseWeapon;claim=m.claim;settle=m.settle;applyBattleLosses=m.applyBattleLosses;applyWarehouseFoodAdjustment=m.applyWarehouseFoodAdjustment;applyRequestedRiceSupply=m.applyRequestedRiceSupply;});let WEAPONS, weaponById;__bind('js/weapons.js',m=>{WEAPONS=m.WEAPONS;weaponById=m.weaponById;});let Battle;__bind('js/battle.js',m=>{Battle=m.Battle;});let CampaignBattle, campaignDeployment, combatGroups;__bind('js/campaign.js',m=>{CampaignBattle=m.CampaignBattle;campaignDeployment=m.campaignDeployment;combatGroups=m.combatGroups;});let reinforcementCapacity, reinforcementWeapons, validateReinforcement, reinforceFormation, formationEditActivity, rejoinFormation, syncIdleBranches, formationOccupancy, BASE_RESERVE_ACTOR_ID;__bind('js/state.js',m=>{reinforcementCapacity=m.reinforcementCapacity;reinforcementWeapons=m.reinforcementWeapons;validateReinforcement=m.validateReinforcement;reinforceFormation=m.reinforceFormation;formationEditActivity=m.formationEditActivity;rejoinFormation=m.rejoinFormation;syncIdleBranches=m.syncIdleBranches;formationOccupancy=m.formationOccupancy;BASE_RESERVE_ACTOR_ID=m.BASE_RESERVE_ACTOR_ID;});let createNewGameSave, chooseStartingBase, baseRelocationError, relocateBase, missionProgress;__bind('js/state.js',m=>{createNewGameSave=m.createNewGameSave;chooseStartingBase=m.chooseStartingBase;baseRelocationError=m.baseRelocationError;relocateBase=m.relocateBase;missionProgress=m.missionProgress;});let FOODS, FISH, DISHES, RECRUITMENT, RATIONS, foodStock, rationStock, mealCost, recruitmentInterval, validateDonation, mobilizationStatus, donationTaste, validateCooking, cookDish, hungerStatus, recruitmentFoodCost, mobilizationRecord, mobilizationSites, migrateVillageMobilization, serveMealNow, enableAllVillageMobilization, setAllVillagesMobilizing, donateAllVillages;__bind('js/logistics.js',m=>{FOODS=m.FOODS;FISH=m.FISH;DISHES=m.DISHES;RECRUITMENT=m.RECRUITMENT;RATIONS=m.RATIONS;foodStock=m.foodStock;rationStock=m.rationStock;mealCost=m.mealCost;recruitmentInterval=m.recruitmentInterval;validateDonation=m.validateDonation;mobilizationStatus=m.mobilizationStatus;donationTaste=m.donationTaste;validateCooking=m.validateCooking;cookDish=m.cookDish;hungerStatus=m.hungerStatus;recruitmentFoodCost=m.recruitmentFoodCost;mobilizationRecord=m.mobilizationRecord;mobilizationSites=m.mobilizationSites;migrateVillageMobilization=m.migrateVillageMobilization;serveMealNow=m.serveMealNow;enableAllVillageMobilization=m.enableAllVillageMobilization;setAllVillagesMobilizing=m.setAllVillagesMobilizing;donateAllVillages=m.donateAllVillages;});let stationTroops, recallGarrison, placeVillageFacility, removeVillageFacility, armoryTransferError, transferArmory, armorySiteIds, isArmorySite, armoryLocalUnits, villageUnits, villageLocalUnits, villageOfFormation, villageName, isVillage, villageControlled, villageEnemyTroops, villageRegionId, controlledVillages, ARMORY_LIMIT, ARMORY_BUILD_COST, ARMORY_DISMANTLE_REFUND, missingArmoryMaterials;__bind('js/villages.js',m=>{stationTroops=m.stationTroops;recallGarrison=m.recallGarrison;placeVillageFacility=m.placeVillageFacility;removeVillageFacility=m.removeVillageFacility;armoryTransferError=m.armoryTransferError;transferArmory=m.transferArmory;armorySiteIds=m.armorySiteIds;isArmorySite=m.isArmorySite;armoryLocalUnits=m.armoryLocalUnits;villageUnits=m.villageUnits;villageLocalUnits=m.villageLocalUnits;villageOfFormation=m.villageOfFormation;villageName=m.villageName;isVillage=m.isVillage;villageControlled=m.villageControlled;villageEnemyTroops=m.villageEnemyTroops;villageRegionId=m.villageRegionId;controlledVillages=m.controlledVillages;ARMORY_LIMIT=m.ARMORY_LIMIT;ARMORY_BUILD_COST=m.ARMORY_BUILD_COST;ARMORY_DISMANTLE_REFUND=m.ARMORY_DISMANTLE_REFUND;missingArmoryMaterials=m.missingArmoryMaterials;});let availableWorkforce, dutyTypes, DUTY_TYPES, PROJECT_UNIT_LIMIT, taskWorkersFrom;__bind('js/workforce.js',m=>{availableWorkforce=m.availableWorkforce;dutyTypes=m.dutyTypes;DUTY_TYPES=m.DUTY_TYPES;PROJECT_UNIT_LIMIT=m.PROJECT_UNIT_LIMIT;taskWorkersFrom=m.taskWorkersFrom;});let populationRule, villagePopulation;__bind('js/population.js',m=>{populationRule=m.populationRule;villagePopulation=m.villagePopulation;});let syncShop, purchaseQuote, shopAvailable, shopSells;__bind('js/shop.js',m=>{syncShop=m.syncShop;purchaseQuote=m.purchaseQuote;shopAvailable=m.shopAvailable;shopSells=m.shopSells;});let FARM, fieldCooldown, CROPS, helpHarvestYield, farmWorkers, farmTasks, farmTaskAt, farmLocalUnits, farmReserveAvailable, startFarming, cancelFarming, formationActivity, activityLabel, assignFormations, releaseFormations;__bind('js/base.js',m=>{FARM=m.FARM;fieldCooldown=m.fieldCooldown;CROPS=m.CROPS;helpHarvestYield=m.helpHarvestYield;farmWorkers=m.farmWorkers;farmTasks=m.farmTasks;farmTaskAt=m.farmTaskAt;farmLocalUnits=m.farmLocalUnits;farmReserveAvailable=m.farmReserveAvailable;startFarming=m.startFarming;cancelFarming=m.cancelFarming;formationActivity=m.formationActivity;activityLabel=m.activityLabel;assignFormations=m.assignFormations;releaseFormations=m.releaseFormations;});let advanceEconomy;__bind('js/economy.js',m=>{advanceEconomy=m.advanceEconomy;});let PRODUCTS, FACILITY_INTERVAL, armoryTaskKey, facilityRunning, productionInventory, productionCapacity, productionMaterialLimit, startProduction, recallFacility;__bind('js/facilities.js',m=>{PRODUCTS=m.PRODUCTS;FACILITY_INTERVAL=m.FACILITY_INTERVAL;armoryTaskKey=m.armoryTaskKey;facilityRunning=m.facilityRunning;productionInventory=m.productionInventory;productionCapacity=m.productionCapacity;productionMaterialLimit=m.productionMaterialLimit;startProduction=m.startProduction;recallFacility=m.recallFacility;});let MATERIALS, MATERIAL_LIMIT, GATHER_INTERVAL, gatheringOptions, gatheringName, gatheringStock, gatheringEntries, availableGatheringUnits, startGathering, stopGathering;__bind('js/gathering.js',m=>{MATERIALS=m.MATERIALS;MATERIAL_LIMIT=m.MATERIAL_LIMIT;GATHER_INTERVAL=m.GATHER_INTERVAL;gatheringOptions=m.gatheringOptions;gatheringName=m.gatheringName;gatheringStock=m.gatheringStock;gatheringEntries=m.gatheringEntries;availableGatheringUnits=m.availableGatheringUnits;startGathering=m.startGathering;stopGathering=m.stopGathering;});let RAID_ALERT_LIMIT, advanceRaids, advanceEnemyOccupation, raidSite, raidOrigin, raidApproaching, raidMarch, raidInterception, raidReportStatus, raidRepelled, raidDeployment, raidDefenders, assignRaidDefenders, makeRaidBattle, autoDefendRaid, settleRaid, finishRaid;__bind('js/raids.js',m=>{RAID_ALERT_LIMIT=m.RAID_ALERT_LIMIT;advanceRaids=m.advanceRaids;advanceEnemyOccupation=m.advanceEnemyOccupation;raidSite=m.raidSite;raidOrigin=m.raidOrigin;raidApproaching=m.raidApproaching;raidMarch=m.raidMarch;raidInterception=m.raidInterception;raidReportStatus=m.raidReportStatus;raidRepelled=m.raidRepelled;raidDeployment=m.raidDeployment;raidDefenders=m.raidDefenders;assignRaidDefenders=m.assignRaidDefenders;makeRaidBattle=m.makeRaidBattle;autoDefendRaid=m.autoDefendRaid;settleRaid=m.settleRaid;finishRaid=m.finishRaid;});let initMusic, setMusicEnabled, setMusicPaused, updateMusic, unlockMusic, pumpMusic;__bind('js/music.js',m=>{initMusic=m.initMusic;setMusicEnabled=m.setMusicEnabled;setMusicPaused=m.setMusicPaused;updateMusic=m.updateMusic;unlockMusic=m.unlockMusic;pumpMusic=m.pumpMusic;});const inside=(p,b)=>p.x>=b.x&&p.x<=b.x+b.w&&p.y>=b.y&&p.y<=b.y+b.h
+let C, box, text, line, circle, icon, tank, poly, brackets, weaponArt, weaponPlate, coverArt, regionRoads;__bind('js/art.js',m=>{C=m.C;box=m.box;text=m.text;line=m.line;circle=m.circle;icon=m.icon;tank=m.tank;poly=m.poly;brackets=m.brackets;weaponArt=m.weaponArt;weaponPlate=m.weaponPlate;coverArt=m.coverArt;regionRoads=m.regionRoads;});let supplyArt, supplyPlate;__bind('js/supply-art.js',m=>{supplyArt=m.supplyArt;supplyPlate=m.supplyPlate;});let coverAt;__bind('js/covers.js',m=>{coverAt=m.coverAt;});let baseRegionMap, villageFields, mapFlag, siteArt, overviewPin, plate, compass, atlasMargins, mapFrame, crest, title, buttonFace, modalFrame, battleGround, siegeCovers, siegeLabels, tacticalMarker, UNIT_COLORS;__bind('js/atlas.js',m=>{baseRegionMap=m.baseRegionMap;villageFields=m.villageFields;mapFlag=m.mapFlag;siteArt=m.siteArt;overviewPin=m.overviewPin;plate=m.plate;compass=m.compass;atlasMargins=m.atlasMargins;mapFrame=m.mapFrame;crest=m.crest;title=m.title;buttonFace=m.buttonFace;modalFrame=m.modalFrame;battleGround=m.battleGround;siegeCovers=m.siegeCovers;siegeLabels=m.siegeLabels;tacticalMarker=m.tacticalMarker;UNIT_COLORS=m.UNIT_COLORS;});let REGION_ZOOM, MAP_BOUNDS, MAP_VIEW, MAP_LOCAL_VILLAGES, MAP_REGIONS, MAP_REGION_ROADS, REGION_KINDS, MAP_TERRAIN_STYLES, MAP_FLAG_COLORS, mapBase, mapBaseSite, mapRegion, mapVillage, MAP_ROADS, MAP_TRAILS, MAP_FIELDS, mapField, mapLocation, mapMarkerScale, createCamera, mapToScreen, screenToMap, anchorCamera, zoomCamera, panCamera, fitCamera, focusCamera, constrainCamera;__bind('js/world-map.js',m=>{REGION_ZOOM=m.REGION_ZOOM;MAP_BOUNDS=m.MAP_BOUNDS;MAP_VIEW=m.MAP_VIEW;MAP_LOCAL_VILLAGES=m.MAP_LOCAL_VILLAGES;MAP_REGIONS=m.MAP_REGIONS;MAP_REGION_ROADS=m.MAP_REGION_ROADS;REGION_KINDS=m.REGION_KINDS;MAP_TERRAIN_STYLES=m.MAP_TERRAIN_STYLES;MAP_FLAG_COLORS=m.MAP_FLAG_COLORS;mapBase=m.mapBase;mapBaseSite=m.mapBaseSite;mapRegion=m.mapRegion;mapVillage=m.mapVillage;MAP_ROADS=m.MAP_ROADS;MAP_TRAILS=m.MAP_TRAILS;MAP_FIELDS=m.MAP_FIELDS;mapField=m.mapField;mapLocation=m.mapLocation;mapMarkerScale=m.mapMarkerScale;createCamera=m.createCamera;mapToScreen=m.mapToScreen;screenToMap=m.screenToMap;anchorCamera=m.anchorCamera;zoomCamera=m.zoomCamera;panCamera=m.panCamera;fitCamera=m.fitCamera;focusCamera=m.focusCamera;constrainCamera=m.constrainCamera;});let regionRecord, regionUnits, regionLocalUnits, regionEnemyTroops, regionOwner, regionDispatch, occupyRegion, recallRegion, resolveRegionBattle;__bind('js/regions.js',m=>{regionRecord=m.regionRecord;regionUnits=m.regionUnits;regionLocalUnits=m.regionLocalUnits;regionEnemyTroops=m.regionEnemyTroops;regionOwner=m.regionOwner;regionDispatch=m.regionDispatch;occupyRegion=m.occupyRegion;recallRegion=m.recallRegion;resolveRegionBattle=m.resolveRegionBattle;});let startMarch, startGarrisonTransfer, advanceMarches, marchPosition, marchUnitPositions, marchTarget, marchRegionId, routeLength, MARCH_SPEED;__bind('js/marching.js',m=>{startMarch=m.startMarch;startGarrisonTransfer=m.startGarrisonTransfer;advanceMarches=m.advanceMarches;marchPosition=m.marchPosition;marchUnitPositions=m.marchUnitPositions;marchTarget=m.marchTarget;marchRegionId=m.marchRegionId;routeLength=m.routeLength;MARCH_SPEED=m.MARCH_SPEED;});let farmTravelPosition, farmRouteLength, FARM_TRAVEL_SPEED;__bind('js/farm-travel.js',m=>{farmTravelPosition=m.farmTravelPosition;farmRouteLength=m.farmRouteLength;FARM_TRAVEL_SPEED=m.FARM_TRAVEL_SPEED;});let SAVE_KEY, MODES, GOODS, MISSIONS, FORMATION_TYPES, normalizeSave, exportSaveCode, exportSaveJson, importSaveData, formation, baseForces, unitName, lineageRows, formationRoots, formationPool, formationParent, previewFormationMerge, mergeFormations, unmergeFormation, formationResources, autoFormationWeapons, formationMinimum, validateFormation, setFormation, removeFormation, garrisonSplitTypes, splitGarrisonUnit, purchase, purchaseWeapon, claim, settle, applyBattleLosses, applyWarehouseFoodAdjustment, applyRequestedRiceSupply;__bind('js/state.js',m=>{SAVE_KEY=m.SAVE_KEY;MODES=m.MODES;GOODS=m.GOODS;MISSIONS=m.MISSIONS;FORMATION_TYPES=m.FORMATION_TYPES;normalizeSave=m.normalizeSave;exportSaveCode=m.exportSaveCode;exportSaveJson=m.exportSaveJson;importSaveData=m.importSaveData;formation=m.formation;baseForces=m.baseForces;unitName=m.formationName;lineageRows=m.lineageRows;formationRoots=m.formationRoots;formationPool=m.formationPool;formationParent=m.formationParent;previewFormationMerge=m.previewFormationMerge;mergeFormations=m.mergeFormations;unmergeFormation=m.unmergeFormation;formationResources=m.formationResources;autoFormationWeapons=m.autoFormationWeapons;formationMinimum=m.formationMinimum;validateFormation=m.validateFormation;setFormation=m.setFormation;removeFormation=m.removeFormation;garrisonSplitTypes=m.garrisonSplitTypes;splitGarrisonUnit=m.splitGarrisonUnit;purchase=m.purchase;purchaseWeapon=m.purchaseWeapon;claim=m.claim;settle=m.settle;applyBattleLosses=m.applyBattleLosses;applyWarehouseFoodAdjustment=m.applyWarehouseFoodAdjustment;applyRequestedRiceSupply=m.applyRequestedRiceSupply;});let WEAPONS, weaponById;__bind('js/weapons.js',m=>{WEAPONS=m.WEAPONS;weaponById=m.weaponById;});let Battle;__bind('js/battle.js',m=>{Battle=m.Battle;});let CampaignBattle, campaignDeployment, combatGroups;__bind('js/campaign.js',m=>{CampaignBattle=m.CampaignBattle;campaignDeployment=m.campaignDeployment;combatGroups=m.combatGroups;});let reinforcementCapacity, reinforcementWeapons, validateReinforcement, reinforceFormation, formationEditActivity, rejoinFormation, syncIdleBranches, formationOccupancy, BASE_RESERVE_ACTOR_ID;__bind('js/state.js',m=>{reinforcementCapacity=m.reinforcementCapacity;reinforcementWeapons=m.reinforcementWeapons;validateReinforcement=m.validateReinforcement;reinforceFormation=m.reinforceFormation;formationEditActivity=m.formationEditActivity;rejoinFormation=m.rejoinFormation;syncIdleBranches=m.syncIdleBranches;formationOccupancy=m.formationOccupancy;BASE_RESERVE_ACTOR_ID=m.BASE_RESERVE_ACTOR_ID;});let createNewGameSave, chooseStartingBase, baseRelocationError, relocateBase, missionProgress;__bind('js/state.js',m=>{createNewGameSave=m.createNewGameSave;chooseStartingBase=m.chooseStartingBase;baseRelocationError=m.baseRelocationError;relocateBase=m.relocateBase;missionProgress=m.missionProgress;});let FOODS, FISH, DISHES, RECRUITMENT, RATIONS, foodStock, rationStock, mealCost, recruitmentInterval, validateDonation, mobilizationStatus, donationTaste, validateCooking, cookDish, hungerStatus, recruitmentFoodCost, mobilizationRecord, mobilizationSites, migrateVillageMobilization, serveMealNow, enableAllVillageMobilization, setAllVillagesMobilizing, donateAllVillages;__bind('js/logistics.js',m=>{FOODS=m.FOODS;FISH=m.FISH;DISHES=m.DISHES;RECRUITMENT=m.RECRUITMENT;RATIONS=m.RATIONS;foodStock=m.foodStock;rationStock=m.rationStock;mealCost=m.mealCost;recruitmentInterval=m.recruitmentInterval;validateDonation=m.validateDonation;mobilizationStatus=m.mobilizationStatus;donationTaste=m.donationTaste;validateCooking=m.validateCooking;cookDish=m.cookDish;hungerStatus=m.hungerStatus;recruitmentFoodCost=m.recruitmentFoodCost;mobilizationRecord=m.mobilizationRecord;mobilizationSites=m.mobilizationSites;migrateVillageMobilization=m.migrateVillageMobilization;serveMealNow=m.serveMealNow;enableAllVillageMobilization=m.enableAllVillageMobilization;setAllVillagesMobilizing=m.setAllVillagesMobilizing;donateAllVillages=m.donateAllVillages;});let stationTroops, recallGarrison, placeVillageFacility, removeVillageFacility, armoryTransferError, transferArmory, armorySiteIds, isArmorySite, armoryLocalUnits, villageUnits, villageLocalUnits, villageOfFormation, villageName, isVillage, villageControlled, villageEnemyTroops, villageRegionId, controlledVillages, ARMORY_LIMIT, ARMORY_BUILD_COST, ARMORY_DISMANTLE_REFUND, missingArmoryMaterials;__bind('js/villages.js',m=>{stationTroops=m.stationTroops;recallGarrison=m.recallGarrison;placeVillageFacility=m.placeVillageFacility;removeVillageFacility=m.removeVillageFacility;armoryTransferError=m.armoryTransferError;transferArmory=m.transferArmory;armorySiteIds=m.armorySiteIds;isArmorySite=m.isArmorySite;armoryLocalUnits=m.armoryLocalUnits;villageUnits=m.villageUnits;villageLocalUnits=m.villageLocalUnits;villageOfFormation=m.villageOfFormation;villageName=m.villageName;isVillage=m.isVillage;villageControlled=m.villageControlled;villageEnemyTroops=m.villageEnemyTroops;villageRegionId=m.villageRegionId;controlledVillages=m.controlledVillages;ARMORY_LIMIT=m.ARMORY_LIMIT;ARMORY_BUILD_COST=m.ARMORY_BUILD_COST;ARMORY_DISMANTLE_REFUND=m.ARMORY_DISMANTLE_REFUND;missingArmoryMaterials=m.missingArmoryMaterials;});let availableWorkforce, dutyTypes, DUTY_TYPES, PROJECT_UNIT_LIMIT, taskWorkersFrom;__bind('js/workforce.js',m=>{availableWorkforce=m.availableWorkforce;dutyTypes=m.dutyTypes;DUTY_TYPES=m.DUTY_TYPES;PROJECT_UNIT_LIMIT=m.PROJECT_UNIT_LIMIT;taskWorkersFrom=m.taskWorkersFrom;});let populationRule, villagePopulation;__bind('js/population.js',m=>{populationRule=m.populationRule;villagePopulation=m.villagePopulation;});let syncShop, purchaseQuote, shopAvailable, shopSells;__bind('js/shop.js',m=>{syncShop=m.syncShop;purchaseQuote=m.purchaseQuote;shopAvailable=m.shopAvailable;shopSells=m.shopSells;});let FARM, fieldCooldown, CROPS, helpHarvestYield, farmWorkers, farmTasks, farmTaskAt, farmLocalUnits, farmReserveAvailable, startFarming, cancelFarming, formationActivity, activityLabel, assignFormations, releaseFormations;__bind('js/base.js',m=>{FARM=m.FARM;fieldCooldown=m.fieldCooldown;CROPS=m.CROPS;helpHarvestYield=m.helpHarvestYield;farmWorkers=m.farmWorkers;farmTasks=m.farmTasks;farmTaskAt=m.farmTaskAt;farmLocalUnits=m.farmLocalUnits;farmReserveAvailable=m.farmReserveAvailable;startFarming=m.startFarming;cancelFarming=m.cancelFarming;formationActivity=m.formationActivity;activityLabel=m.activityLabel;assignFormations=m.assignFormations;releaseFormations=m.releaseFormations;});let advanceEconomy;__bind('js/economy.js',m=>{advanceEconomy=m.advanceEconomy;});let PRODUCTS, FACILITY_INTERVAL, armoryTaskKey, facilityRunning, productionInventory, productionCapacity, productionMaterialLimit, startProduction, recallFacility;__bind('js/facilities.js',m=>{PRODUCTS=m.PRODUCTS;FACILITY_INTERVAL=m.FACILITY_INTERVAL;armoryTaskKey=m.armoryTaskKey;facilityRunning=m.facilityRunning;productionInventory=m.productionInventory;productionCapacity=m.productionCapacity;productionMaterialLimit=m.productionMaterialLimit;startProduction=m.startProduction;recallFacility=m.recallFacility;});let MATERIALS, MATERIAL_LIMIT, GATHER_INTERVAL, gatheringOptions, gatheringName, gatheringStock, gatheringEntries, availableGatheringUnits, startGathering, stopGathering;__bind('js/gathering.js',m=>{MATERIALS=m.MATERIALS;MATERIAL_LIMIT=m.MATERIAL_LIMIT;GATHER_INTERVAL=m.GATHER_INTERVAL;gatheringOptions=m.gatheringOptions;gatheringName=m.gatheringName;gatheringStock=m.gatheringStock;gatheringEntries=m.gatheringEntries;availableGatheringUnits=m.availableGatheringUnits;startGathering=m.startGathering;stopGathering=m.stopGathering;});let RAID_ALERT_LIMIT, advanceRaids, advanceEnemyOccupation, raidSite, raidOrigin, raidApproaching, raidMarch, raidInterception, raidReportStatus, raidRepelled, raidDeployment, raidDefenders, assignRaidDefenders, makeRaidBattle, autoDefendRaid, settleRaid, finishRaid;__bind('js/raids.js',m=>{RAID_ALERT_LIMIT=m.RAID_ALERT_LIMIT;advanceRaids=m.advanceRaids;advanceEnemyOccupation=m.advanceEnemyOccupation;raidSite=m.raidSite;raidOrigin=m.raidOrigin;raidApproaching=m.raidApproaching;raidMarch=m.raidMarch;raidInterception=m.raidInterception;raidReportStatus=m.raidReportStatus;raidRepelled=m.raidRepelled;raidDeployment=m.raidDeployment;raidDefenders=m.raidDefenders;assignRaidDefenders=m.assignRaidDefenders;makeRaidBattle=m.makeRaidBattle;autoDefendRaid=m.autoDefendRaid;settleRaid=m.settleRaid;finishRaid=m.finishRaid;});let initMusic, setMusicEnabled, setMusicPaused, updateMusic, unlockMusic, pumpMusic;__bind('js/music.js',m=>{initMusic=m.initMusic;setMusicEnabled=m.setMusicEnabled;setMusicPaused=m.setMusicPaused;updateMusic=m.updateMusic;unlockMusic=m.unlockMusic;pumpMusic=m.pumpMusic;});const inside=(p,b)=>p.x>=b.x&&p.x<=b.x+b.w&&p.y>=b.y&&p.y<=b.y+b.h
 const number=value=>value.toLocaleString()
 const battleAmmo=GOODS.filter(item=>item.category==='ammo')
 function drawGrenadeBurst(c,f){
@@ -357,6 +469,7 @@ function mapPlateOffset(site,half,bottom){
 }
 class Game {
   constructor(options={}){
+    this.saveTransfer=options.saveTransfer===true
     this.canvas=wx.createCanvas();this.ctx=this.canvas.getContext('2d',{alpha:false})
     let stored=null
     try{stored=wx.getStorageSync(SAVE_KEY)}catch{}
@@ -879,6 +992,57 @@ class Game {
     this.mapSelected=null
     this.mapCamera=fitCamera({view:this.mapView})
     this.openWorldMap()
+  }
+  saveExportFilename(){
+    const d=new Date(),pad=n=>String(n).padStart(2,'0')
+    return `指挥前线-存档-${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}.json`
+  }
+  exportSave(){
+    if(!this.saveTransfer){this.notify('当前版本不支持跨设备存档导出');return}
+    const code=exportSaveCode(this.save),json=exportSaveJson(this.save),filename=this.saveExportFilename()
+    if(typeof wx!=='undefined'&&wx.openSaveExport){
+      wx.openSaveExport({code,json,filename})
+      return
+    }
+    this.notify('当前环境不支持导出弹窗')
+  }
+  openSaveImport(){
+    if(!this.saveTransfer){this.notify('当前版本不支持跨设备存档导入');return}
+    if(typeof wx!=='undefined'&&wx.openSaveImport){
+      wx.openSaveImport({onImport:raw=>this.applyImportedSave(raw)})
+      return
+    }
+    this.notify('当前环境不支持导入弹窗')
+  }
+  applyImportedSave(rawText){
+    const result=importSaveData(rawText)
+    if(!result.ok)return result
+    const next=result.save
+    enableAllVillageMobilization(next)
+    try{wx.setStorageSync(SAVE_KEY,next)}catch{return {ok:false,message:'无法写入当前设备存档空间，请检查浏览器存储权限'}}
+    this.save=next
+    this.battle=null
+    this.battleCamera=null
+    this.battleCameraBattle=null
+    this.result=null
+    this.paused=false
+    this.toast=null
+    this.buttons=[]
+    this.last=0
+    this.acc=0
+    this.logisticsSaveElapsed=0
+    this.logisticsDrawElapsed=0
+    this.branchSyncElapsed=0
+    this.choosingBase=next.baseVillageId===null
+    this.mapSelected=this.choosingBase?null:'base'
+    this.mapCamera=this.choosingBase?fitCamera({view:this.mapView}):createCamera(mapBase(next))
+    this.mapCamera.view=this.mapView
+    constrainCamera(this.mapCamera)
+    setMusicEnabled(next.settings.music)
+    setMusicPaused(false)
+    this.openWorldMap()
+    this.notify(`存档已导入 · ${next.name}`)
+    return {ok:true,save:next}
   }
   rename(){wx.showModal({title:'修改名称',editable:true,content:this.save.name,placeholderText:'输入名称，最多 12 个字',maxLength:12,success:r=>{
     if(!r.confirm)return
@@ -2768,13 +2932,27 @@ class Game {
         text(c,legacy?'旧版坚守目标已完成，原奖励仍可领取':`${m.desc}  ${Math.min(progress,m.goal)} / ${m.goal}`,380,y+52,16,C.muted);text(c,`奖励 ${m.reward} 金币`,760,y+35,16,C.gold,600)
         this.button('claim-'+m.id,940,y+10,185,58,done?'已领取':ready?'领取奖励':'进行中',()=>{if(claim(s,m.id)){this.persist();this.notify(`获得 ${m.reward} 金币`)}else this.notify(done?'奖励已领取':'继续完成作战目标')},ready&&!done?'accent':'light');line(c,312,y+90,1125,y+90,C.line)})
     }else if(type==='settings'){
-      ;[['effects','战斗特效','关闭爆炸粒子，减少画面开销'],['vibration','触感反馈','操作时的触感反馈'],['music','背景音乐','主界面播放军事进行曲，可随时关闭']].forEach(([key,label,sub],i)=>{const y=278+i*66;text(c,label,312,y,22,C.ink,700);text(c,sub,312,y+27,15,C.muted);this.button('toggle-'+key,935,y-14,190,48,s.settings[key]?'已开启':'已关闭',()=>{s.settings[key]=!s.settings[key];if(key==='music')setMusicEnabled(s.settings.music);this.persist()},s.settings[key]?'accent':'light')})
-      text(c,'暂停游戏',312,476,22,C.ink,700);text(c,'停止推进一切时间，并锁定所有操作直到点击继续游戏',312,503,15,C.muted)
-      this.button('settings-pause',935,462,190,48,'暂停游戏',()=>this.togglePause(),'gold')
-      text(c,'重新开始游戏',312,542,22,C.ink,700);text(c,'清空当前进度，重新选择根据地',312,569,15,C.muted)
-      this.button('settings-restart',935,528,190,48,'重新开始游戏',()=>this.open('restart'),'gold')
-      text(c,'进度自动保存在当前设备。战斗进行中退出不会保存战场。',312,612,15,C.muted);text(c,'指挥前线  /  原型版本 0.1.0',312,644,13,C.muted)
-      if(typeof wx!=='undefined'&&wx.canFullscreen?.())this.button('settings-fullscreen',935,591,190,56,wx.isFullscreen()?'退出全屏':'进入全屏',()=>{
+      const transfer=this.saveTransfer===true
+      const pitch=transfer?56:66,baseY=transfer?266:278,btnH=transfer?44:48
+      ;[['effects','战斗特效','关闭爆炸粒子，减少画面开销'],['vibration','触感反馈','操作时的触感反馈'],['music','背景音乐','主界面播放军事进行曲，可随时关闭']].forEach(([key,label,sub],i)=>{
+        const y=baseY+i*pitch
+        text(c,label,312,y,22,C.ink,700);text(c,sub,312,y+(transfer?25:27),15,C.muted)
+        this.button('toggle-'+key,935,y-14,190,btnH,s.settings[key]?'已开启':'已关闭',()=>{s.settings[key]=!s.settings[key];if(key==='music')setMusicEnabled(s.settings.music);this.persist()},s.settings[key]?'accent':'light')
+      })
+      if(transfer){
+        const sy=baseY+3*pitch
+        text(c,'跨设备存档',312,sy,22,C.ink,700);text(c,'导出存档码或 .json 文件，在手机和电脑间同步进度',312,sy+25,15,C.muted)
+        this.button('settings-export',805,sy-14,154,btnH,'导出存档',()=>this.exportSave(),'accent')
+        this.button('settings-import',971,sy-14,154,btnH,'导入存档',()=>this.openSaveImport(),'light')
+      }
+      const pauseY=baseY+(transfer?4:3)*pitch,restartY=baseY+(transfer?5:4)*pitch
+      text(c,'暂停游戏',312,pauseY,22,C.ink,700);text(c,'停止推进一切时间，并锁定所有操作直到点击继续游戏',312,pauseY+(transfer?25:27),15,C.muted)
+      this.button('settings-pause',935,pauseY-14,190,btnH,'暂停游戏',()=>this.togglePause(),'gold')
+      text(c,'重新开始游戏',312,restartY,22,C.ink,700);text(c,'清空当前进度，重新选择根据地',312,restartY+(transfer?25:27),15,C.muted)
+      this.button('settings-restart',935,restartY-14,190,btnH,'重新开始游戏',()=>this.open('restart'),'gold')
+      text(c,transfer?'进度自动保存在当前设备，也可通过上方导入导出跨设备同步。':'进度自动保存在当前设备。战斗进行中退出不会保存战场。',312,612,15,C.muted)
+      text(c,transfer?'指挥前线  /  网页存档版 0.1.0':'指挥前线  /  小程序版 0.1.0',312,644,13,C.muted)
+      if(typeof wx!=='undefined'&&wx.canFullscreen?.())this.button('settings-fullscreen',935,594,190,54,wx.isFullscreen()?'退出全屏':'进入全屏',()=>{
         wx.toggleFullscreen().catch(()=>this.notify('当前浏览器无法进入全屏，请在系统浏览器中打开'))
       },'accent')
     }else if(type==='restart'){
@@ -6391,6 +6569,7 @@ __exp.freshRegions=freshRegions;__exp.regionRecord=regionRecord;__exp.regionUnit
 };
 __mods["js/state.js"]=function(__exp,__req,__bind){
 let WEAPONS, restoreBulletCount;__bind('js/weapons.js',m=>{WEAPONS=m.WEAPONS;restoreBulletCount=m.restoreBulletCount;});let FOODS, FISH, DISHES, freshLogistics, RECRUITMENT, RATIONS, HUNGER, recruitmentFoodCost, recruitmentSupport, VILLAGE_SUPPLY_IDS, normalizeVillageMobilization;__bind('js/logistics.js',m=>{FOODS=m.FOODS;FISH=m.FISH;DISHES=m.DISHES;freshLogistics=m.freshLogistics;RECRUITMENT=m.RECRUITMENT;RATIONS=m.RATIONS;HUNGER=m.HUNGER;recruitmentFoodCost=m.recruitmentFoodCost;recruitmentSupport=m.recruitmentSupport;VILLAGE_SUPPLY_IDS=m.VILLAGE_SUPPLY_IDS;normalizeVillageMobilization=m.normalizeVillageMobilization;});let freshShop, normalizeShop, buyStock;__bind('js/shop.js',m=>{freshShop=m.freshShop;normalizeShop=m.normalizeShop;buyStock=m.buyStock;});let freshBase, normalizeBase, farmWorkers, farmReserveWorkers, farmTasks, formationActivity, activityLabel, activeFormationIds;__bind('js/base.js',m=>{freshBase=m.freshBase;normalizeBase=m.normalizeBase;farmWorkers=m.farmWorkers;farmReserveWorkers=m.farmReserveWorkers;farmTasks=m.farmTasks;formationActivity=m.formationActivity;activityLabel=m.activityLabel;activeFormationIds=m.activeFormationIds;});let applyProductionLosses, freshFacilities, normalizeFacilities;__bind('js/facilities.js',m=>{applyProductionLosses=m.applyProductionLosses;freshFacilities=m.freshFacilities;normalizeFacilities=m.normalizeFacilities;});let freshVillages, normalizeVillages, reconcileVillageGarrisons, villageOfFormation, villageEnemyTroops;__bind('js/villages.js',m=>{freshVillages=m.freshVillages;normalizeVillages=m.normalizeVillages;reconcileVillageGarrisons=m.reconcileVillageGarrisons;villageOfFormation=m.villageOfFormation;villageEnemyTroops=m.villageEnemyTroops;});let ALL_VILLAGES, FORMER_BASE_VILLAGE_ID, mapBaseSite, mapLocation, mapRegion, mapVillage;__bind('js/world-map.js',m=>{ALL_VILLAGES=m.ALL_VILLAGES;FORMER_BASE_VILLAGE_ID=m.FORMER_BASE_VILLAGE_ID;mapBaseSite=m.mapBaseSite;mapLocation=m.mapLocation;mapRegion=m.mapRegion;mapVillage=m.mapVillage;});let freshRegions, generateStartingRegions, normalizeRegions, regionEnemyTroops, regionOwner;__bind('js/regions.js',m=>{freshRegions=m.freshRegions;generateStartingRegions=m.generateStartingRegions;normalizeRegions=m.normalizeRegions;regionEnemyTroops=m.regionEnemyTroops;regionOwner=m.regionOwner;});let freshMarches, normalizeMarches, marchOrigin;__bind('js/marching.js',m=>{freshMarches=m.freshMarches;normalizeMarches=m.normalizeMarches;marchOrigin=m.marchOrigin;});let freshGathering, normalizeGathering;__bind('js/gathering.js',m=>{freshGathering=m.freshGathering;normalizeGathering=m.normalizeGathering;});let freshRaids, normalizeRaids;__bind('js/raids.js',m=>{freshRaids=m.freshRaids;normalizeRaids=m.normalizeRaids;});let POPULATION_SITES;__bind('js/population.js',m=>{POPULATION_SITES=m.POPULATION_SITES;});const SAVE_KEY = 'zhihuiqianxian.save.v1'
+const SAVE_EXPORT_PREFIX = 'ZLQX1:'
 const BASE_RESERVE_ACTOR_ID ='base-reserve'
 const FORMATION_NUMBER_VERSION=1
 const FORMATION_TYPES = [
@@ -7180,7 +7359,61 @@ function rejoinFormation(s,id){
   return {ok:true,parent,troops:branch.troops,message:`${formationName(branch)}的 ${branch.troops} 人已合回${formationName(parent)}`}
 }
 
-__exp.SAVE_KEY=SAVE_KEY;__exp.BASE_RESERVE_ACTOR_ID=BASE_RESERVE_ACTOR_ID;__exp.FORMATION_TYPES=FORMATION_TYPES;__exp.formationName=formationName;__exp.formationParent=formationParent;__exp.formationPool=formationPool;__exp.formationOccupancy=formationOccupancy;__exp.MODES=MODES;__exp.GOODS=GOODS;__exp.MISSIONS=MISSIONS;__exp.missionProgress=missionProgress;__exp.garrisonSplitTypes=garrisonSplitTypes;__exp.lineageRows=lineageRows;__exp.formationRoots=formationRoots;__exp.previewFormationMerge=previewFormationMerge;__exp.mergeFormations=mergeFormations;__exp.unmergeFormation=unmergeFormation;__exp.formation=formation;__exp.formationResources=formationResources;__exp.autoFormationWeapons=autoFormationWeapons;__exp.formationMinimum=formationMinimum;__exp.reinforcementCapacity=reinforcementCapacity;__exp.reinforcementWeapons=reinforcementWeapons;__exp.reinforcementAdditionalWeapons=reinforcementAdditionalWeapons;__exp.validateReinforcement=validateReinforcement;__exp.reinforceFormation=reinforceFormation;__exp.formationEditActivity=formationEditActivity;__exp.validateFormation=validateFormation;__exp.setFormation=setFormation;__exp.removeFormation=removeFormation;__exp.applyBattleLosses=applyBattleLosses;__exp.applyWarehouseFoodAdjustment=applyWarehouseFoodAdjustment;__exp.applyRequestedRiceSupply=applyRequestedRiceSupply;__exp.freshSave=freshSave;__exp.createNewGameSave=createNewGameSave;__exp.chooseStartingBase=chooseStartingBase;__exp.baseRelocationError=baseRelocationError;__exp.relocateBase=relocateBase;__exp.normalizeSave=normalizeSave;__exp.purchase=purchase;__exp.purchaseWeapon=purchaseWeapon;__exp.equipWeapon=equipWeapon;__exp.claim=claim;__exp.settle=settle;__exp.garrisonSite=garrisonSite;__exp.detachGarrison=detachGarrison;__exp.recallToStandby=recallToStandby;__exp.syncIdleBranches=syncIdleBranches;__exp.baseReserveTroops=baseReserveTroops;__exp.baseForces=baseForces;__exp.splitGarrisonUnit=splitGarrisonUnit;__exp.rejoinFormation=rejoinFormation;
+function encodeUtf8Base64(text){
+  const bytes=new TextEncoder().encode(text)
+  let binary=''
+  const chunk=0x8000
+  for(let i=0;i<bytes.length;i+=chunk)binary+=String.fromCharCode(...bytes.subarray(i,i+chunk))
+  return btoa(binary)
+}
+function decodeUtf8Base64(base64){
+  const binary=atob(base64)
+  const bytes=new Uint8Array(binary.length)
+  for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i)
+  return new TextDecoder('utf-8',{fatal:true}).decode(bytes)
+}
+function isSaveLikeObject(value){
+  if(!value||typeof value!=='object'||Array.isArray(value))return false
+  return Number.isFinite(value.troops)
+    ||Number.isFinite(value.coins)
+    ||Array.isArray(value.formations)
+    ||(value.mapRegions&&typeof value.mapRegions==='object'&&!Array.isArray(value.mapRegions))
+    ||(value.weaponCounts&&typeof value.weaponCounts==='object'&&!Array.isArray(value.weaponCounts))
+}
+function exportSavePayload(save){
+  return {app:'zhihuiqianxian',version:1,exportedAt:new Date().toISOString(),save:normalizeSave(save)}
+}
+function exportSaveJson(save){
+  return JSON.stringify(exportSavePayload(save),null,2)
+}
+function exportSaveCode(save){
+  return SAVE_EXPORT_PREFIX+encodeUtf8Base64(JSON.stringify(exportSavePayload(save)))
+}
+function importSaveData(rawText){
+  if(typeof rawText!=='string')return {ok:false,message:'请粘贴存档码或选择 .json 存档文件'}
+  const trimmed=rawText.trim()
+  if(!trimmed)return {ok:false,message:'存档内容为空，请粘贴存档码或选择 .json 存档文件'}
+  let parsed
+  const compact=trimmed.replace(/\s+/g,'')
+  if(compact.startsWith(SAVE_EXPORT_PREFIX)){
+    const encoded=compact.slice(SAVE_EXPORT_PREFIX.length)
+    if(!encoded)return {ok:false,message:'存档码内容不完整，请重新复制'}
+    try{parsed=JSON.parse(decodeUtf8Base64(encoded))}
+    catch{return {ok:false,message:'存档码格式无效或已损坏，请确认已完整复制'}}
+  }else{
+    try{parsed=JSON.parse(trimmed)}
+    catch{return {ok:false,message:'无法识别存档内容，请粘贴以 ZLQX1: 开头的存档码或有效的 .json 存档文件'}}
+  }
+  let candidate=parsed
+  if(parsed&&typeof parsed==='object'&&!Array.isArray(parsed)&&Object.hasOwn(parsed,'save')){
+    if(parsed.app!==undefined&&parsed.app!=='zhihuiqianxian')return {ok:false,message:'这不是《指挥前线》的存档文件'}
+    candidate=parsed.save
+  }
+  if(!isSaveLikeObject(candidate))return {ok:false,message:'存档内容不完整或格式不正确，未覆盖当前进度'}
+  return {ok:true,save:normalizeSave(candidate)}
+}
+
+__exp.SAVE_KEY=SAVE_KEY;__exp.SAVE_EXPORT_PREFIX=SAVE_EXPORT_PREFIX;__exp.BASE_RESERVE_ACTOR_ID=BASE_RESERVE_ACTOR_ID;__exp.FORMATION_TYPES=FORMATION_TYPES;__exp.formationName=formationName;__exp.formationParent=formationParent;__exp.formationPool=formationPool;__exp.formationOccupancy=formationOccupancy;__exp.MODES=MODES;__exp.GOODS=GOODS;__exp.MISSIONS=MISSIONS;__exp.missionProgress=missionProgress;__exp.garrisonSplitTypes=garrisonSplitTypes;__exp.lineageRows=lineageRows;__exp.formationRoots=formationRoots;__exp.previewFormationMerge=previewFormationMerge;__exp.mergeFormations=mergeFormations;__exp.unmergeFormation=unmergeFormation;__exp.formation=formation;__exp.formationResources=formationResources;__exp.autoFormationWeapons=autoFormationWeapons;__exp.formationMinimum=formationMinimum;__exp.reinforcementCapacity=reinforcementCapacity;__exp.reinforcementWeapons=reinforcementWeapons;__exp.reinforcementAdditionalWeapons=reinforcementAdditionalWeapons;__exp.validateReinforcement=validateReinforcement;__exp.reinforceFormation=reinforceFormation;__exp.formationEditActivity=formationEditActivity;__exp.validateFormation=validateFormation;__exp.setFormation=setFormation;__exp.removeFormation=removeFormation;__exp.applyBattleLosses=applyBattleLosses;__exp.applyWarehouseFoodAdjustment=applyWarehouseFoodAdjustment;__exp.applyRequestedRiceSupply=applyRequestedRiceSupply;__exp.freshSave=freshSave;__exp.createNewGameSave=createNewGameSave;__exp.chooseStartingBase=chooseStartingBase;__exp.baseRelocationError=baseRelocationError;__exp.relocateBase=relocateBase;__exp.normalizeSave=normalizeSave;__exp.purchase=purchase;__exp.purchaseWeapon=purchaseWeapon;__exp.equipWeapon=equipWeapon;__exp.claim=claim;__exp.settle=settle;__exp.garrisonSite=garrisonSite;__exp.detachGarrison=detachGarrison;__exp.recallToStandby=recallToStandby;__exp.syncIdleBranches=syncIdleBranches;__exp.baseReserveTroops=baseReserveTroops;__exp.baseForces=baseForces;__exp.splitGarrisonUnit=splitGarrisonUnit;__exp.rejoinFormation=rejoinFormation;__exp.exportSavePayload=exportSavePayload;__exp.exportSaveJson=exportSaveJson;__exp.exportSaveCode=exportSaveCode;__exp.importSaveData=importSaveData;
 };
 __mods["js/weapons.js"]=function(__exp,__req,__bind){
 const LEGACY_BULLET_IDS =['rifleAmmo','pistolAmmo','machinegunAmmo','sniperAmmo']

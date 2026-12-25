@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { GOODS,FORMATION_TYPES,freshSave,normalizeSave,formation,formationName,formationRoots,formationParent,lineageRows,splitGarrisonUnit,previewFormationMerge,mergeFormations,unmergeFormation,formationResources,autoFormationWeapons,setFormation,removeFormation,purchase,purchaseWeapon,equipWeapon,claim,settle } from '../js/state.js'
+import { SAVE_KEY,SAVE_EXPORT_PREFIX,GOODS,FORMATION_TYPES,freshSave,normalizeSave,exportSaveCode,exportSaveJson,importSaveData,formation,formationName,formationRoots,formationParent,lineageRows,splitGarrisonUnit,previewFormationMerge,mergeFormations,unmergeFormation,formationResources,autoFormationWeapons,setFormation,removeFormation,purchase,purchaseWeapon,equipWeapon,claim,settle } from '../js/state.js'
 import { WEAPONS } from '../js/weapons.js'
 import {stationTroops} from '../js/villages.js'
 import { Game } from '../js/game.js'
@@ -508,4 +508,81 @@ test('低兵力创建界面默认现有兵力，输入允许1人，类别切换�
   assert.equal(g.save.formations[0].troops,3);assert.equal(g.save.formations[0].lowStrength,true)
   g.open('formation');draw();g.buttons.find(b=>b.id==='formation-merge').fn();draw()
   assert(labels.some(label=>label.includes('合编无人数下限')))
+})
+
+test('跨设备存档支持存档码与 JSON 导出导入，拒绝损坏或无关数据',()=>{
+  const s=freshSave()
+  s.name='手机指挥官'
+  s.coins=4321;s.troops=360;s.weaponCounts.rifle=300;s.bullets=888
+  assert(setFormation(s,'company',120).ok)
+  const code=exportSaveCode(s)
+  assert(code.startsWith(SAVE_EXPORT_PREFIX))
+  // 模拟微信或备忘录粘贴带换行和空格
+  const wrapped=code.slice(0,24)+'\n  '+code.slice(24,60)+'\r\n'+code.slice(60)
+  const fromCode=importSaveData(wrapped)
+  assert.equal(fromCode.ok,true)
+  assert.deepEqual(fromCode.save,normalizeSave(s))
+
+  const jsonText=exportSaveJson(s)
+  const fromJson=importSaveData(jsonText)
+  assert.equal(fromJson.ok,true)
+  assert.deepEqual(fromJson.save,normalizeSave(s))
+
+  const fromRaw=importSaveData(JSON.stringify(s))
+  assert.equal(fromRaw.ok,true)
+  assert.equal(fromRaw.save.name,'手机指挥官')
+
+  for(const bad of ['', '   ', 'ZLQX1:', 'ZLQX1:!!!bad!!!', '{not json', '{}', '{"foo":1}', '[1,2,3]', JSON.stringify({app:'other-game',save:s})]){
+    const res=importSaveData(bad)
+    assert.equal(res.ok,false,String(bad))
+    assert(res.message)
+  }
+})
+
+test('网页存档版与小程序版设置分离：前者显示导入导出且互不重叠，后者隐藏并保持纯净',()=>{
+  const makeGame=saveTransfer=>{
+    const g=Object.create(Game.prototype)
+    g.saveTransfer=saveTransfer
+    g.ctx=new Proxy({},{get:(o,key)=>o[key]??(()=>{}),set:(o,key,value)=>(o[key]=value,true)})
+    g.save=freshSave();g.buttons=[];g.modal='settings';g.notify=()=>{};g.persist=()=>{}
+    g.cancelTouch=()=>{};g.openWorldMap=()=>{g.scene='world-map';g.modal=null}
+    g.drawModal()
+    return g
+  }
+  const webGame=makeGame(true)
+  assert(webGame.buttons.some(b=>b.id==='settings-export'))
+  assert(webGame.buttons.some(b=>b.id==='settings-import'))
+  for(const b of webGame.buttons)assert(b.x>=270&&b.y>=130&&b.x+b.w<=1170&&b.y+b.h<=680,b.id)
+  for(let i=0;i<webGame.buttons.length;i++){
+    for(let j=i+1;j<webGame.buttons.length;j++){
+      const a=webGame.buttons[i],b=webGame.buttons[j]
+      const overlap=a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y
+      assert.equal(overlap,false,`${a.id} overlaps ${b.id}`)
+    }
+  }
+
+  const miniGame=makeGame(false)
+  assert.equal(miniGame.buttons.some(b=>b.id==='settings-export'),false)
+  assert.equal(miniGame.buttons.some(b=>b.id==='settings-import'),false)
+
+  // 验证导入存档可正确落盘并更新运行时状态
+  const imported=freshSave();imported.name='跨端同步号';imported.coins=9876;imported.settings.music=false
+  const code=exportSaveCode(imported)
+  const prevWx=globalThis.wx;const stored=new Map()
+  globalThis.wx={setStorageSync:(k,v)=>stored.set(k,v)}
+  try{
+    webGame.paused=true
+    const res=webGame.applyImportedSave(code)
+    assert.equal(res.ok,true)
+    assert.equal(webGame.save.name,'跨端同步号')
+    assert.equal(webGame.save.coins,9876)
+    assert.equal(webGame.paused,false)
+    assert.equal(stored.get(SAVE_KEY).name,'跨端同步号')
+    // 坏存档不会覆盖当前存档
+    const badRes=webGame.applyImportedSave('not-a-save')
+    assert.equal(badRes.ok,false)
+    assert.equal(webGame.save.name,'跨端同步号')
+  }finally{
+    if(prevWx===undefined)delete globalThis.wx;else globalThis.wx=prevWx
+  }
 })
