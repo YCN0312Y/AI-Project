@@ -1,0 +1,119 @@
+======================================================================
+《指临前线》（ZhiLinQianXian）项目文件夹与文件说明
+======================================================================
+
+一、顶级文件夹总览（共 6 个文件夹）
+----------------------------------------------------------------------
+
+1. Builds/   【打包好的两个发行版本 — 直接拿来用】
+   存放可以直接发布或导入的成品，按版本分成两个子目录：
+   - Builds/WebSave/
+     * 网页/手机「导入存档版」成品目录。
+     * 内含：指临前线-手机版.html（单文件离线版，可直接传到手机浏览器打开，
+       支持设置里的「导出存档 / 导入存档」功能，手机与电脑可跨设备同步进度）。
+     * 说明：每次推送到 GitHub Pages（https://ycn0312y.github.io/AI-Project/）
+       自动部署的也是这套带「导入存档」功能的网页版。
+   - Builds/MiniGame/
+     * 微信小游戏「纯净小程序版」成品目录。
+     * 仅含小程序运行所需文件：game.js、game.json、project.config.json、
+       js/、audio/（不含网页外壳和导入导出弹窗，不上传到 GitHub）。
+     * 用法：打开微信开发者工具 → 导入小游戏 → 直接选择 Builds/MiniGame/ 目录即可。
+     * 更新命令：在根目录运行 npm run build:minigame（网页手机版为 npm run build:mobile）。
+
+2. Source/   【游戏核心源代码 — 改游戏逻辑看这里】
+   所有正式游戏的源码、音频和单元测试都在这里，两套版本共用同一套核心代码：
+   - Source/index.html
+     * 网页/手机/GitHub 版入口页面（加载 preview/bootstrap.js，开启导入/导出存档）。
+   - Source/game.js
+     * 微信小程序版入口脚本（关闭网页导入导出按钮，适配微信原生环境）。
+   - Source/game.json、Source/project.config.json
+     * 微信小游戏横屏配置与微信开发者工具项目配置。
+   - Source/js/   【核心游戏代码】
+     * game.js            主控制器（界面绘制、大地图交互、弹窗、设置、存档导入导出）
+     * state.js           存档结构、编制/合编/分遣校验、跨设备存档编解码
+     * battle.js          基础战斗引擎
+     * campaign.js        战役/攻城/野外实时战斗（城墙、城门AI、寻路、掩体、分遣）
+     * covers.js          五类地形战场随机布局与掩体/建筑/城池生成
+     * world-map.js       大地图据点、田地、道路、镜头缩放与坐标换算
+     * map-layout.js      噪波式随机据点排布与道路连接生成
+     * map-expansion.js   大地图扩展据点与地形数据
+     * control-regions.js 我方控制范围（红区）合并与边界计算
+     * regions.js         外部据点占领、守军与地区战斗结算
+     * villages.js        村庄驻军、兵工厂建造/迁移/拆除、村庄管理
+     * population.js      村庄等级与村民人口增长规则
+     * logistics.js       发动群众、灶房做饭、口粮消耗与饥饿状态
+     * base.js            根据地与农田代耕任务管理
+     * farm-travel.js     农田代耕往返行军动画与路径
+     * marching.js        大地图行军与多部队纵队跟随队列
+     * gathering.js       矿石/木材/捕鱼采集任务
+     * facilities.js      兵工厂武器弹药生产
+     * raids.js           敌袭警报、沿路拦截与自动/手动迎敌
+     * shop.js            商城补货与采购逻辑
+     * economy.js         前台实时经济、后勤、人口与生产推进
+     * weapons.js         武器与手榴弹数值配置
+     * workforce.js       驻军分队派工额度分配
+     * art.js / atlas.js / supply-art.js   地图、建筑、武器、物资与战场图形绘制
+     * music.js           背景进行曲播放与暂停控制
+   - Source/preview/   【网页版适配层】
+     * wx-shim.js         在浏览器里模拟微信 wx 接口，并提供导入/导出存档弹窗
+     * bootstrap.js       网页版启动脚本（开启 saveTransfer: true）
+     * manifest.json      手机浏览器「添加到主屏幕」配置
+     * save.html          浏览器本地正式存档备份/重置辅助页
+   - Source/audio/   【音频资源】
+     * march.mp3          背景军事进行曲
+   - Source/tests/   【自动化单元测试】
+     * 共 20 个测试文件（*.test.js），运行 npm test 可一键校验全部玩法与存档规则。
+
+3. Developer/   【开发者调试模式 — 独立沙盒，不上传 GitHub】
+   仅用于你本机调数值、看战场地图排布和做攻防演练，使用独立存档不影响正式游戏：
+   - index.html / editor.css / editor.js   右侧 F2「调数」面板与战场演练控制
+   - fields.js                             资源/商城/据点/武器调参与沙盒战场生成器
+   - server.cjs                            仅监听本机 127.0.0.1:8137 的开发服务器
+   - fields.test.js                        开发版数值修改与发布目录隔离校验测试
+
+4. GameAsset/   【策划与开发交接文档】
+   存放游戏设计文字与历次迭代记录，不参与游戏运行：
+   - 策划.txt          原始玩法策划笔记
+   - 项目上下文.md      完整项目架构、需求历史与设计约束
+   - 新聊天接手.md      新开对话时快速接手项目的说明
+   - 存档重置.html      旧版存档清理工具页
+
+5. tools/   【运行服务与打包脚本】
+   放各种自动化脚本，供根目录的 .cmd 和 npm 命令调用：
+   - serve.cjs               正式网页版静态服务器（监听 8136 端口）
+   - start-preview.cjs       启动正式版（8136）或开发者模式（8137）并打开浏览器
+   - manage-autostart.ps1    管理 Windows 登录后自动启动后台预览服务
+   - build-mobile-html.cjs   把网页版打包成单文件 Builds/WebSave/指临前线-手机版.html
+   - build-minigame.cjs      导出纯净微信小程序目录 Builds/MiniGame/
+   - make-music.py           生成背景音乐素材的脚本
+   - verify.cjs              浏览器端自动冒烟验证脚本
+
+6. verification/   【测试截图、回归报告与运行日志 — 不上传 GitHub】
+   存放开发过程中留下的测试截图、检查记录和本地服务日志，可随时清理：
+   - verification/screenshots/    历史界面与战场验证截图（*.png）
+   - verification/reports/        历史回归测试文字记录（*.txt）
+   - verification/scripts/        临时验证脚本
+   - preview-server.log / preview-server-error.log   本地服务当前运行日志
+
+
+二、根目录文件说明
+----------------------------------------------------------------------
+- 文件夹说明.txt         本说明文件
+- 启动游戏.cmd           双击直接启动正式网页版（http://localhost:8136/）
+- 启动开发者模式.cmd      双击直接启动开发者模式（http://127.0.0.1:8137/，按 F2 调数）
+- 开启开机启动.cmd        设置开机后后台自动运行正式版预览服务
+- 关闭开机启动.cmd        取消开机自动启动
+- package.json           Node 脚本入口（npm start / npm test / npm run build:mobile / npm run build:minigame）
+- README.md              项目详细英文/中文功能说明文档
+- .gitignore             Git 忽略规则（排除 verification/、Builds/MiniGame/ 等不上传目录）
+
+
+三、日常使用速查
+----------------------------------------------------------------------
+- 平时电脑玩正式版：双击「启动游戏.cmd」
+- 平时调试改数值/看地图：双击「启动开发者模式.cmd」
+- 手机在线玩 & 跨设备同步：打开 https://ycn0312y.github.io/AI-Project/
+  在「设置 → 跨设备存档」里导出存档码或 .json 文件，再到另一台设备导入
+- 手机离线玩：把 Builds/WebSave/指临前线-手机版.html 发到手机直接打开
+- 导入微信开发者工具：选择 Builds/MiniGame/ 目录即可
+======================================================================
