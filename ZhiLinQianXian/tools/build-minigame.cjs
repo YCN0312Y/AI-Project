@@ -3,7 +3,7 @@ const path = require('node:path');
 
 const projectRoot = path.resolve(__dirname, '..');
 const sourceDir = path.join(projectRoot, 'Source');
-const outDir = path.join(projectRoot, 'Builds', 'MiniGame');
+const outDir = path.join(projectRoot, 'Builds', 'WeChatVersion');
 
 function copyDir(src, dest) {
   fs.mkdirSync(dest, { recursive: true });

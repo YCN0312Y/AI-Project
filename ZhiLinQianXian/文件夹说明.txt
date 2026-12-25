@@ -13,11 +13,11 @@
        支持设置里的「导出存档 / 导入存档」功能，手机与电脑可跨设备同步进度）。
      * 说明：每次推送到 GitHub Pages（https://ycn0312y.github.io/AI-Project/）
        自动部署的也是这套带「导入存档」功能的网页版。
-   - Builds/MiniGame/
+   - Builds/WeChatVersion/
      * 微信小游戏「纯净小程序版」成品目录。
      * 仅含小程序运行所需文件：game.js、game.json、project.config.json、
        js/、audio/（不含网页外壳和导入导出弹窗，不上传到 GitHub）。
-     * 用法：打开微信开发者工具 → 导入小游戏 → 直接选择 Builds/MiniGame/ 目录即可。
+     * 用法：打开微信开发者工具 → 导入小游戏 → 直接选择 Builds/WeChatVersion/ 目录即可。
      * 更新命令：在根目录运行 npm run build:minigame（网页手机版为 npm run build:mobile）。
 
 2. Source/   【游戏核心源代码 — 改游戏逻辑看这里】
@@ -84,7 +84,7 @@
    - start-preview.cjs       启动正式版（8136）或开发者模式（8137）并打开浏览器
    - manage-autostart.ps1    管理 Windows 登录后自动启动后台预览服务
    - build-mobile-html.cjs   把网页版打包成单文件 Builds/WebSave/指临前线-手机版.html
-   - build-minigame.cjs      导出纯净微信小程序目录 Builds/MiniGame/
+   - build-minigame.cjs      导出纯净微信小程序目录 Builds/WeChatVersion/
    - make-music.py           生成背景音乐素材的脚本
    - verify.cjs              浏览器端自动冒烟验证脚本
 
@@ -105,7 +105,7 @@
 - 关闭开机启动.cmd        取消开机自动启动
 - package.json           Node 脚本入口（npm start / npm test / npm run build:mobile / npm run build:minigame）
 - README.md              项目详细英文/中文功能说明文档
-- .gitignore             Git 忽略规则（排除 verification/、Builds/MiniGame/ 等不上传目录）
+- .gitignore             Git 忽略规则（排除 verification/、Builds/WeChatVersion/ 等不上传目录）
 
 
 三、日常使用速查
@@ -115,5 +115,5 @@
 - 手机在线玩 & 跨设备同步：打开 https://ycn0312y.github.io/AI-Project/
   在「设置 → 跨设备存档」里导出存档码或 .json 文件，再到另一台设备导入
 - 手机离线玩：把 Builds/WebSave/指临前线-手机版.html 发到手机直接打开
-- 导入微信开发者工具：选择 Builds/MiniGame/ 目录即可
+- 导入微信开发者工具：选择 Builds/WeChatVersion/ 目录即可
 ======================================================================
