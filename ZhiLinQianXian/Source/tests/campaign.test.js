@@ -634,3 +634,38 @@ test('战斗分遣卡片紧跟原部队，地图上的 Actor 列表顺序保持�
   assert.deepEqual(cardIds,['battle-unit-1','battle-unit-det-1','battle-unit-2','battle-unit-3'])
   assert.deepEqual(g.battle.units.map(unit=>unit.id),actorIds)
 })
+
+test('攻城战中其他城墙守军跨拐角驰援失守城墙时持续增援，不在巡逻与增援间来回抖动',()=>{
+  const s=freshSave();s.bullets=5000
+  const enemies=[
+    {name:'东墙守军',type:'company',weapon:'rifle',troops:120},
+    {name:'北墙守军',type:'company',weapon:'rifle',troops:120},
+    {name:'南墙守军',type:'company',weapon:'rifle',troops:120},
+    {name:'西墙守军',type:'company',weapon:'rifle',troops:120},
+    {name:'城内巡逻',type:'company',weapon:'rifle',troops:120},
+  ]
+  const battle=new CampaignBattle(1,[{id:1,name:'1营',type:'battalion',troops:500,groups:[{weapon:'rifle',troops:500}]}],enemies,s,'city-osc','city')
+  // 清空东墙守军并让东门持续处于受袭状态
+  const eastGate=battle.siege.gates.find(g=>g.side==='east')
+  for(const e of battle.enemies)if(e.onWall&&(e.homeWall==='east'||e.wallSide==='east'))e.hp=0
+  const northGuard=battle.enemies.find(e=>e.hp>0&&e.onWall&&e.homeWall==='north')
+  assert(northGuard)
+  // 把我方放在东门外侧远端，持续刷新东门受袭警报，迫使北墙守军绕过东北角走上东墙
+  const player=battle.units[0]
+  player.x=eastGate.outerX+220;player.y=eastGate.y;player.target={x:player.x,y:player.y}
+  // 将北墙守军放到紧贴东北拐角处，复现跨墙面瞬间的状态切换
+  const corner=battle.wallRoute.at(battle.siege.right-battle.siege.left-battle.siege.wallThick-6)
+  Object.assign(northGuard,corner)
+  let flips=0,prevMode=null,crossedEast=false
+  for(let i=0;i<180;i++){
+    battle.markGateAttacked(eastGate,player)
+    battle.update(1/30)
+    const mode=northGuard.patrol?.mode
+    if(northGuard.wallSide==='east')crossedEast=true
+    if(prevMode&&mode!==prevMode&&['patrol','support'].includes(prevMode)&&['patrol','support'].includes(mode))flips++
+    prevMode=mode
+  }
+  assert.equal(crossedEast,true,'北墙守军应顺利绕过拐角登上东墙')
+  assert(flips<=1,`不应在巡逻与增援间反复抖动，实际来回切换 ${flips} 次`)
+  assert.notEqual(northGuard.patrol?.mode,'patrol')
+})

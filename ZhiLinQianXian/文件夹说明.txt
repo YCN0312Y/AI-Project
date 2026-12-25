@@ -31,6 +31,7 @@
    - Source/js/   【核心游戏代码】
      * game.js            主控制器（界面绘制、大地图交互、弹窗、设置、存档导入导出）
      * state.js           存档结构、编制/合编/分遣校验、跨设备存档编解码
+     * save-crypto.js     存档口令加密与防篡改校验（PBKDF2 + CTR + HMAC-SHA256）
      * battle.js          基础战斗引擎
      * campaign.js        战役/攻城/野外实时战斗（城墙、城门AI、寻路、掩体、分遣）
      * covers.js          五类地形战场随机布局与掩体/建筑/城池生成
@@ -53,14 +54,18 @@
      * weapons.js         武器与手榴弹数值配置
      * workforce.js       驻军分队派工额度分配
      * art.js / atlas.js / supply-art.js   地图、建筑、武器、物资与战场图形绘制
-     * music.js           背景进行曲播放与暂停控制
+     * music.js           地图、战斗与结算配乐切换及音量控制
    - Source/preview/   【网页版适配层】
      * wx-shim.js         在浏览器里模拟微信 wx 接口，并提供导入/导出存档弹窗
      * bootstrap.js       网页版启动脚本（开启 saveTransfer: true）
      * manifest.json      手机浏览器「添加到主屏幕」配置
      * save.html          浏览器本地正式存档备份/重置辅助页
    - Source/audio/   【音频资源】
-     * march.mp3          背景军事进行曲
+     * world-map.mp3      大地图/主界面配乐《山河沙盘》（拨弦、弦乐和木管）
+     * battle.mp3         战场配乐《前线决胜》（战鼓、短弓和圆号）
+     * victory.mp3        战斗胜利短号《凯旋军号》
+     * defeat.mp3         失利/撤退收束《整备再战》
+     * march.mp3          旧版进行曲备份
    - Source/tests/   【自动化单元测试】
      * 共 20 个测试文件（*.test.js），运行 npm test 可一键校验全部玩法与存档规则。
 
@@ -85,7 +90,8 @@
    - manage-autostart.ps1    管理 Windows 登录后自动启动后台预览服务
    - build-mobile-html.cjs   把网页版打包成单文件 Builds/WebSave/指临前线-手机版.html
    - build-minigame.cjs      导出纯净微信小程序目录 Builds/WeChatVersion/
-   - make-music.py           生成背景音乐素材的脚本
+   - compose-music.mjs       从 Windows GM 乐器库渲染四段配乐，需 FFmpeg。可用 GM_DLS 和 FFMPEG 指定本机文件路径。重新生成后再打包手机版和微信版。
+   - make-music.py           旧版 Python 进行曲生成脚本
    - verify.cjs              浏览器端自动冒烟验证脚本
 
 6. verification/   【测试截图、回归报告与运行日志 — 不上传 GitHub】

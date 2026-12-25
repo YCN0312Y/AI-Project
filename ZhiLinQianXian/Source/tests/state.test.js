@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { SAVE_KEY,SAVE_EXPORT_PREFIX,GOODS,FORMATION_TYPES,freshSave,normalizeSave,exportSaveCode,exportSaveJson,importSaveData,formation,formationName,formationRoots,formationParent,lineageRows,splitGarrisonUnit,previewFormationMerge,mergeFormations,unmergeFormation,formationResources,autoFormationWeapons,setFormation,removeFormation,purchase,purchaseWeapon,equipWeapon,claim,settle } from '../js/state.js'
+import { SAVE_KEY,SAVE_EXPORT_PREFIX,SAVE_ENCRYPTED_PREFIX,GOODS,FORMATION_TYPES,freshSave,normalizeSave,validateSavePassphrase,exportSaveCode,exportSaveJson,importSaveData,formation,formationName,formationRoots,formationParent,lineageRows,splitGarrisonUnit,previewFormationMerge,mergeFormations,unmergeFormation,formationResources,autoFormationWeapons,setFormation,removeFormation,purchase,purchaseWeapon,equipWeapon,claim,settle } from '../js/state.js'
+import { sha256 } from '../js/save-crypto.js'
+import { MUSIC_TRACKS,initMusic,updateMusic,setMusicEnabled,setMusicPaused,pumpMusic,currentMusicTrack } from '../js/music.js'
 import { WEAPONS } from '../js/weapons.js'
 import {stationTroops} from '../js/villages.js'
 import { Game } from '../js/game.js'
@@ -596,6 +598,193 @@ test('网页存档版与小程序版设置分离：左侧分类标签互不重�
     assert.equal(badRes.ok,false)
     assert.equal(webGame.save.name,'跨端同步号')
   }finally{
+    if(prevWx===undefined)delete globalThis.wx;else globalThis.wx=prevWx
+  }
+})
+
+test('存档口令保护：标准 SHA-256、加解密往返、错误/空口令与篡改均被拦截',()=>{
+  // 验证 SHA-256 标准向量 sha256("abc")
+  const hex=Array.from(sha256('abc')).map(b=>b.toString(16).padStart(2,'0')).join('')
+  assert.equal(hex,'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad')
+
+  assert.equal(validateSavePassphrase('').ok,false)
+  assert.equal(validateSavePassphrase('   ').ok,false)
+  assert.equal(validateSavePassphrase('123').ok,false)
+  assert.equal(validateSavePassphrase('a'.repeat(33)).ok,false)
+  assert.equal(validateSavePassphrase(' 前线口令2026 ').value,'前线口令2026')
+
+  const s=freshSave()
+  s.name='密保指挥官';s.coins=7777;s.troops=420;s.weaponCounts.rifle=300
+  assert(setFormation(s,'company',120).ok)
+
+  const code=exportSaveCode(s,'前线口令2026')
+  const json=exportSaveJson(s,'前线口令2026')
+  assert(code.startsWith(SAVE_ENCRYPTED_PREFIX))
+  // 密文 JSON 中不能出现明文指挥官名或金币数
+  assert.equal(json.includes('密保指挥官'),false)
+  assert.equal(json.includes('7777'),false)
+
+  // 无口令被要求输入口令
+  const missing=importSaveData(code,'')
+  assert.equal(missing.ok,false)
+  assert.equal(missing.needPassphrase,true)
+
+  // 错误口令被拒绝
+  assert.equal(importSaveData(code,'错误口令9999').ok,false)
+  assert.equal(importSaveData(json,'错误口令9999').ok,false)
+
+  // 正确口令可完整恢复（含换行空格）
+  const wrapped=code.slice(0,30)+'\n '+code.slice(30)
+  const fromCode=importSaveData(wrapped,'前线口令2026')
+  assert.equal(fromCode.ok,true);assert.equal(fromCode.encrypted,true)
+  assert.deepEqual(fromCode.save,normalizeSave(s))
+
+  const fromJson=importSaveData(json,'前线口令2026')
+  assert.equal(fromJson.ok,true);assert.equal(fromJson.encrypted,true)
+  assert.deepEqual(fromJson.save,normalizeSave(s))
+
+  // 篡改密文任意字节必须失败
+  const parsed=JSON.parse(json)
+  parsed.cipher=(parsed.cipher[0]==='A'?'B':'A')+parsed.cipher.slice(1)
+  assert.equal(importSaveData(JSON.stringify(parsed),'前线口令2026').ok,false)
+
+  // Game.generateProtectedExport 必须校验口令，且 applyImportedSave 需凭口令导入
+  const g=Object.create(Game.prototype)
+  g.saveTransfer=true;g.save=s;g.notify=()=>{};g.openWorldMap=()=>{g.scene='world-map';g.modal=null}
+  assert.equal(g.generateProtectedExport('12').ok,false)
+  const bundle=g.generateProtectedExport('myPass88')
+  assert.equal(bundle.ok,true)
+  assert(bundle.code.startsWith(SAVE_ENCRYPTED_PREFIX))
+  const prevWx=globalThis.wx;const stored=new Map()
+  globalThis.wx={setStorageSync:(k,v)=>stored.set(k,v)}
+  try{
+    assert.equal(g.applyImportedSave(bundle.code,'wrongPass').ok,false)
+    assert.equal(stored.size,0)
+    const okRes=g.applyImportedSave(bundle.code,'myPass88')
+    assert.equal(okRes.ok,true)
+    assert.equal(stored.get(SAVE_KEY).name,'密保指挥官')
+  }finally{
+    if(prevWx===undefined)delete globalThis.wx;else globalThis.wx=prevWx
+  }
+})
+
+test('网页版主界面支持加密 JSON 密码导入、继续本机存档与新的开始，停留主界面期间不推进时间',()=>{
+  const s=freshSave();s.name='老玩家号';s.coins=2468;s.baseVillageId=1
+  const other=freshSave();other.name='JSON导入号';other.coins=5555;other.baseVillageId=2
+  const encryptedJson=exportSaveJson(other,'pass2026')
+  const prevWx=globalThis.wx,prevRaf=globalThis.requestAnimationFrame,stored=new Map()
+  let startOpts=null
+  globalThis.requestAnimationFrame=()=>{}
+  globalThis.wx={
+    setStorageSync:(k,v)=>stored.set(k,v),
+    openStartScreen:opts=>{startOpts=opts},
+  }
+  try{
+    const g=Object.create(Game.prototype)
+    g.saveTransfer=true;g.startScreenEnabled=true;g.startScreenOpen=false;g.paused=false
+    g.save=s;g.scene='world-map';g.choosingBase=false;g.logisticsActive=true
+    g.ctx=new Proxy({},{get:(o,key)=>o[key]??(()=>{}),set:(o,key,value)=>(o[key]=value,true)})
+    g.notify=()=>{};g.cancelTouch=()=>{};g.render=()=>{};g.persist=()=>{}
+    g.mapCamera={x:0,y:0,zoom:1,view:{x:0,y:0,w:1440,h:810}}
+
+    // 无论切到哪个设置分类，右下角独立「退出游戏」按钮常驻且与任何控件不重叠
+    g.open('settings')
+    for(const tab of ['av','game','save']){
+      g.settingsTab=tab;g.buttons=[];g.drawModal()
+      const exitBtn=g.buttons.find(b=>b.id==='settings-exit')
+      assert(exitBtn,`missing settings-exit on ${tab}`)
+      assert(exitBtn.x>=900&&exitBtn.y>=604,'exit button should sit in bottom-right footer')
+      for(const b of g.buttons)assert(b.x>=270&&b.y>=130&&b.x+b.w<=1170&&b.y+b.h<=680,b.id)
+      for(let i=0;i<g.buttons.length;i++){
+        for(let j=i+1;j<g.buttons.length;j++){
+          const a=g.buttons[i],b=g.buttons[j]
+          assert.equal(a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y,false,`${a.id} overlaps ${b.id}`)
+        }
+      }
+    }
+    // 点击退出游戏按钮保存进度并返回主界面
+    g.buttons.find(b=>b.id==='settings-exit').fn()
+    assert.equal(g.startScreenOpen,true)
+    assert.equal(startOpts.existingSave.name,'老玩家号')
+    assert.equal(startOpts.existingSave.coins,2468)
+
+    // 停留在主界面期间不推进时间
+    const mealBefore=g.save.mealElapsed
+    g.last=1000
+    g.tick(9000)
+    assert.equal(g.save.mealElapsed,mealBefore)
+
+    // 密码错误不会关闭主界面也不覆盖存档
+    const bad=startOpts.onImport(encryptedJson,'wrongpass')
+    assert.equal(bad.ok,false)
+    assert.equal(g.startScreenOpen,true)
+    assert.equal(g.save.name,'老玩家号')
+
+    // 正确密码导入 JSON 后关闭主界面并切换到新存档
+    const ok=startOpts.onImport(encryptedJson,'pass2026')
+    assert.equal(ok.ok,true)
+    assert.equal(g.startScreenOpen,false)
+    assert.equal(g.save.name,'JSON导入号')
+    assert.equal(g.save.coins,5555)
+    assert.equal(stored.get(SAVE_KEY).name,'JSON导入号')
+
+    // 再次回主界面点「新的开始」可重置并进入选址
+    g.openStartScreen()
+    startOpts.onNewGame()
+    assert.equal(g.startScreenOpen,false)
+    assert.equal(g.choosingBase,true)
+    assert.equal(g.save.baseVillageId,null)
+  }finally{
+    if(prevRaf===undefined)delete globalThis.requestAnimationFrame;else globalThis.requestAnimationFrame=prevRaf
+    if(prevWx===undefined)delete globalThis.wx;else globalThis.wx=prevWx
+  }
+})
+
+test('多场景背景音乐按大地图、战场、胜利与失利自动切换，暂停和单曲播完不乱重播',()=>{
+  const prevWx=globalThis.wx
+  const created=[]
+  globalThis.wx={
+    createInnerAudioContext(){
+      const ctx={src:'',loop:false,volume:1,plays:0,pauses:0,seeks:0,endedCb:null,
+        play(){this.plays++},pause(){this.pauses++},seek(){this.seeks++},
+        onEnded(fn){this.endedCb=fn},onError(){}}
+      created.push(ctx);return ctx
+    }
+  }
+  try{
+    initMusic(freshSave())
+    updateMusic('world-map',true)
+    assert.equal(currentMusicTrack(),'world-map')
+    const mapAudio=created.find(a=>a.src===MUSIC_TRACKS['world-map'].src)
+    assert(mapAudio&&mapAudio.loop===true&&mapAudio.plays===1)
+
+    // 进入战斗：暂停大地图，从头播放战斗曲
+    updateMusic('battle',true)
+    assert.equal(currentMusicTrack(),'battle')
+    const battleAudio=created.find(a=>a.src===MUSIC_TRACKS.battle.src)
+    assert(battleAudio&&battleAudio.loop===true&&battleAudio.plays===1&&battleAudio.seeks===1)
+    assert.equal(mapAudio.pauses,1)
+
+    // 暂停与恢复只作用于当前战斗曲
+    setMusicPaused(true);assert.equal(battleAudio.pauses,1)
+    setMusicPaused(false);assert.equal(battleAudio.plays,2)
+
+    // 胜利结算：停战斗曲，播不循环的凯旋军号；播完后 pumpMusic 不重复触发
+    updateMusic('victory',true)
+    assert.equal(currentMusicTrack(),'victory')
+    const winAudio=created.find(a=>a.src===MUSIC_TRACKS.victory.src)
+    assert(winAudio&&winAudio.loop===false&&winAudio.plays===1)
+    assert.equal(battleAudio.pauses,2)
+    winAudio.endedCb();pumpMusic();assert.equal(winAudio.plays,1)
+
+    // 失利结算播放失利曲，关闭音乐开关立即静音
+    updateMusic('defeat',true)
+    assert.equal(currentMusicTrack(),'defeat')
+    const loseAudio=created.find(a=>a.src===MUSIC_TRACKS.defeat.src)
+    assert(loseAudio&&loseAudio.loop===false&&loseAudio.plays===1)
+    setMusicEnabled(false);assert.equal(loseAudio.pauses,1)
+  }finally{
+    initMusic({settings:{music:false}})
     if(prevWx===undefined)delete globalThis.wx;else globalThis.wx=prevWx
   }
 })

@@ -1,11 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {freshSave,setFormation,normalizeSave,removeFormation,mergeFormations} from '../js/state.js'
-import {MAP_BASE,MAP_SITES,MAP_FIELDS,MAP_REGIONS,MAP_ROADS,MAP_REGION_ROADS,fitCamera} from '../js/world-map.js'
-import {startMarch,startGarrisonTransfer,advanceMarches,marchPosition,marchPositionAt,marchUnitPositions,MARCH_COLUMN_SPACING,routeLength,normalizeMarches,MARCH_SPEED} from '../js/marching.js'
+import {freshSave,setFormation,normalizeSave,removeFormation,mergeFormations,baseForces} from '../js/state.js'
+import {MAP_BASE,MAP_SITES,MAP_FIELDS,MAP_REGIONS,MAP_ROADS,MAP_REGION_ROADS,fitCamera,mapBase,mapRegion} from '../js/world-map.js'
+import {startMarch,startGarrisonTransfer,startRetreatMarch,startRecallMarch,findRetreatSite,RETREAT_PRIORITY,advanceMarches,marchPosition,marchPositionAt,marchUnitPositions,MARCH_COLUMN_SPACING,routeLength,normalizeMarches,MARCH_SPEED} from '../js/marching.js'
 import {formationActivity,startFarming} from '../js/base.js'
 import {villageUnits,stationTroops} from '../js/villages.js'
-import {occupyRegion,regionUnits,regionOwner} from '../js/regions.js'
+import {occupyRegion,regionUnits,regionOwner,regionEnemyTroops} from '../js/regions.js'
 import {startGathering} from '../js/gathering.js'
 import {Game} from '../js/game.js'
 
@@ -204,4 +204,147 @@ test('非法和跨任务行军记录不会复制人员，饥饿降低行军速�
   assert.equal(normalizeSave(bad).marchingOrders.length,1)
   const occupied=setup();stationTroops(occupied,1,[1]);normalizeMarches(occupied,s);assert.equal(occupied.marchingOrders.length,0)
   near(routeLength([{x:0,y:0},{x:3,y:4}]),5)
+})
+
+test('进攻敌占据点后撤退：幸存部队沿道路行军撤往周围无敌军据点，刷新保留并在抵达后驻防',()=>{
+  const s=setup()
+  const enemySite=MAP_REGIONS.find(site=>regionEnemyTroops(s,site.id)>0&&[...MAP_ROADS,...MAP_REGION_ROADS].some(r=>{
+    const nb=r.from===site.id?r.to:r.to===site.id?r.from:null
+    return nb!=null&&mapRegion(nb)&&regionEnemyTroops(s,nb)===0
+  }))
+  assert(enemySite)
+  const g=game(s),labels=[]
+  g.ctx.fillText=v=>labels.push(String(v))
+  assert(g.beginRegionBattle(enemySite.id,[1,2]))
+  assert.equal(g.scene,'battle')
+  // 玩家主动撤退
+  g.battle.done=true;g.battle.won=false;g.finish()
+  assert(g.result.retreat?.ok)
+  const order=s.marchingOrders.find(o=>o.retreat)
+  assert(order);assert.deepEqual(order.unitIds,[1,2])
+  assert.deepEqual(marchPosition(order),{x:enemySite.x,y:enemySite.y})
+  assert.equal(formationActivity(s,1),'march')
+  assert.equal(formationActivity(s,2),'march')
+  // 回到大地图绘制撤退行军 Actor 与文字
+  g.home();assert.equal(g.scene,'world-map')
+  const actors=[];g.drawTacticalUnit=unit=>actors.push(unit)
+  fitCamera(g.mapCamera);labels.length=0;g.drawMapMarches()
+  assert.equal(actors.length,2)
+  assert(labels.some(t=>t.includes('撤退 →')))
+  // 途中保存与重载保留撤退行军
+  advanceMarches(s,1.5)
+  const midPos=marchPosition(order)
+  assert.notDeepEqual(midPos,{x:enemySite.x,y:enemySite.y})
+  const reloaded=normalizeSave(structuredClone(s))
+  assert.equal(reloaded.marchingOrders.length,1)
+  assert.equal(reloaded.marchingOrders[0].retreat,true)
+  assert.deepEqual(marchPosition(reloaded.marchingOrders[0]),midPos)
+  // 抵达后驻防在该撤退据点（若目标恰是总部则回总部待命）
+  const target=g.result.retreat.target
+  advanceMarches(reloaded,10000)
+  assert.equal(reloaded.marchingOrders.length,0)
+  if(order.kind==='base')assert(baseForces(reloaded).units.some(u=>u.id===1))
+  else if(order.kind==='village')assert.deepEqual(villageUnits(reloaded,target.id).map(u=>u.id),[1,2])
+  else assert.deepEqual(regionUnits(reloaded,target.id).map(u=>u.id),[1,2])
+
+  // 若撤退目标在途中被敌军占领，撤退部队自动改道回总部而非再次开战
+  const s2=setup()
+  const safeSite=findRetreatSite(s2,enemySite.id,()=>0)
+  const r2=startRetreatMarch(s2,enemySite.id,[1],()=>0)
+  assert(r2.ok)
+  if(r2.order.kind!=='base'){
+    const regId=r2.order.kind==='region'?r2.order.targetId:safeSite.regionId??safeSite.id
+    s2.mapRegions[regId].enemies=[{name:'敌1班',type:'squad',weapon:'rifle',troops:10}]
+    advanceMarches(s2,10000)
+    assert.equal(s2.marchingOrders[0].kind,'base')
+    assert.equal(s2.marchingOrders[0].status,'moving')
+    advanceMarches(s2,10000)
+    assert.equal(s2.marchingOrders.length,0)
+    assert(baseForces(s2).units.some(u=>u.id===1))
+  }
+})
+
+test('地区与村庄界面「撤回总部」沿道路行军返回总部，非瞬移且刷新保留，抵达后回到总部待命',()=>{
+  const s=setup(),site=MAP_REGIONS.find(r=>!r.enemyTroops&&r.id!==mapBase(s).roadId&&r.villageId!==s.baseVillageId)
+  assert(occupyRegion(s,site.id,[1]).ok)
+  const g=game(s),labels=[]
+  g.ctx.fillText=v=>labels.push(String(v))
+  g.openRegion(site.id);g.buttons=[];g.drawModal()
+  assert(labels.includes('撤回总部'))
+  assert(!labels.includes('撤回待命'))
+  g.buttons.find(b=>b.id==='region-recall-1').fn()
+  // 触发撤回行军而非秒回总部
+  assert.equal(regionOwner(s,site.id),'neutral')
+  assert.equal(s.marchingOrders.length,1)
+  assert.equal(s.marchingOrders[0].kind,'base')
+  assert.equal(formationActivity(s,1),'march')
+  assert.equal(baseForces(s).units.some(u=>u.id===1),false)
+  assert.equal(g.modal,null)
+  const actors=[];g.drawTacticalUnit=unit=>actors.push(unit)
+  fitCamera(g.mapCamera);labels.length=0;g.drawMapMarches()
+  assert.equal(actors.length,1)
+  assert(labels.some(t=>t.includes('撤回 →')))
+  // 途中推进并重载保留进度，抵达后回到总部待命
+  advanceMarches(s,1.5)
+  const reloaded=normalizeSave(structuredClone(s))
+  assert.equal(reloaded.marchingOrders.length,1)
+  assert.equal(reloaded.marchingOrders[0].kind,'base')
+  advanceMarches(reloaded,10000)
+  assert.equal(reloaded.marchingOrders.length,0)
+  assert.equal(formationActivity(reloaded,1),null)
+  assert(baseForces(reloaded).units.some(u=>u.id===1))
+
+  // 村庄驻军界面同样显示「撤回总部」并走大地图行军
+  const s2=setup(),v=MAP_SITES.find(x=>x.id!==s2.baseVillageId)
+  assert(stationTroops(s2,v.id,[2]).ok)
+  const g2=game(s2),vLabels=[]
+  g2.ctx.fillText=val=>vLabels.push(String(val))
+  g2.openVillage(v.id);g2.buttons=[];g2.drawModal()
+  assert(vLabels.includes('撤回总部'))
+  g2.buttons.find(b=>b.id==='village-recall-2').fn()
+  assert.equal(s2.marchingOrders.length,1)
+  assert.equal(s2.marchingOrders[0].kind,'base')
+  advanceMarches(s2,10000)
+  assert.equal(s2.marchingOrders.length,0)
+  assert(baseForces(s2).units.some(u=>u.id===2))
+})
+
+test('撤退目标严格按 1村庄 > 2树林 > 3河流 > 4山地 > 5城池 优先级选择',()=>{
+  assert.deepEqual(RETREAT_PRIORITY,['village','forest','river','mountain','city'])
+  const s=setup()
+  // 找一个道路直连多个不同类型据点的起点，清空周边敌军再逐级放回敌军验证优先级
+  const roads=[...MAP_ROADS,...MAP_REGION_ROADS]
+  let bestOrigin=null,bestTypes=0
+  for(const site of MAP_REGIONS){
+    const nbs=new Set()
+    for(const r of roads){if(r.from===site.id)nbs.add(r.to);else if(r.to===site.id)nbs.add(r.from)}
+    const types=new Set([...nbs].map(id=>mapRegion(id)?.type).filter(Boolean))
+    if(types.size>bestTypes){bestTypes=types.size;bestOrigin=site}
+  }
+  assert(bestOrigin&&bestTypes>=3)
+  // 场景 A：直连邻点按优先级逐级回退
+  const directNbs=[...new Set(roads.flatMap(r=>r.from===bestOrigin.id?[r.to]:r.to===bestOrigin.id?[r.from]:[]))]
+    .map(id=>mapRegion(id)).filter(Boolean)
+  for(const nb of directNbs)s.mapRegions[nb.id].enemies=[]
+  for(const type of RETREAT_PRIORITY){
+    if(!directNbs.some(nb=>nb.type===type))continue
+    const chosen=findRetreatSite(s,bestOrigin.id)
+    assert.equal(chosen.type,type,`周边有${type}时应优先撤往${type}`)
+    for(const nb of directNbs)if(nb.type===type)s.mapRegions[nb.id].enemies=[{name:'敌1班',type:'squad',weapon:'rifle',troops:10}]
+  }
+  // 场景 B：直连全被敌占时，全五种类型都在近邻中，严格按 村庄→树林→河流→山地→城池 依次命中
+  const sAll=setup(),directIds=new Set(directNbs.map(nb=>nb.id))
+  for(const rec of Object.values(sAll.mapRegions))rec.enemies=[{name:'敌1班',type:'squad',weapon:'rifle',troops:10}]
+  const pickedByType={}
+  for(const type of RETREAT_PRIORITY){
+    const cand=MAP_REGIONS.filter(r=>r.id!==bestOrigin.id&&!directIds.has(r.id)&&r.type===type)
+      .sort((a,b)=>Math.hypot(a.x-bestOrigin.x,a.y-bestOrigin.y)-Math.hypot(b.x-bestOrigin.x,b.y-bestOrigin.y))[0]
+    pickedByType[type]=cand
+    sAll.mapRegions[cand.id].enemies=[]
+  }
+  for(const type of RETREAT_PRIORITY){
+    const chosen=findRetreatSite(sAll,bestOrigin.id)
+    assert.equal(chosen.type,type,`应按顺序优先撤往 ${type}`)
+    sAll.mapRegions[pickedByType[type].id].enemies=[{name:'敌1班',type:'squad',weapon:'rifle',troops:10}]
+  }
 })

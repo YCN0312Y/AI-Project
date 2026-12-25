@@ -233,7 +233,8 @@ test('原生点击可连续选人数、确认占领、管理驻军；敌占点�
   assert.equal(g.deploymentIds.length,2);tapButton(g,'deployment-confirm');assert.equal(g.save.marchingOrders.length,1);g.updateMapMarches(10000);assert.equal(regionUnits(g.save,neutral.id).reduce((sum,u)=>sum+u.troops,0),20)
   g.openWorldMap();g.buttons=[];g.drawWorldMap();p=mapToScreen(g.mapCamera,neutral);tap(g,p.x,p.y);assert.equal(g.modal,'region')
   drawModal(g);tapButton(g,'region-recall-1');drawModal(g);tapButton(g,'region-recall-2')
-  g.openWorldMap();g.buttons=[];g.drawWorldMap();p=mapToScreen(g.mapCamera,enemy);tap(g,p.x,p.y);drawModal(g);tapButton(g,'deployment-unit-1');drawModal(g);tapButton(g,'deployment-confirm');g.updateMapMarches(10000)
+  assert.equal(g.save.marchingOrders.length,2);g.updateMapMarches(10000);assert.equal(g.save.marchingOrders.length,0)
+  g.openWorldMap();fitCamera(g.mapCamera);g.buttons=[];g.drawWorldMap();p=mapToScreen(g.mapCamera,enemy);tap(g,p.x,p.y);drawModal(g);tapButton(g,'deployment-unit-1');drawModal(g);tapButton(g,'deployment-confirm');g.updateMapMarches(10000)
   assert.equal(g.scene,'battle');assert.equal(g.battle.regionId,enemy.id);assert.equal(g.modal,null)
 })
 
@@ -585,6 +586,8 @@ test('独立分队从地区或村庄撤回到上级的当前地点待命，刷�
   const branch=splitGarrisonUnit(s,1,'squad',7).unit;assert(occupyRegion(s,mountain.id,[branch.id]).ok)
   g.openRegion(mountain.id);drawModal(g);click(g,'region-recall-'+branch.id)
   assert(g.message.includes('柳树村'));assert.equal(regionOwner(s,mountain.id),'neutral')
+  assert.equal(s.marchingOrders.length,1);assert.equal(formationActivity(s,branch.id),'march')
+  g.updateMapMarches(10000)
   assert.equal(marchOrigin(s,branch.id),1);assert.deepEqual(villageUnits(s,1).map(unit=>unit.id),[1])
   const state=structuredClone(s.formations)
   g.openVillage(1);labels.length=0;drawModal(g)

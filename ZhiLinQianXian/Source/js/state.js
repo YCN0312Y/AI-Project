@@ -10,8 +10,12 @@ import {freshMarches,normalizeMarches,marchOrigin} from './marching.js'
 import {freshGathering,normalizeGathering} from './gathering.js'
 import {freshRaids,normalizeRaids} from './raids.js'
 import {POPULATION_SITES} from './population.js'
+import {bytesToBase64,base64ToBytes,encryptSaveText,decryptSaveEnvelope} from './save-crypto.js'
 export const SAVE_KEY = 'zhihuiqianxian.save.v1'
 export const SAVE_EXPORT_PREFIX = 'ZLQX1:'
+export const SAVE_ENCRYPTED_PREFIX = 'ZLQX2:'
+export const SAVE_PASSPHRASE_MIN = 4
+export const SAVE_PASSPHRASE_MAX = 32
 export const BASE_RESERVE_ACTOR_ID='base-reserve'
 const FORMATION_NUMBER_VERSION=1
 export const FORMATION_TYPES = [
@@ -803,17 +807,10 @@ export function rejoinFormation(s,id){
 }
 
 function encodeUtf8Base64(text){
-  const bytes=new TextEncoder().encode(text)
-  let binary=''
-  const chunk=0x8000
-  for(let i=0;i<bytes.length;i+=chunk)binary+=String.fromCharCode(...bytes.subarray(i,i+chunk))
-  return btoa(binary)
+  return bytesToBase64(new TextEncoder().encode(text))
 }
 function decodeUtf8Base64(base64){
-  const binary=atob(base64)
-  const bytes=new Uint8Array(binary.length)
-  for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i)
-  return new TextDecoder('utf-8',{fatal:true}).decode(bytes)
+  return new TextDecoder('utf-8',{fatal:true}).decode(base64ToBytes(base64))
 }
 function isSaveLikeObject(value){
   if(!value||typeof value!=='object'||Array.isArray(value))return false
@@ -823,29 +820,55 @@ function isSaveLikeObject(value){
     ||(value.mapRegions&&typeof value.mapRegions==='object'&&!Array.isArray(value.mapRegions))
     ||(value.weaponCounts&&typeof value.weaponCounts==='object'&&!Array.isArray(value.weaponCounts))
 }
-export function exportSavePayload(save){
-  return {app:'zhihuiqianxian',version:1,exportedAt:new Date().toISOString(),save:normalizeSave(save)}
+export function validateSavePassphrase(passphrase){
+  if(typeof passphrase!=='string')return {ok:false,message:`请设置 ${SAVE_PASSPHRASE_MIN}—${SAVE_PASSPHRASE_MAX} 位存档口令`}
+  const value=passphrase.trim(),len=Array.from(value).length
+  if(len<SAVE_PASSPHRASE_MIN||len>SAVE_PASSPHRASE_MAX)return {ok:false,message:`存档口令须为 ${SAVE_PASSPHRASE_MIN}—${SAVE_PASSPHRASE_MAX} 个字符（不含首尾空格）`}
+  return {ok:true,value}
 }
-export function exportSaveJson(save){
-  return JSON.stringify(exportSavePayload(save),null,2)
+export function exportSavePayload(save,passphrase=''){
+  const exportedAt=new Date().toISOString()
+  const inner={app:'zhilinqianxian',version:1,exportedAt,save:normalizeSave(save)}
+  const pass=typeof passphrase==='string'?passphrase.trim():''
+  if(!pass)return inner
+  const envelope=encryptSaveText(JSON.stringify(inner),pass)
+  envelope.meta={exportedAt}
+  return envelope
 }
-export function exportSaveCode(save){
-  return SAVE_EXPORT_PREFIX+encodeUtf8Base64(JSON.stringify(exportSavePayload(save)))
+export function exportSaveJson(save,passphrase=''){
+  return JSON.stringify(exportSavePayload(save,passphrase),null,2)
 }
-export function importSaveData(rawText){
+export function exportSaveCode(save,passphrase=''){
+  const pass=typeof passphrase==='string'?passphrase.trim():''
+  const prefix=pass?SAVE_ENCRYPTED_PREFIX:SAVE_EXPORT_PREFIX
+  return prefix+encodeUtf8Base64(JSON.stringify(exportSavePayload(save,pass)))
+}
+export function importSaveData(rawText,passphrase=''){
   if(typeof rawText!=='string')return {ok:false,message:'请粘贴存档码或选择 .json 存档文件'}
   const trimmed=rawText.trim()
   if(!trimmed)return {ok:false,message:'存档内容为空，请粘贴存档码或选择 .json 存档文件'}
   let parsed
   const compact=trimmed.replace(/\s+/g,'')
-  if(compact.startsWith(SAVE_EXPORT_PREFIX)){
-    const encoded=compact.slice(SAVE_EXPORT_PREFIX.length)
+  if(compact.startsWith(SAVE_ENCRYPTED_PREFIX)||compact.startsWith(SAVE_EXPORT_PREFIX)){
+    const prefix=compact.startsWith(SAVE_ENCRYPTED_PREFIX)?SAVE_ENCRYPTED_PREFIX:SAVE_EXPORT_PREFIX
+    const encoded=compact.slice(prefix.length)
     if(!encoded)return {ok:false,message:'存档码内容不完整，请重新复制'}
     try{parsed=JSON.parse(decodeUtf8Base64(encoded))}
     catch{return {ok:false,message:'存档码格式无效或已损坏，请确认已完整复制'}}
   }else{
     try{parsed=JSON.parse(trimmed)}
-    catch{return {ok:false,message:'无法识别存档内容，请粘贴以 ZLQX1: 开头的存档码或有效的 .json 存档文件'}}
+    catch{return {ok:false,message:'无法识别存档内容，请粘贴以 ZLQX2:/ZLQX1: 开头的存档码或有效的 .json 存档文件'}}
+  }
+  let encrypted=false
+  if(parsed&&typeof parsed==='object'&&!Array.isArray(parsed)&&parsed.encrypted===true){
+    if(parsed.app!==undefined&&parsed.app!=='zhihuiqianxian'&&parsed.app!=='zhilinqianxian')return {ok:false,message:'这不是《指临前线》的存档文件'}
+    const pass=typeof passphrase==='string'?passphrase.trim():''
+    if(!pass)return {ok:false,needPassphrase:true,message:'该存档已开启口令保护，请输入导出时设置的口令'}
+    const decrypted=decryptSaveEnvelope(parsed,pass)
+    if(!decrypted.ok)return {ok:false,message:decrypted.message}
+    try{parsed=JSON.parse(decrypted.text)}
+    catch{return {ok:false,message:'解密后的存档结构损坏，无法导入'}}
+    encrypted=true
   }
   let candidate=parsed
   if(parsed&&typeof parsed==='object'&&!Array.isArray(parsed)&&Object.hasOwn(parsed,'save')){
@@ -853,5 +876,5 @@ export function importSaveData(rawText){
     candidate=parsed.save
   }
   if(!isSaveLikeObject(candidate))return {ok:false,message:'存档内容不完整或格式不正确，未覆盖当前进度'}
-  return {ok:true,save:normalizeSave(candidate)}
+  return {ok:true,save:normalizeSave(candidate),encrypted}
 }

@@ -67,7 +67,11 @@ bundleParts.push("for(const [id] of Object.entries(__mods))if(id!=='preview/boot
 bundleParts.push('})();');
 
 const shim = fs.readFileSync(path.join(root, 'preview', 'wx-shim.js'), 'utf8');
-const bundled = bundleParts.join('\n');
+// 离线 HTML 没有相邻的 audio 目录，仅嵌入播放器实际使用的音轨。
+const bundled = bundleParts.join('\n').replace(/(['"])(audio\/[\w-]+\.mp3)\1/g, (_, quote, file) => {
+  const data = fs.readFileSync(path.join(root, file)).toString('base64');
+  return quote + 'data:audio/mpeg;base64,' + data + quote;
+});
 // 语法检查打包后的脚本
 new vm.Script(shim + '\n' + bundled);
 
@@ -81,4 +85,4 @@ const outDir = path.join(projectRoot, 'Builds', 'WebSave');
 fs.mkdirSync(outDir, { recursive: true });
 const outPath = path.join(outDir, '指临前线-手机版.html');
 fs.writeFileSync(outPath, html, 'utf8');
-console.log('Built:', outPath, Math.round(html.length / 1024) + 'KB');
+console.log('Built:', outPath, Math.round(Buffer.byteLength(html) / 1024) + 'KB');

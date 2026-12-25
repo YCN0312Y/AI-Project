@@ -659,7 +659,7 @@ export class CampaignBattle extends Battle {
     else if(guard.wallSide==='south')ny=s.innerBottom-inset
     else if(gate){nx=gate.innerX;ny=gate.innerY}
     guard.onWall=false
-    delete guard.wallSide;delete guard.wallMin;delete guard.wallMax;delete guard.climbedFromStreet;delete guard.reinforceGate
+    delete guard.wallSide;delete guard.wallMin;delete guard.wallMax;delete guard.climbedFromStreet;delete guard.reinforceGate;delete guard.supportWall
     guard.x=clamp(nx,s.innerLeft+24,s.innerRight-24)
     guard.y=clamp(ny,s.innerTop+24,s.innerBottom-24)
     pushOutOfRects(guard,this.getNav().obstacles,16)
@@ -717,8 +717,9 @@ export class CampaignBattle extends Battle {
       }
     }
     for(const g of s.gates){
-      const wallAlive=this.enemies.some(e=>e.hp>0&&e.onWall&&(e.wallSide===g.side||(e.homeWall===g.side&&e.patrol?.mode!=='support')))
-      g.needsWallReinforce=g.underAttack&&(!wallAlive||g.breached)
+      // 仅统计原生归属该城门城墙（含已登墙接防）的存活守军，避免其他墙面跨拐角赶来增援时误把 needsWallReinforce 翻回 false 引发巡逻/增援抖动。
+      const nativeWallAlive=this.enemies.some(e=>e.hp>0&&e.onWall&&(e.homeWall||e.wallSide)===g.side)
+      g.needsWallReinforce=g.underAttack&&(!nativeWallAlive||g.breached)
     }
     this.siegeInsidePlayers=insidePlayers
   }
@@ -787,23 +788,35 @@ export class CampaignBattle extends Battle {
           // 本门正在被攻打，绝不驰援他门，原地坚守/追击本门之敌。
           patrol.mode='support'
           supportGate=ownGate
+          delete guard.supportWall
           patrol.lastSeen=null
           guard.flankGoal=null
         }else{
-          // 仅当被攻打的城门城墙守军阵亡或城门已破时，未遇袭的其余城墙守军才沿马道增援。
-          const wall=this.wallRoute,cur=wall.project(guard)
-          const needy=s.gates.filter(g=>g.side!==ownSide&&g.needsWallReinforce)
-            .sort((a,b)=>Math.abs(wall.distance(cur,wall.project(a)))-Math.abs(wall.distance(cur,wall.project(b))))
-          if(needy.length){
+          // 仅当被攻打的城门原生城墙守军阵亡或城门已破时，未遇袭的其余城墙守军才沿马道增援；
+          // 一旦启程增援该门，在目标城门警报解除前持续保持增援状态，不在拐角处反复切回巡逻。
+          const committed=guard.supportWall?s.gates.find(g=>g.side===guard.supportWall&&g.side!==ownSide&&g.underAttack):null
+          if(committed){
             patrol.mode='support'
-            supportGate=needy[0]
+            supportGate=committed
             patrol.lastSeen=null
             guard.flankGoal=null
           }else{
-            const last=patrol.lastSeen
-            if(last&&(last.until<=this.time||Math.hypot(guard.x-last.x,guard.y-last.y)<25))patrol.lastSeen=null
-            patrol.mode=patrol.lastSeen?'search':'patrol'
-            guard.flankGoal=null
+            delete guard.supportWall
+            const wall=this.wallRoute,cur=wall.project(guard)
+            const needy=s.gates.filter(g=>g.side!==ownSide&&g.needsWallReinforce)
+              .sort((a,b)=>Math.abs(wall.distance(cur,wall.project(a)))-Math.abs(wall.distance(cur,wall.project(b))))
+            if(needy.length){
+              patrol.mode='support'
+              supportGate=needy[0]
+              guard.supportWall=needy[0].side
+              patrol.lastSeen=null
+              guard.flankGoal=null
+            }else{
+              const last=patrol.lastSeen
+              if(last&&(last.until<=this.time||Math.hypot(guard.x-last.x,guard.y-last.y)<25))patrol.lastSeen=null
+              patrol.mode=patrol.lastSeen?'search':'patrol'
+              guard.flankGoal=null
+            }
           }
         }
       }else{
