@@ -548,7 +548,9 @@ export class Game {
     if(name==='defense')name='recruitment'
     if(name==='campaign'){this.openWorldMap();return}
     if(name==='recruitment'&&enableAllVillageMobilization(this.save))this.persist()
+    const prevModal=this.modal
     this.modal=name
+    if(name==='settings'&&(prevModal!=='restart'||!this.settingsTab))this.settingsTab='av'
     if(name==='village'){this.villagePage=0}
     if(name==='village-station'){this.stationSelected=[];this.stationScroll=0;this.stationCollapsed=new Set();this.stationTier='all'}
     if(name==='warehouse'||name==='shop'){this.inventoryTab='weapons';this.goodsPage=0;if(name==='shop'&&syncShop(this.save))this.persist()}
@@ -2577,6 +2579,73 @@ export class Game {
     })
     text(c,'步枪、手枪、轻机枪、狙击枪共用子弹，迫击炮使用炮弹。',312,655,15,C.muted)
   }
+  drawSettings(){
+    const c=this.ctx,s=this.save,transfer=this.saveTransfer===true
+    const tabs=[
+      {id:'av',label:'画面音效',sub:'特效 · 音乐',heading:'画面与音效',hint:'视觉特效、声音与显示偏好'},
+      {id:'game',label:'游戏控制',sub:'暂停 · 重开',heading:'游戏控制',hint:'时间暂停与新开局管理'},
+      ...(transfer?[{id:'save',label:'存档同步',sub:'导出 · 导入',heading:'跨设备存档同步',hint:'手机与电脑之间转移进度'}]:[]),
+    ]
+    if(!tabs.some(t=>t.id===this.settingsTab))this.settingsTab=tabs[0].id
+    const active=tabs.find(t=>t.id===this.settingsTab)
+
+    // 左侧分类导航栏
+    box(c,312,252,170,404,'#131d18',2,C.line)
+    text(c,'设置分类',328,274,13,C.muted,600)
+    line(c,326,289,468,289,C.line)
+    tabs.forEach((tab,i)=>{
+      const y=304+i*66,selected=tab.id===active.id
+      box(c,324,y,146,54,selected?'#2a3a29':C.raised,2,selected?C.gold:C.line)
+      if(selected)box(c,324,y,4,54,C.gold)
+      text(c,tab.label,342,y+21,17,selected?C.ink:'#d2d9cb',selected?700:600)
+      text(c,tab.sub,342,y+40,12,selected?C.gold:C.muted,500)
+      this.buttons.push({id:'settings-tab-'+tab.id,x:324,y,w:146,h:54,fn:()=>{this.settingsTab=tab.id}})
+    })
+    line(c,326,604,468,604,C.line)
+    text(c,transfer?'网页存档版':'小程序版',397,623,13,C.gold,600,'center')
+    text(c,'v0.1.0',397,642,12,C.muted,500,'center')
+
+    // 右侧当前分类内容区
+    box(c,500,258,4,22,C.gold)
+    text(c,active.heading,514,269,20,C.ink,700)
+    text(c,active.hint,1125,269,13,C.muted,500,'right')
+    line(c,500,289,1125,289,C.line)
+
+    const drawCard=(y,h,label,sub,btnId,btnText,btnFn,btnStyle)=>{
+      box(c,500,y,625,h,C.raised,2,C.line)
+      text(c,label,522,y+h*.36,20,C.ink,700)
+      text(c,sub,522,y+h*.70,14,C.muted,500)
+      this.button(btnId,935,y+Math.round((h-44)/2),170,44,btnText,btnFn,btnStyle)
+    }
+
+    if(active.id==='av'){
+      const canFs=typeof wx!=='undefined'&&!!wx.canFullscreen?.()
+      const cardH=canFs?74:84,step=canFs?86:98
+      ;[['effects','战斗特效','关闭爆炸粒子，减少画面开销'],['vibration','触感反馈','操作时的触感反馈'],['music','背景音乐','主界面播放军事进行曲，可随时关闭']].forEach(([key,label,sub],i)=>{
+        drawCard(304+i*step,cardH,label,sub,'toggle-'+key,s.settings[key]?'已开启':'已关闭',()=>{
+          s.settings[key]=!s.settings[key];if(key==='music')setMusicEnabled(s.settings.music);this.persist()
+        },s.settings[key]?'accent':'light')
+      })
+      if(canFs){
+        drawCard(304+3*step,cardH,'全屏显示','切换横屏全屏视野，获得更宽阔的战场画面','settings-fullscreen',wx.isFullscreen()?'退出全屏':'进入全屏',()=>{
+          wx.toggleFullscreen().catch(()=>this.notify('当前浏览器无法进入全屏，请在系统浏览器中打开'))
+        },'accent')
+      }
+    }else if(active.id==='game'){
+      drawCard(304,92,'暂停游戏','停止推进一切时间与音乐，锁定所有操作直到点击继续游戏','settings-pause','暂停游戏',()=>this.togglePause(),'gold')
+      drawCard(412,92,'重新开始游戏','清空当前部队、物资与据点进度，重新选择根据地','settings-restart','重新开始游戏',()=>this.open('restart'),'gold')
+      box(c,500,524,625,84,'#131d18',2,C.line)
+      text(c,'进度说明',522,550,15,C.gold,700)
+      text(c,'大地图进度自动保存在当前设备，战斗进行中退出不会保存战场。',522,578,14,C.muted,500)
+    }else if(active.id==='save'){
+      drawCard(304,96,'导出存档','生成 ZLQX1 存档码一键复制，或下载 .json 文件备份','settings-export','导出存档',()=>this.exportSave(),'accent')
+      drawCard(416,96,'导入存档','粘贴其他设备的存档码或读取 .json 文件，覆盖当前进度','settings-import','导入存档',()=>this.openSaveImport(),'light')
+      box(c,500,528,625,88,'#131d18',2,C.line)
+      text(c,'跨设备同步步骤',522,552,15,C.gold,700)
+      text(c,'1. 在当前设备点击「导出存档」，复制存档码发到微信或备忘录。',522,577,14,C.muted,500)
+      text(c,'2. 在另一台设备打开游戏，进入本页点击「导入存档」即可继续游玩。',522,600,14,C.muted,500)
+    }
+  }
   drawModal(){
     const c=this.ctx,s=this.save,type=this.modal
     const detail=s.formations.find(u=>u.id===this.formationDetailId)
@@ -2657,29 +2726,7 @@ export class Game {
         text(c,legacy?'旧版坚守目标已完成，原奖励仍可领取':`${m.desc}  ${Math.min(progress,m.goal)} / ${m.goal}`,380,y+52,16,C.muted);text(c,`奖励 ${m.reward} 金币`,760,y+35,16,C.gold,600)
         this.button('claim-'+m.id,940,y+10,185,58,done?'已领取':ready?'领取奖励':'进行中',()=>{if(claim(s,m.id)){this.persist();this.notify(`获得 ${m.reward} 金币`)}else this.notify(done?'奖励已领取':'继续完成作战目标')},ready&&!done?'accent':'light');line(c,312,y+90,1125,y+90,C.line)})
     }else if(type==='settings'){
-      const transfer=this.saveTransfer===true
-      const pitch=transfer?56:66,baseY=transfer?266:278,btnH=transfer?44:48
-      ;[['effects','战斗特效','关闭爆炸粒子，减少画面开销'],['vibration','触感反馈','操作时的触感反馈'],['music','背景音乐','主界面播放军事进行曲，可随时关闭']].forEach(([key,label,sub],i)=>{
-        const y=baseY+i*pitch
-        text(c,label,312,y,22,C.ink,700);text(c,sub,312,y+(transfer?25:27),15,C.muted)
-        this.button('toggle-'+key,935,y-14,190,btnH,s.settings[key]?'已开启':'已关闭',()=>{s.settings[key]=!s.settings[key];if(key==='music')setMusicEnabled(s.settings.music);this.persist()},s.settings[key]?'accent':'light')
-      })
-      if(transfer){
-        const sy=baseY+3*pitch
-        text(c,'跨设备存档',312,sy,22,C.ink,700);text(c,'导出存档码或 .json 文件，在手机和电脑间同步进度',312,sy+25,15,C.muted)
-        this.button('settings-export',805,sy-14,154,btnH,'导出存档',()=>this.exportSave(),'accent')
-        this.button('settings-import',971,sy-14,154,btnH,'导入存档',()=>this.openSaveImport(),'light')
-      }
-      const pauseY=baseY+(transfer?4:3)*pitch,restartY=baseY+(transfer?5:4)*pitch
-      text(c,'暂停游戏',312,pauseY,22,C.ink,700);text(c,'停止推进一切时间，并锁定所有操作直到点击继续游戏',312,pauseY+(transfer?25:27),15,C.muted)
-      this.button('settings-pause',935,pauseY-14,190,btnH,'暂停游戏',()=>this.togglePause(),'gold')
-      text(c,'重新开始游戏',312,restartY,22,C.ink,700);text(c,'清空当前进度，重新选择根据地',312,restartY+(transfer?25:27),15,C.muted)
-      this.button('settings-restart',935,restartY-14,190,btnH,'重新开始游戏',()=>this.open('restart'),'gold')
-      text(c,transfer?'进度自动保存在当前设备，也可通过上方导入导出跨设备同步。':'进度自动保存在当前设备。战斗进行中退出不会保存战场。',312,612,15,C.muted)
-      text(c,transfer?'指临前线  /  网页存档版 0.1.0':'指临前线  /  小程序版 0.1.0',312,644,13,C.muted)
-      if(typeof wx!=='undefined'&&wx.canFullscreen?.())this.button('settings-fullscreen',935,594,190,54,wx.isFullscreen()?'退出全屏':'进入全屏',()=>{
-        wx.toggleFullscreen().catch(()=>this.notify('当前浏览器无法进入全屏，请在系统浏览器中打开'))
-      },'accent')
+      this.drawSettings()
     }else if(type==='restart'){
       text(c,'确认后将覆盖当前存档，部队、物资和据点进度都会清空。',720,345,22,C.ink,700,'center')
       text(c,'新开局会重新生成敌军分布，并让你选择根据地。',720,390,17,C.muted,400,'center')

@@ -539,29 +539,42 @@ test('跨设备存档支持存档码与 JSON 导出导入，拒绝损坏或无�
   }
 })
 
-test('网页存档版与小程序版设置分离：前者显示导入导出且互不重叠，后者隐藏并保持纯净',()=>{
+test('网页存档版与小程序版设置分离：左侧分类标签互不重叠，网页版有存档同步而小程序版隐藏',()=>{
+  const assertCleanLayout=g=>{
+    for(const b of g.buttons)assert(b.x>=270&&b.y>=130&&b.x+b.w<=1170&&b.y+b.h<=680,b.id)
+    for(let i=0;i<g.buttons.length;i++){
+      for(let j=i+1;j<g.buttons.length;j++){
+        const a=g.buttons[i],b=g.buttons[j]
+        const overlap=a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y
+        assert.equal(overlap,false,`${a.id} overlaps ${b.id}`)
+      }
+    }
+  }
   const makeGame=saveTransfer=>{
     const g=Object.create(Game.prototype)
     g.saveTransfer=saveTransfer
     g.ctx=new Proxy({},{get:(o,key)=>o[key]??(()=>{}),set:(o,key,value)=>(o[key]=value,true)})
-    g.save=freshSave();g.buttons=[];g.modal='settings';g.notify=()=>{};g.persist=()=>{}
+    g.save=freshSave();g.buttons=[];g.notify=()=>{};g.persist=()=>{}
     g.cancelTouch=()=>{};g.openWorldMap=()=>{g.scene='world-map';g.modal=null}
-    g.drawModal()
+    g.open('settings')
     return g
   }
   const webGame=makeGame(true)
+  webGame.buttons=[];webGame.drawModal();assertCleanLayout(webGame)
+  assert.deepEqual(webGame.buttons.filter(b=>b.id.startsWith('settings-tab-')).map(b=>b.id),['settings-tab-av','settings-tab-game','settings-tab-save'])
+  assert(webGame.buttons.some(b=>b.id==='toggle-effects'))
+  webGame.buttons.find(b=>b.id==='settings-tab-game').fn()
+  webGame.buttons=[];webGame.drawModal();assertCleanLayout(webGame)
+  assert(webGame.buttons.some(b=>b.id==='settings-pause'))
+  assert(webGame.buttons.some(b=>b.id==='settings-restart'))
+  webGame.buttons.find(b=>b.id==='settings-tab-save').fn()
+  webGame.buttons=[];webGame.drawModal();assertCleanLayout(webGame)
   assert(webGame.buttons.some(b=>b.id==='settings-export'))
   assert(webGame.buttons.some(b=>b.id==='settings-import'))
-  for(const b of webGame.buttons)assert(b.x>=270&&b.y>=130&&b.x+b.w<=1170&&b.y+b.h<=680,b.id)
-  for(let i=0;i<webGame.buttons.length;i++){
-    for(let j=i+1;j<webGame.buttons.length;j++){
-      const a=webGame.buttons[i],b=webGame.buttons[j]
-      const overlap=a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y
-      assert.equal(overlap,false,`${a.id} overlaps ${b.id}`)
-    }
-  }
 
   const miniGame=makeGame(false)
+  miniGame.buttons=[];miniGame.drawModal();assertCleanLayout(miniGame)
+  assert.deepEqual(miniGame.buttons.filter(b=>b.id.startsWith('settings-tab-')).map(b=>b.id),['settings-tab-av','settings-tab-game'])
   assert.equal(miniGame.buttons.some(b=>b.id==='settings-export'),false)
   assert.equal(miniGame.buttons.some(b=>b.id==='settings-import'),false)
 

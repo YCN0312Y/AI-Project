@@ -502,7 +502,7 @@ test('设置中点击暂停游戏后停止时间、音乐并锁定一切操作�
     g.logisticsActive=true;g.last=1000;g.canvas={width:1440,height:810};g.dpr=1
     g.openWorldMap();draw(g);assert.equal(g.buttons.some(b=>b.id==='map-pause'),false)
     const playsBefore=plays
-    g.open('settings');modal(g);click(g,'settings-pause')
+    g.open('settings');modal(g);click(g,'settings-tab-game');modal(g);click(g,'settings-pause')
     assert.equal(g.paused,true);assert.equal(g.modal,null);assert.equal(pauses,1)
     g.render();assert.deepEqual(g.buttons.map(b=>b.id),['game-resume'])
     const before=structuredClone(g.save),camBefore={...g.mapCamera}
@@ -537,10 +537,11 @@ test('设置中重新开始需确认，保存成功后恢复初始兵力并返�
     stored=structuredClone(next);writes++
   }}
 
-  draw(g);click(g,'settings');modal(g);click(g,'settings-restart')
+  draw(g);click(g,'settings');modal(g);click(g,'settings-tab-game');modal(g);click(g,'settings-restart')
   assert.equal(g.modal,'restart')
   modal(g);click(g,'cancel-restart')
   assert.equal(g.modal,'settings')
+  assert.equal(g.settingsTab,'game')
   assert.deepEqual(g.save,previous)
   assert.equal(writes,0)
 
