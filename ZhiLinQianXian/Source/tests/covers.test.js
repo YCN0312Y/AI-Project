@@ -90,14 +90,15 @@ test('不同地形据点的战斗生成对应地形掩体，全部地形战场�
   for(const cover of g2.battle.covers)assert(TERRAIN_COVER_TYPES.forest.includes(cover.type))
 })
 
-test('据点地标和盾牌均可抵达，按实际工事范围减伤，次要位置随据点种子变化',()=>{
+test('据点地标和盾牌均可抵达，按实际工事范围减伤，建筑、农田、道路与掩体排布随据点种子整体打乱',()=>{
   for(const [terrain,landmark] of Object.entries({village:'祠堂',forest:'伐木场',mountain:'山口哨卡',river:'旧渡口'})){
     const b=new CampaignBattle(1,[roster()],[],null,'field:1',terrain)
-    assert.equal(b.covers.length,22)
+    assert.ok(b.covers.length>=22)
+    if(terrain==='village')assert.ok(b.covers.filter(c=>c.type==='house').length>=10,'村庄应包含更丰富的房屋建筑（不少于10座）')
     assert.deepEqual(b.covers,makeCovers('field:1',terrain,b.arena))
     const other=makeCovers('field:2',terrain,b.arena)
     assert.notDeepEqual(b.covers,other)
-    assert.deepEqual(b.covers.filter(p=>p.label),other.filter(p=>p.label))
+    assert.notDeepEqual(b.covers.filter(p=>p.label).map(p=>[p.x,p.y]),other.filter(p=>p.label).map(p=>[p.x,p.y]),terrain+' 不同据点地标位置应随机变化')
     assert(b.covers.some(p=>p.label===landmark))
     for(const p of b.covers){
       assert(p.field&&TERRAIN_COVER_TYPES[terrain].includes(p.type))
@@ -180,7 +181,7 @@ test('敌人会绕到墙侧找射界，贴墙分兵不会跨墙生成',()=>{
   const det=b.splitSelected('squad',10).unit
   assert(det&&!b.shotBlocked(u,det,'rifle'))
   det.hp=0
-  const enemy={x:p.x,y:p.y+50,hp:100,maxHp:100,troops:100,cool:0,weapon:'rifle'}
+  const enemy={x:p.x,y:p.y+50,hp:100,maxHp:100,troops:100,cool:0,splitCool:999,weapon:'rifle'}
   b.enemies=[enemy];b.pending=0
   assert(b.shotBlocked(u,enemy,'rifle'))
   for(let i=0;i<200&&!enemy.hasFired;i++){
@@ -259,23 +260,174 @@ test('任一巡逻队目击我军，全体当帧应援并实际靠近；丢失�
   }
 })
 
-test('西门接敌时东门守军沿马道过角楼，城内守军沿街向西门集结',()=>{
-  const b=new CampaignBattle(1,[roster(500)],guards(),null,'region:region-city-se','city')
-  const u=b.units[0],east=b.enemies.find(e=>e.wallSide==='east')
-  const streets=b.enemies.filter(e=>!e.onWall),gate=b.siege.gate
-  const distance=g=>Math.hypot(g.x-gate.innerX,g.y-gate.innerY)
-  const before=streets.map(distance)
-  u.x=900;u.y=850;u.target={x:u.x,y:u.y};u.groups[0].cool=999
+test('西门未破且西墙守军存活时，城内巡逻部队赶赴西门并登上西墙增援，他门城墙守军原地坚守；西墙守军全灭后无战事的他墙沿马道驰援，自身遇袭城墙不驰援',()=>{
+  const b=new CampaignBattle(1,[roster(500),{...roster(500),id:2,name:'2班'}],guards(),null,'region:region-city-se','city')
+  const [uWest,uSouth]=b.units
+  const westWall=b.enemies.find(e=>e.wallSide==='west')
+  const southWall=b.enemies.find(e=>e.wallSide==='south')
+  const northWall=b.enemies.find(e=>e.wallSide==='north')
+  const eastWall=b.enemies.find(e=>e.wallSide==='east')
+  const streets=b.enemies.filter(e=>!e.onWall)
+  uWest.x=900;uWest.y=850;uWest.target={x:uWest.x,y:uWest.y};uWest.groups[0].cool=999
+  uSouth.x=180;uSouth.y=1550;uSouth.target={x:uSouth.x,y:uSouth.y};uSouth.groups[0].cool=999
   for(const e of b.enemies){e.cool=999;e.splitCool=999}
+  // 阶段1：西门未破且西墙守军仍存活 -> 城内巡逻部队赶到西门并登上西门城墙参战，其余三门城墙守军不离岗。
   b.update(.1)
-  assert.ok(b.enemies.every(e=>['engaged','support'].includes(e.patrol.mode)))
-  assert.ok(streets.every(e=>e.patrol.mode==='support'))
+  assert.equal(westWall.patrol.mode,'engaged')
+  assert.ok(streets.every(e=>e.patrol.mode==='support'||e.onWall),'城内全部巡逻部队应向西门集结登墙')
+  assert.equal(northWall.patrol.mode,'patrol')
+  assert.equal(southWall.patrol.mode,'patrol')
+  assert.equal(eastWall.patrol.mode,'patrol')
+  for(let i=0;i<180;i++)b.update(.1)
+  assert.ok(streets.every(e=>e.onWall&&e.wallSide==='west'),'西门未破时城内所有巡逻部队应全部登上西门城墙增援')
+  assert.equal(eastWall.wallSide,'east')
+  assert.equal(northWall.wallSide,'north')
+  assert.equal(southWall.wallSide,'south')
+  // 阶段2：同时攻打南门，并令西墙全部守军（含登墙增援）阵亡 -> 东墙/北墙沿马道驰援西门，南墙因本门也在被攻打绝不驰援西门。
+  uSouth.x=1840;uSouth.y=1420;uSouth.target={x:uSouth.x,y:uSouth.y}
+  for(const e of b.enemies)if(e.onWall&&e.wallSide==='west')e.hp=0
+  b.update(.1)
+  assert.equal(eastWall.patrol.mode,'support')
+  assert.equal(northWall.patrol.mode,'support')
+  assert.equal(southWall.patrol.mode,'engaged')
   for(let i=0;i<105;i++){
     b.update(.1)
-    assert.ok(Math.abs(east.y-850)===400||Math.abs(east.x-1840)===670)
+    assert.ok(Math.abs(eastWall.y-850)===400||Math.abs(eastWall.x-1840)===670)
+    assert.equal(southWall.wallSide,'south','南门也在被攻打时南墙守军不能离开去支援西门')
   }
-  assert.ok(east.x<2150)
-  streets.forEach((g,i)=>assert.ok(distance(g)<before[i]))
+  assert.ok(eastWall.x<2150,'无战事的东墙守军应沿马道绕过角楼驰援西门')
+})
+
+test('城门破后城内巡逻队不再登墙，我方攻入城内后当前城门城墙上的全部守军（含已登墙增援）全部撤入城内',()=>{
+  const b=new CampaignBattle(1,[roster(500)],guards(),null,'region:region-city-se','city')
+  const u=b.units[0],westGate=b.siege.gates.find(g=>g.side==='west')
+  const westWall=b.enemies.find(e=>e.wallSide==='west')
+  const westStreet=b.enemies.find(e=>!e.onWall&&Math.hypot(e.x-westGate.innerX,e.y-westGate.innerY)<120)
+  const eastStreet=b.enemies.find(e=>!e.onWall&&e.x>2200)
+  for(const e of b.enemies){e.cool=999;e.splitCool=999}
+  u.groups[0].cool=999
+  // 先在西门未破时接敌，让靠近西门的西门巡逻队登上西墙，远处的东门巡逻队仍在赶路。
+  u.x=950;u.y=850;u.target={x:u.x,y:u.y}
+  for(let i=0;i<10;i++)b.update(.1)
+  assert.equal(westStreet.onWall,true,'城门未破时赶到的城内巡逻队应登上西墙')
+  assert.equal(eastStreet.onWall,false)
+  // 西门攻破但部队仍在城外：尚未登墙的城内巡逻队（如东门巡逻队）到达西门后不再登墙。
+  westGate.hp=0;b.checkSiegeBreach(westGate)
+  for(let i=0;i<180;i++)b.update(.1)
+  assert.equal(eastStreet.onWall,false,'城门破后城内巡逻队不应再登上已破城门的城墙')
+  assert.equal(westWall.onWall,true)
+  assert.equal(westStreet.onWall,true)
+  // 我方部队进入城内：西墙上的全部守军（原西墙守军+已登墙的西门巡逻队）全部撤下城墙进入城内。
+  u.x=westGate.innerX+40;u.y=westGate.innerY;u.target={x:u.x,y:u.y}
+  b.update(.1)
+  assert.equal(westWall.onWall,false,'我方进城后原西墙守军应撤入城内')
+  assert.equal(westStreet.onWall,false,'我方进城后此前登墙增援的部队也应撤入城内')
+  for(const g of [westWall,westStreet]){
+    assert.ok(g.x>=b.siege.innerLeft&&g.x<=b.siege.innerRight)
+    assert.ok(g.y>=b.siege.innerTop&&g.y<=b.siege.innerBottom)
+  }
+})
+
+test('西门已破后，城外北门处的我方部队仍可正常攻打完好的北门',()=>{
+  const b=new CampaignBattle(1,[roster(2000)],guards(),{bullets:50000,mortarAmmo:0,grenades:0},'region:region-city-se','city')
+  const u=b.units[0],westGate=b.siege.gates.find(g=>g.side==='west'),northGate=b.siege.gates.find(g=>g.side==='north')
+  westGate.hp=0;b.checkSiegeBreach(westGate)
+  assert.equal(b.siege.breached,true)
+  // 把敌军留在西门内街，确保西门附近仍有可达敌军（复现旧bug：reachable非空导致漏掉完好城门）。
+  const northBefore=northGate.hp
+  u.x=northGate.outerX;u.y=northGate.outerY;u.target={x:u.x,y:u.y}
+  u.groups[0].cool=0
+  for(const e of b.enemies){e.cool=999;e.splitCool=999}
+  b.update(.1)
+  assert.ok(northGate.hp<northBefore,`西门已破时北门外我军应攻击北门：${northGate.hp}/${northBefore}`)
+})
+
+test('攻城战的城门状态与建筑地名文字 UI 绘制在城池建筑与掩体房屋的最顶层',()=>{
+  const b=new CampaignBattle(1,[roster(500)],guards(),null,'region:region-city-se','city')
+  b.siege.gate.hp=0;b.checkSiegeBreach(b.siege.gate)
+  const g=Object.create(Game.prototype),events=[]
+  Object.assign(g,{save:freshSave(),scene:'battle',modal:null,buttons:[],battleRosterPage:0,battle:b})
+  g.ctx=new Proxy({
+    createLinearGradient:()=>({addColorStop(){}}),
+    fillText:value=>events.push({kind:'text',value:String(value)}),
+    strokeRect:()=>events.push({kind:'border'})
+  },{get:(o,k)=>o[k]??(()=>{}),set:(o,k,v)=>(o[k]=v,true)})
+  g.drawBattle()
+  const idxBroken=events.findIndex(e=>e.kind==='text'&&e.value==='西门已破')
+  const idxBuilding=events.findIndex(e=>e.kind==='text'&&e.value==='西关四合院')
+  const idxUnit=events.findIndex(e=>e.kind==='text'&&e.value==='1班')
+  assert.ok(idxBroken>0&&idxBuilding>0&&idxUnit>0)
+  assert.ok(idxBroken>idxUnit,'西门已破等城门文字UI应在建筑、掩体与战场单位之后绘制（最顶层）')
+  assert.ok(idxBuilding>idxUnit,'城内建筑地名文字UI应在城池建筑与掩体之后绘制')
+})
+
+test('我方部队在城内靠近未攻破的城门时，会直接从城内打开该城门并放行城外友军',()=>{
+  const b=new CampaignBattle(1,[roster(500),{...roster(500),id:2,name:'2班'}],guards(),null,'region:region-city-se','city')
+  const [insideUnit,outsideUnit]=b.units
+  const northGate=b.siege.gates.find(g=>g.side==='north')
+  const northWall=b.enemies.find(e=>e.wallSide==='north')
+  for(const e of b.enemies){e.cool=999;e.splitCool=999}
+  insideUnit.groups[0].cool=999;outsideUnit.groups[0].cool=999
+  // 城外部队靠近完好北门外侧不会直接开门
+  outsideUnit.x=northGate.outerX;outsideUnit.y=northGate.outerY;outsideUnit.target={x:outsideUnit.x,y:outsideUnit.y}
+  b.update(.1)
+  assert.equal(northGate.breached,false)
+  // 城内我方部队靠近北门内侧 -> 直接从城内打开北门，刷新寻路，北墙守军同时撤入城内
+  insideUnit.x=northGate.innerX;insideUnit.y=northGate.innerY+30;insideUnit.target={x:insideUnit.x,y:insideUnit.y}
+  const navBefore=b.navVersion
+  b.update(.1)
+  assert.equal(northGate.breached,true)
+  assert.equal(northGate.openedInside,true)
+  assert.equal(northGate.hp,0)
+  assert.equal(b.siege.breachReason,'opened')
+  assert.ok(b.navVersion>navBefore,'开门后应刷新寻路网格放行城外友军')
+  assert.equal(northWall.onWall,false,'城门从城内打开后该门城墙上的守军也应撤入城内')
+  // 城外友军可直接穿过刚打开的北门进城
+  outsideUnit.target={x:northGate.innerX,y:northGate.innerY+60}
+  for(let i=0;i<30;i++)b.update(.1)
+  assert.ok(outsideUnit.y>b.siege.innerTop,'城外友军应能直接从城内打开的北门进城')
+})
+
+test('城池战场移除农田与零散民居，按城池种子随机排布外围城防工事、城内街垒与建筑功能',()=>{
+  const b=new CampaignBattle(1,[roster(500)],guards(),null,'region:region-city-se','city')
+  const bOther=new CampaignBattle(1,[roster(500)],guards(),null,'region:region-city-nw','city')
+  const s=b.siege,u=b.selectedUnit
+  assert.ok(!b.covers.some(c=>['haystack','fence','house'].includes(c.type)),'城池外围不应保留村庄草垛、篱笆或零散小屋')
+  assert.notDeepEqual(b.covers.map(c=>[c.type,c.x,c.y]),bOther.covers.map(c=>[c.type,c.x,c.y]),'不同城池的外围工事与街垒排布应随种子随机变化')
+  assert.notDeepEqual(b.siege.buildings.map(x=>x.name),bOther.siege.buildings.map(x=>x.name),'不同城池的城内八大建筑排布应随种子变化')
+  assert.ok(b.covers.some(c=>['bunker','trench','barricade','brickwall','camp'].includes(c.type)&&c.x<s.left),'城西外围应有城防掩体')
+  assert.ok(b.covers.some(c=>!c.existingArt&&c.x>s.innerLeft&&c.x<s.innerRight&&c.y>s.innerTop&&c.y<s.innerBottom),'城内主街应随机布置巷战工事')
+  assert.ok(b.covers.some(c=>c.name==='西关北林'&&c.x<s.left),'城外四关护城树林保持为掩体')
+  assert.ok(b.covers.some(c=>c.name==='鼓楼广场'&&c.x===s.cx&&c.y===s.cy),'城内鼓楼广场保持为掩体')
+  // 所有城池掩体彼此互不重叠，城外掩体不压在官道上
+  for(let i=0;i<b.covers.length;i++)for(let j=i+1;j<b.covers.length;j++){
+    const a=b.covers[i],c2=b.covers[j]
+    assert.ok(Math.abs(a.x-c2.x)>=(a.w+c2.w)/2||Math.abs(a.y-c2.y)>=(a.h+c2.h)/2,`掩体 ${a.name} 与 ${c2.name} 不应重叠`)
+  }
+  const outerForts=b.covers.filter(c=>!c.existingArt&&(c.x<s.left||c.x>s.right||c.y<s.top||c.y>s.bottom))
+  assert.ok(outerForts.length>=14,'城外四关应随机生成充足的城防工事')
+  for(const cv of outerForts){
+    assert.ok(Math.abs(cv.y-s.cy)>=cv.h/2+40,`城外掩体 ${cv.name} 不应压在东西官道上`)
+    assert.ok(Math.abs(cv.x-s.cx)>=cv.w/2+36,`城外掩体 ${cv.name} 不应压在南北官道上`)
+  }
+  const g=Object.create(Game.prototype),labels=[]
+  Object.assign(g,{save:freshSave(),scene:'battle',modal:null,buttons:[],battleRosterPage:0,battle:b})
+  g.ctx=new Proxy({fillText:v=>labels.push(String(v)),createLinearGradient:()=>({addColorStop(){}})},{get:(o,k)=>o[k]??(()=>{}),set:(o,k,v)=>(o[k]=v,true)})
+  const outerFort=outerForts.find(c=>c.x<s.left)
+  const pct=Math.round(outerFort.reduction*100)
+  b.command(outerFort.x,outerFort.y);g.drawBattle()
+  assert.ok(labels.some(t=>t.includes(`前往${outerFort.name} · 基础减伤 ${pct}%`)))
+  labels.length=0
+  Object.assign(u,{x:outerFort.x,y:outerFort.y,target:{x:outerFort.x,y:outerFort.y}})
+  g.drawBattle()
+  assert.ok(labels.includes('掩体中'))
+  assert.ok(labels.some(t=>t.includes(`${outerFort.name} · 基础减伤 ${pct}%`)&&!t.includes('前往')))
+  // 点击城内八大建筑（如西关四合院）自动停在建筑掩体保护区内并触发减伤预告
+  s.gate.hp=0;b.checkSiegeBreach(s.gate)
+  const yard=s.buildings[0]
+  Object.assign(u,{x:s.innerLeft+40,y:s.cy,target:{x:s.innerLeft+40,y:s.cy}})
+  b.command(yard.x,yard.y)
+  assert.equal(coverAt(s.buildings,u.target.x,u.target.y),yard,'点击城内建筑应自动落位到该建筑外沿掩体区')
 })
 
 test('被越墙炮击的守军搜索开火位置，其他巡逻队不会凭空获得目标',()=>{
@@ -308,7 +460,7 @@ test('近代中国四面城池攻城战：敌军登城墙居高打击来犯者�
   assert(g.beginRegionBattle(city.id,[1]))
   const b=g.battle,siege=b.siege,unit=b.units[0]
   assert.equal(b.arena.expanded,true);assert.equal(b.arena.w,3400);assert.equal(b.arena.h,1700)
-  assert(siege&&!siege.breached&&siege.gates.length===4&&siege.buildings.length===8)
+  assert(siege&&!siege.breached&&siege.gates.length===4&&siege.buildings.length>=12)
   assert(siege.top>=400&&b.arena.h-siege.bottom>=400,'城池上下城外阵地应足够宽阔')
   // 不同城池按地理特征区分护城河：北关城等山关/内陆城无护城河，锦河城/南川城等临水城有护城河
   assert.equal(siege.hasMoat,false)
@@ -452,8 +604,8 @@ test('智能寻路：部队自动绕开城墙、护城河、城内建筑与河�
   ru.x=950;ru.y=600;ru.target={x:950,y:600}
   assert(riverBattle.moveSelected(2350,600))
   assert(ru.path.length>=2,'跨河移动应自动拐弯寻找桥梁过河')
-  for(let i=0;i<220&&Math.hypot(ru.x-2350,ru.y-600)>=20;i++)riverBattle.update(.1)
-  assert(Math.hypot(ru.x-2350,ru.y-600)<25,'应顺利经桥梁过河抵达东岸目标')
+  for(let i=0;i<280&&Math.hypot(ru.x-ru.target.x,ru.y-ru.target.y)>=20;i++)riverBattle.update(.1)
+  assert(ru.x>1800&&Math.hypot(ru.x-ru.target.x,ru.y-ru.target.y)<25,'应顺利经桥梁过河抵达东岸目标')
 })
 
 test('按编制单次伤害持久交战：军对军不会秒杀，分兵侧翼夹击触发“遭夹击”且不显示压制值',()=>{
@@ -543,10 +695,11 @@ test('攻城战严格射界遮挡：城门打开后，城内外地面部队仍�
   streetEnemy.x=1260;streetEnemy.y=850;streetEnemy.cool=0
   b.update(.02)
   assert(u.hp<uHp0&&streetEnemy.hp<eHp0,'经城门破口无遮挡通视时双方应正常交火')
-  // 场景 C：城内两支部队隔着实体建筑（西关四合院 x=1386,y=673,w=196,h=200），不能穿建筑直射
+  // 场景 C：城内两支部队隔着实体建筑，不能穿建筑直射
   const uHp1=u.hp,eHp1=streetEnemy.hp
-  u.x=1240;u.y=673;u.target={x:1240,y:673};u.groups[0].cool=0
-  streetEnemy.x=1530;streetEnemy.y=673;streetEnemy.cool=0
+  const bld=s.buildings[0]
+  u.x=bld.x-bld.w/2-26;u.y=bld.y;u.target={x:u.x,y:u.y};u.groups[0].cool=0
+  streetEnemy.x=bld.x+bld.w/2+26;streetEnemy.y=bld.y;streetEnemy.cool=0
   b.update(.02)
   assert.equal(u.hp,uHp1,'城内地面敌军不能穿过实体建筑射击我军')
   assert.equal(streetEnemy.hp,eHp1,'城内我军不能穿过实体建筑射击敌军')

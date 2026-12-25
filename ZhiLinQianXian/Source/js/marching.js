@@ -6,6 +6,7 @@ import {stationTroops} from './villages.js'
 import {hungerStatus} from './logistics.js'
 
 export const MARCH_SPEED=160
+export const MARCH_COLUMN_SPACING=96
 export const freshMarches=()=>({marchingOrders:[]})
 const distance=(a,b)=>Math.hypot(b.x-a.x,b.y-a.y)
 export const routeLength=route=>route.slice(1).reduce((n,p,i)=>n+distance(route[i],p),0)
@@ -41,14 +42,23 @@ export function roadMarch(target,origin='base'){
 }
 export const marchRoute=(target,origin)=>roadMarch(target,origin).route
 
-export function marchPosition(order){
-  let left=order.travelled
-  for(let i=1;i<order.route.length;i++){
-    const a=order.route[i-1],b=order.route[i],length=distance(a,b)
+export function marchPositionAt(route,travelled){
+  if(!route?.length)return {x:0,y:0}
+  let left=Math.max(0,travelled)
+  for(let i=1;i<route.length;i++){
+    const a=route[i-1],b=route[i],length=distance(a,b)
     if(left<=length){const t=length?left/length:0;return {x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t}}
     left-=length
   }
-  return {...order.route[order.route.length-1]}
+  return {...route[route.length-1]}
+}
+export const marchPosition=order=>marchPositionAt(order.route,order.travelled)
+// 多支部队沿同一道路按玩家选择顺序排成单列纵队依次跟随行军。
+export function marchUnitPositions(order,spacing=MARCH_COLUMN_SPACING){
+  return order.unitIds.map((unitId,index)=>({
+    unitId,
+    ...marchPositionAt(order.route,Math.max(0,order.travelled-index*spacing))
+  }))
 }
 
 // 出发地：已驻防则从驻地出发；刚从驻军分出的待命部队从原上级所在地出发；其余才从根据地出发。

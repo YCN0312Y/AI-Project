@@ -10,7 +10,7 @@ export const MAP_SIZE={w:mapExtent(MAP_CORE.w),h:mapExtent(MAP_CORE.h)}
 export const MAP_BOUNDS={x:(MAP_CORE.w-MAP_SIZE.w)/2,y:(MAP_CORE.h-MAP_SIZE.h)/2,...MAP_SIZE}
 export const MAP_VIEW={x:0,y:106,w:1440,h:586}
 const formerBaseVillage={id:FORMER_BASE_VILLAGE_ID,name:'禾川村',x:1600,y:950,type:'village',size:'medium',direction:'中部'}
-const baseMarker=village=>({...village,id:'base',villageId:village.id,roadId:village.regionId??village.id,type:'base',direction:'根据地中心'})
+const baseMarker=site=>({...site,id:'base',siteType:site.type,villageId:site.id,roadId:site.regionId??site.id,type:'base',direction:'根据地中心'})
 export const MAP_BASE=baseMarker(formerBaseVillage)
 export const mapDirection=(x,y)=>{const a=Math.atan2(y-950,x-1600)*180/Math.PI;return ['东','东南','南','西南','西','西北','北','东北'][Math.round(((a+360)%360)/45)%8]}
 export const MAP_SITES=[
@@ -41,11 +41,14 @@ export const REGION_VILLAGES=MAP_REGIONS.filter(site=>site.type==='village').map
   site.villageId=village.id;return village
 })
 export const ALL_VILLAGES=[...MAP_LOCAL_VILLAGES,...REGION_VILLAGES]
+export const BASE_SITES=[...ALL_VILLAGES,...MAP_REGIONS.filter(site=>!site.villageId)]
 const villagesById=new Map(ALL_VILLAGES.map(village=>[village.id,village]))
+const baseSitesById=new Map(BASE_SITES.flatMap(site=>site.regionId?[[site.id,site],[site.regionId,site]]:[[site.id,site]]))
 const locationsById=new Map([...MAP_REGIONS,...ALL_VILLAGES].map(site=>[site.id,site]))
-const basesByVillage=new Map(ALL_VILLAGES.map(village=>[village.id,baseMarker(village)]))
+const basesBySite=new Map(BASE_SITES.map(site=>[site.id,baseMarker(site)]))
 export const mapVillage=id=>villagesById.get(id)
-export const mapBase=s=>basesByVillage.get(s?.baseVillageId)||MAP_BASE
+export const mapBaseSite=id=>baseSitesById.get(id)
+export const mapBase=s=>basesBySite.get(s?.baseVillageId)||MAP_BASE
 export const mapLocation=(id,s)=>locationsById.get(id)||mapBase(s)
 // 每个村庄只有一块田地；原六村沿用field-1/3/5/7/9/11的ID，外围村庄接续编号。
 const FIELD_CROPS=['millet','rice','corn']

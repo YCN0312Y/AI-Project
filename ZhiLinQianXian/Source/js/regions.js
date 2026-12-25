@@ -55,7 +55,7 @@ export function regionLocalUnits(s,id){
   return [...stationed,...formationRoots(s).filter(unit=>!stationedIds.has(unit.id)&&unit.splitOrigin===id&&!['march','battle'].includes(formationActivity(s,unit.id,true)))]
 }
 export const regionEnemyTroops=(s,id)=>(regionRecord(s,id)?.enemies||[]).reduce((sum,u)=>sum+u.troops,0)
-export const regionOwner=(s,id)=>regionEnemyTroops(s,id)>0?'enemy':(s.baseVillageId!=null&&mapRegion(id)?.villageId===s.baseVillageId)||regionUnits(s,id).length?'player':'neutral'
+export const regionOwner=(s,id)=>regionEnemyTroops(s,id)>0?'enemy':(s.baseVillageId!=null&&(id===s.baseVillageId||mapRegion(id)?.villageId===s.baseVillageId))||regionUnits(s,id).length?'player':'neutral'
 export function normalizeEnemyUnits(units,city=false){
   if(!Array.isArray(units))return []
   const types=city?['regiment','brigade','division','army']:['squad','platoon','company','battalion','regiment','brigade','division','army']

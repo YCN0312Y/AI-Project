@@ -9,8 +9,8 @@ import {SAVE_KEY,freshSave,normalizeSave,chooseStartingBase,relocateBase,setForm
 import {startMarch,advanceMarches,marchPosition} from '../js/marching.js'
 import {farmTaskAt,startFarming,formationActivity} from '../js/base.js'
 import {campaignDeployment} from '../js/campaign.js'
-import {regionEnemyTroops} from '../js/regions.js'
-import {MAP_VIEW,MAP_SIZE,MAP_CORE,MAP_BOUNDS,MAP_BASE,MAP_SITES,ALL_VILLAGES,REGION_VILLAGES,MAP_FIELDS,MAP_ROADS,REGION_ZOOM,MIN_ZOOM,MAX_ZOOM,mapBase,mapRegion,createCamera,mapToScreen,screenToMap,zoomCamera,panCamera,fitCamera,focusCamera} from '../js/world-map.js'
+import {regionEnemyTroops,regionOwner,occupyRegion} from '../js/regions.js'
+import {MAP_VIEW,MAP_SIZE,MAP_CORE,MAP_BOUNDS,MAP_BASE,MAP_SITES,ALL_VILLAGES,REGION_VILLAGES,MAP_REGIONS,MAP_FIELDS,MAP_ROADS,REGION_ZOOM,MIN_ZOOM,MAX_ZOOM,mapBase,mapRegion,createCamera,mapToScreen,screenToMap,zoomCamera,panCamera,fitCamera,focusCamera} from '../js/world-map.js'
 
 const near=(a,b)=>assert(Math.abs(a-b)<1e-7,`${a} != ${b}`)
 function game(scale=1){
@@ -183,7 +183,7 @@ test('新档在地图上确认无敌军的外围村庄后，从该村发兵，�
   }finally{if(oldWx===undefined)delete globalThis.wx;else globalThis.wx=oldWx;if(oldFrame===undefined)delete globalThis.requestAnimationFrame;else globalThis.requestAnimationFrame=oldFrame}
 })
 
-test('游玩中通过地图或驻村管理迁移根据地，刷新后从新址派兵，原驻防和行军保留',()=>{
+test('游玩中通过地图或驻村管理迁移根据地，允许迁往任意无敌军据点，刷新后从新址派兵，原驻防和行军保留',()=>{
   const g=game(),s=g.save,old=MAP_SITES[0],destination=REGION_VILLAGES.find(v=>!mapRegion(v.regionId).enemyTroops)
   const enemy=REGION_VILLAGES.find(v=>mapRegion(v.regionId).enemyTroops)
   const modal=()=>{g.buttons=[];g.drawModal()}
@@ -210,7 +210,31 @@ test('游玩中通过地图或驻村管理迁移根据地，刷新后从新址�
   assert.deepEqual(marchPosition(next.order),{x:destination.x,y:destination.y})
 })
 
-test('迁移禁止敌占和正在遇袭的村庄，旧根据地的代耕进度跨存档保留',()=>{
+test('开局和游戏中迁移均可选任意无敌军据点（含山地/树林等非村庄），仅拒绝敌占据点',()=>{
+  const g=game(),s=g.save
+  const neutralMountain=MAP_REGIONS.find(r=>r.type==='mountain'&&!r.enemyTroops)
+  const neutralForest=MAP_REGIONS.find(r=>r.type==='forest'&&!r.enemyTroops)
+  const enemySite=MAP_REGIONS.find(r=>r.type==='mountain'&&r.enemyTroops>0)
+  assert(neutralMountain&&neutralForest&&enemySite)
+  g.choosingBase=true;g.scene='world-map';g.mapCamera=fitCamera({});draw(g)
+  assert(g.buttons.some(b=>b.id==='map-region-'+neutralMountain.id))
+  assert(!g.buttons.some(b=>b.id==='map-region-'+enemySite.id))
+  assert.equal(chooseStartingBase(s,enemySite.id),false)
+  assert.equal(chooseStartingBase(s,neutralMountain.id),true)
+  assert.equal(regionOwner(s,neutralMountain.id),'player')
+  assert.equal(mapBase(s).roadId,neutralMountain.id)
+  assert.equal(normalizeSave(structuredClone(s)).baseVillageId,neutralMountain.id)
+  // 游戏中可以直接往无敌军的树林迁移（无需提前驻军），同时拒绝敌占据点
+  assert.match(relocateBase(s,enemySite.id).message,/敌军占领/)
+  g.openRegion(neutralForest.id);g.buttons=[];g.drawModal()
+  assert(g.buttons.some(b=>b.id==='region-relocate-base'))
+  assert(relocateBase(s,neutralForest.id).ok)
+  assert.equal(mapBase(s).roadId,neutralForest.id)
+  assert.equal(regionOwner(s,neutralForest.id),'player')
+  assert.equal(normalizeSave(structuredClone(s)).baseVillageId,neutralForest.id)
+})
+
+test('迁移禁止敌占和正在遇袭的据点，旧根据地的代耕进度跨存档保留',()=>{
   const g=game(),s=g.save,old=MAP_SITES[0],newBase=MAP_SITES[1]
   const field=MAP_FIELDS.find(item=>item.villageId===old.id)
   const enemy=REGION_VILLAGES.find(v=>mapRegion(v.regionId).enemyTroops)

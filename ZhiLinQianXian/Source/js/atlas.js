@@ -1,6 +1,6 @@
 // 战区图的地貌只由世界坐标决定，拖动、缩放和刷新不会改变纹理。
 import {C,box,text,line,circle,poly,icon,brackets,controlRegions} from './art.js'
-import { RIVER_BRIDGES,FIELD_STRUCTURES } from './covers.js'
+import { RIVER_BRIDGES,FIELD_STRUCTURES,fieldLayoutFor,fieldStructuresFor,riverBridgesFor,siegeRingRoadSamples } from './covers.js'
 
 function tint(c,x,y,w,h,top,bottom,r=0,border){
   const g=c.createLinearGradient?.(x,y,x,y+h)
@@ -522,45 +522,57 @@ function watchTower(c,x,y,size){
   c.restore()
 }
 function drawSiegeBuilding(c,b){
-  const {x,y,w,h,kind,name}=b,l=x-w/2,t=y-h/2
+  const {x,y,w,h,kind}=b,l=x-w/2,t=y-h/2
   c.save()
-  box(c,l+8,t+11,w+4,h,'#121b1d88',4)
+  box(c,l+6,t+9,w+4,h,'#121b1d88',4)
   box(c,l,t,w,h,'#353d3a',3,'#182320')
   box(c,l+4,t+4,w-8,h-9,'#ada889',2)
-  box(c,l+10,t+10,w-20,h-21,'#757261',2,'#414d47')
-  for(let i=0;i<7;i++)line(c,l+10,t+24+i*25,l+w-10,t+24+i*25,'#33352f40',2)
-  if(kind==='shops'){
+  box(c,l+9,t+9,w-18,h-19,'#757261',2,'#414d47')
+  const rows=Math.max(2,Math.floor((h-26)/24))
+  for(let i=0;i<rows;i++)line(c,l+9,t+20+i*24,l+w-9,t+20+i*24,'#33352f40',2)
+  if(h<140){
+    // 紧凑中式坊屋/临街铺面（按建筑尺寸自适应比例绘制）
+    const roofCol=kind==='granary'?'amber':kind==='shops'?'clay':kind==='academy'?'jade':'slate'
+    if(w>=185){
+      const cw=(w-22)/2
+      for(const u of [-1,1]){
+        cityRoof(c,x+u*(cw/2+3),y-4,cw,h-26,u<0?roofCol:kind==='shops'?'slate':'clay')
+      }
+    }else{
+      cityRoof(c,x,y-4,w-16,h-24,roofCol)
+    }
+    for(const u of [-Math.min(26,w*.22),Math.min(26,w*.22)])lantern(c,x+u,t+h-8)
+  }else if(kind==='shops'){
+    const sx=w*.24,sy=h*.24,rw=Math.max(46,w*.43),rh=Math.max(40,h*.29)
     for(const u of [-1,1])for(const v of [-1,1]){
-      const a=x+u*46,b=y+v*47
-      cityRoof(c,a,b-6,84,56,u===v?'clay':'slate')
-      for(let j=0;j<7;j++)box(c,a-35+j*10,b+19,10,14,j%2?'#f2d096':v===u?'#913825':'#39776f',2)
+      const a=x+u*sx,yy=y+v*sy
+      cityRoof(c,a,yy-5,rw,rh,u===v?'clay':'slate')
+      const stalls=Math.max(3,Math.floor(rw/12))
+      for(let j=0;j<stalls;j++)box(c,a-rw*.42+j*(rw*.84/stalls),yy+rh*.3,rw*.72/stalls,10,j%2?'#f2d096':v===u?'#913825':'#39776f',2)
     }
   }else if(kind==='granary'||kind==='barracks'){
+    const rh=Math.max(42,Math.min(60,h*.3))
     for(const d of [-1,1]){
-      cityRoof(c,x,y+53*d-4,w-27,60,kind==='granary'?'amber':'slate')
-      for(let j=0;j<3;j++){
-        const a=x+d*(57+j*12)
-        box(c,a-5,y-7,11,15,'#a67542',1,'#473924')
-        line(c,a-4,y-6,a+4,y+6,'#dfbd7b',2)
+      cityRoof(c,x,y+d*(h*.26)-3,w-24,rh,kind==='granary'?'amber':'slate')
+      for(let j=0;j<2;j++){
+        const a=x+d*(w*.22+j*13)
+        box(c,a-5,y-6,10,13,'#a67542',1,'#473924')
+        line(c,a-4,y-5,a+4,y+5,'#dfbd7b',2)
       }
     }
   }else{
     const hall=kind==='hall',school=kind==='academy'
-    cityRoof(c,x,t+30,w-12,48,hall?'clay':school?'jade':'slate')
-    if(hall)cityRoof(c,x,t+16,w-50,38,'amber')
+    const topH=Math.min(48,h*.24),sideW=Math.min(30,w*.17),sideH=Math.max(46,h*.44)
+    cityRoof(c,x,t+topH*.65,w-12,topH,hall?'clay':school?'jade':'slate')
+    if(hall)cityRoof(c,x,t+topH*.38,w-46,Math.max(24,topH*.76),'amber')
     for(const d of [-1,1]){
-      cityRoof(c,x+d*(w/2-20),y+3,30,93,school?'clay':'jade')
-      copse(c,x+d*43,y+d*27,15,8,4,31)
-      box(c,x+d*49-18,y-d*30,36,8,'#454c38',2,'#d0b986')
+      cityRoof(c,x+d*(w/2-sideW*.68),y+2,sideW,sideH,school?'clay':'jade')
+      if(w>=165)copse(c,x+d*w*.21,y+d*h*.13,12,7,3,24)
     }
-    for(let i=0;i<4;i++)box(c,x-25,t+h-46+i*6,50,5,'#b8af91',1)
-    cityRoof(c,x,t+h-26,w-18,32,'slate')
-    cityRoof(c,x,t+h-28,63,28,hall?'amber':'clay')
-    for(const u of [-24,24])lantern(c,x+u,t+h-9)
+    cityRoof(c,x,t+h-22,w-16,Math.min(30,h*.17),'slate')
+    cityRoof(c,x,t+h-24,Math.min(60,w*.38),Math.min(26,h*.15),hall?'amber':'clay')
+    for(const u of [-Math.min(22,w*.18),Math.min(22,w*.18)])lantern(c,x+u,t+h-8)
   }
-  const width=name.length*20+22
-  box(c,x-width/2,y-15,width,30,'#141e20ef',4,'#cbac71')
-  text(c,name,x,y,20,'#fff1cf',700,'center')
   c.restore()
 }
 function drawSiegeGate(c,gate,siege){
@@ -579,10 +591,10 @@ function drawSiegeGate(c,gate,siege){
       for(let gy=y-half+22;gy<y+half-14;gy+=18)line(c,doorX+2,gy,doorX+12,gy,'#363c3c',2.5)
       circle(c,doorX+7,y-10,3.5,'#e0be6f');circle(c,doorX+7,y+10,3.5,'#e0be6f')
     }else{
-      // 城门攻破后，下方门洞炸开碎石木屑，上方砖券马道依然可通行
+      // 城门攻破或从城内打开后，下方门洞敞开（攻破保留碎石木屑，内开为干净通道），上方马道依然可通行
       const rubX=side==='west'?outEdge-10:outEdge-4
       box(c,rubX,y-half+12,14,half*2-24,'#1c2322',1)
-      for(const [ox,oy,rw,rh,col] of [[dir*10,-28,16,10,'#5e432b'],[dir*14,24,18,11,'#543b26'],[-dir*10,-16,14,9,'#69706d'],[-dir*12,18,15,9,'#5d6360']]){
+      if(!gate.openedInside)for(const [ox,oy,rw,rh,col] of [[dir*10,-28,16,10,'#5e432b'],[dir*14,24,18,11,'#543b26'],[-dir*10,-16,14,9,'#69706d'],[-dir*12,18,15,9,'#5d6360']]){
         box(c,x+ox-rw/2,y+oy-rh/2,rw,rh,col,2,'#242827')
       }
     }
@@ -612,7 +624,7 @@ function drawSiegeGate(c,gate,siege){
     }else{
       const rubY=side==='north'?outEdge-10:outEdge-4
       box(c,x-half+12,rubY,half*2-24,14,'#1c2322',1)
-      for(const [ox,oy,rw,rh,col] of [[-28,dir*10,10,16,'#5e432b'],[24,dir*14,11,18,'#543b26'],[-16,-dir*10,9,14,'#69706d'],[18,-dir*12,9,15,'#5d6360']]){
+      if(!gate.openedInside)for(const [ox,oy,rw,rh,col] of [[-28,dir*10,10,16,'#5e432b'],[24,dir*14,11,18,'#543b26'],[-16,-dir*10,9,14,'#69706d'],[18,-dir*12,9,15,'#5d6360']]){
         box(c,x+ox-rw/2,y+oy-rh/2,rw,rh,col,2,'#242827')
       }
     }
@@ -628,23 +640,55 @@ function drawSiegeGate(c,gate,siege){
     cityRoof(c,x+half+22,gy,30,t+14,'clay')
   }
   for(const d of [-1,1])lantern(c,vert?x:x+d*(half+3),vert?y+d*(half+3):y)
-  if(!breached){
-    const ratio=Math.max(0,hp/maxHp)
-    const bx=side==='west'?x-145:side==='east'?x+145:x
-    const by=side==='north'?y-101:side==='south'?y+101:y-48
-    box(c,bx-76,by-19,152,38,'#111a19ee',4,C.gold)
-    text(c,`${name} ${Math.ceil(hp)}/${maxHp}`,bx,by-4,18,'#ffe7a8',700,'center')
-    box(c,bx-56,by+10,112,4,'#2d3433',2);box(c,bx-56,by+10,112*ratio,4,'#64bafd',2)
-  }else{
-    const bx=side==='west'?x-96:side==='east'?x+96:x
-    const by=side==='north'?y-66:side==='south'?y+66:y-40
-    box(c,bx-46,by-11,92,22,'#163024ee',4,C.olive)
-    text(c,`${name}已破`,bx,by,16,C.olive,700,'center')
+  c.restore()
+}
+// 攻城战场的城门状态与建筑地名文字 UI 统一绘制在最顶层，避免被房屋掩体、城墙或城楼遮挡；城内建筑与鼓楼广场名牌自带盾牌标识。
+export function siegeLabels(c,siege){
+  if(!siege)return
+  c.save()
+  const {cx,cy,buildings,gates}=siege
+  const drawPlate=(x,y,label,bg,stroke,ink,compact=false)=>{
+    const fs=compact?15:19,pad=compact?34:44,hh=compact?13:16
+    const width=label.length*fs+pad
+    box(c,x-width/2,y-hh,width,hh*2,bg,5,stroke)
+    coverShield(c,x-width/2+(compact?14:18),y,compact?.50:.62)
+    text(c,label,x+(compact?9:11),y,fs,ink,700,'center')
+  }
+  drawPlate(cx,cy,'鼓楼广场','#2c3734ef','#bca675','#f1daa9')
+  for(const b of buildings||[])drawPlate(b.x,b.y,b.name,'#141e20ef','#cbac71','#fff1cf',b.w<165)
+  for(const gate of gates||[]){
+    const {x,y,side,hp,maxHp,breached,name}=gate
+    if(!breached){
+      const ratio=Math.max(0,hp/maxHp)
+      const bx=side==='west'?x-145:side==='east'?x+145:x
+      const by=side==='north'?y-101:side==='south'?y+101:y-48
+      box(c,bx-76,by-19,152,38,'#111a19ee',4,C.gold)
+      text(c,`${name} ${Math.ceil(hp)}/${maxHp}`,bx,by-4,18,'#ffe7a8',700,'center')
+      box(c,bx-56,by+10,112,4,'#2d3433',2);box(c,bx-56,by+10,112*ratio,4,'#64bafd',2)
+    }else{
+      const bx=side==='west'?x-96:side==='east'?x+96:x
+      const by=side==='north'?y-66:side==='south'?y+66:y-40
+      box(c,bx-46,by-11,92,22,'#163024ee',4,C.olive)
+      text(c,`${name}${gate.openedInside?'已开':'已破'}`,bx,by,16,C.olive,700,'center')
+    }
   }
   c.restore()
 }
 // 据点俯视图。只有底图和静态工事烘焙成一张图，部队、弹道和标记仍实时绘制。
 const fieldCache=new WeakMap()
+function coverShield(c,sx,y,scale=1){
+  const shield=[[0,-18],[16,-13],[14,6],[0,19],[-14,6],[-16,-13]]
+  for(const [s,col] of [[1.23,'#0f292a'],[1,'#bce2db'],[.73,'#275155']]){
+    poly(c,shield.map(([u,v])=>[sx+u*s*scale,y+v*s*scale]),col)
+  }
+  poly(c,[[sx,y-10*scale],[sx+9*scale,y-7*scale],[sx+7*scale,y+3*scale],[sx,y+11*scale]],'#6da39d')
+}
+export function siegeCovers(c,covers){
+  for(const cover of covers||[]){
+    if(!cover.existingArt)fieldPosition(c,cover)
+    if(!cover.labelHasShield)coverShield(c,cover.x,cover.y,.85)
+  }
+}
 function fieldBackdrop(c,terrain,arena,covers){
   const {w,h}=arena
   let surface=fieldCache.get(covers)
@@ -667,11 +711,7 @@ function fieldBackdrop(c,terrain,arena,covers){
       box(c,x-w/2,y-22,w,44,'#11231ff0',8,'#bfc8a2')
       text(c,label,x+18,y+1,29,'#fff0cc',700,'center')
     }
-    const shield=[[0,-18],[16,-13],[14,6],[0,19],[-14,6],[-16,-13]]
-    for(const [s,col] of [[1.23,'#0f292a'],[1,'#bce2db'],[.73,'#275155']]){
-      poly(c,shield.map(([u,v])=>[sx+u*s,y+v*s]),col)
-    }
-    poly(c,[[sx,y-10],[sx+9,y-7],[sx+7,y+3],[sx,y+11]],'#6da39d')
+    coverShield(c,sx,y,1)
   }
 }
 function oval(c,x,y,rx,ry,color){
@@ -721,17 +761,119 @@ function fieldRock(c,x,y,w,h){
   c.restore()
 }
 function paintField(c,terrain,covers){
+  const variant=covers?.[0]?.variant,seed=variant?.seed,nOff=variant?.noiseOffset||0
+  const layout=seed?fieldLayoutFor(terrain,seed):null
   const palette={village:['#4f603b','#384d34'],forest:['#183e30','#395234'],mountain:['#474d48','#625f4d'],river:['#40583a','#2d4c3d']}
   tint(c,0,0,3400,1700,...palette[terrain])
   if(relief===undefined)relief=buildRelief()
   if(relief){c.globalAlpha=.35;c.drawImage(relief,0,0,3400,1700);c.globalAlpha=1}
   for(let i=0;i<420;i++){
-    oval(c,noise(i,6)*3400,noise(i,7)*1700,30+noise(i,3)*140,noise(i,8)*80,i%2?'#c4bb6410':'#0e242314')
+    oval(c,noise(i+nOff,6)*3400,noise(i+nOff,7)*1700,30+noise(i+nOff,3)*140,noise(i+nOff,8)*80,i%2?'#c4bb6410':'#0e242314')
   }
-  if(terrain==='village')villageScene(c)
-  if(terrain==='forest')forestScene(c)
-  if(terrain==='mountain')mountainScene(c)
-  if(terrain==='river')riverScene(c)
+  if(terrain==='village'){
+    if(layout?.village){
+      const {wellX,wellY,roads,paddies:fields,copses}=layout.village
+      for(const p of fields)paddies(c,...p)
+      for(const road of roads)track(c,road.pts,road.w)
+      oval(c,wellX,wellY+42,192,146,'#655734')
+      oval(c,wellX,wellY+36,182,140,'#988353')
+      for(let i=0;i<7;i++)for(let j=0;j<7;j++){
+        if(Math.hypot(i-3,j-3)<3.6)box(c,wellX-162+i*46,wellY-88+j*34,44,32,(i+j)%3?'#817963':'#726e5d',3)
+      }
+      oval(c,wellX+8,wellY+56,57,44,'#2f2f23')
+      for(const [r,col] of [[50,'#cdc69e'],[38,'#544d3d'],[26,'#21424c']])circle(c,wellX,wellY+36,r,col)
+      for(const dx of [-45,45])line(c,wellX+dx,wellY+41,wellX+dx,wellY-41,'#53381d',10)
+      drawChineseRoof(c,wellX,wellY-38,124,48)
+      for(const p of copses)copse(c,...p)
+    }else villageScene(c,false)
+  }
+  if(terrain==='forest'){
+    if(layout?.forest){
+      const {clearX,clearY,roads,groves}=layout.forest
+      for(const y of [30,1660])for(let i=0;i<9;i++)copse(c,170+i*393,y,330,155+noise(i+nOff,y)*150,40,130,true)
+      for(const [gx,gy,rx,ry] of groves)copse(c,gx,gy,rx,ry,32,108,true)
+      for(const road of roads)track(c,road.pts,road.w)
+      oval(c,clearX,clearY+3,250,192,'#635731')
+      oval(c,clearX-2,clearY-1,228,178,'#897042')
+      for(let i=0;i<36;i++){
+        const x=clearX-185+noise(i+nOff,25)*370,y=clearY-100+noise(i+nOff,45)*190
+        circle(c,x,y,10,'#39291d');circle(c,x-2,y-4,8,'#bc9050')
+      }
+      for(const {x,y,w,h} of layout.structures){
+        box(c,x-68,y-45,145,97,'#30261d8f')
+        drawChineseRoof(c,x,y,w,h,'#cfa765','#7a4b29','#452d20')
+      }
+    }else forestScene(c,false)
+  }
+  if(terrain==='mountain'){
+    if(layout?.mountain){
+      const {ridges,roads}=layout.mountain
+      for(const [x,y,rx,ry] of ridges){
+        for(let j=0;j<10;j++){
+          const r=1.2-j*.08,points=[]
+          for(let i=0;i<40;i++){
+            const a=i*Math.PI/20,k=r*(.94+.08*Math.sin(6*a+y)+noise(i+nOff,x)*.1)
+            points.push([x+rx*Math.cos(a)*k,y+ry*Math.sin(a)*k])
+          }
+          poly(c,points,j%2?'#252f3060':'#77776a50')
+          c.strokeStyle='#c2bb884c';c.lineWidth=2;c.stroke()
+        }
+        for(let i=0;i<14;i++)fieldRock(c,x+(noise(i+nOff,x)-.5)*rx*1.4,y+(noise(i+nOff,y)-.5)*ry,75+noise(i,77)*170,60+noise(i,13)*110)
+        for(let i=0;i<5;i++)peak(c,x+rx*(i-2)*.26,y+ry*(.4*noise(i+nOff,8)-.1),rx*(.18+noise(i,34)*.14))
+      }
+      for(let i=0;i<360;i++){
+        const x=noise(i+nOff,6)*3400,y=noise(i+nOff,117)*1700,s=8+noise(i,12)*30
+        fieldRock(c,x,y,s,s*.75)
+      }
+      for(const road of roads)track(c,road.pts,road.w)
+    }else mountainScene(c)
+  }
+  if(terrain==='river'){
+    const bridges=layout?.bridges||riverBridgesFor(seed)
+    const phase=layout?.river?.phase||0
+    const pY1=variant?.flipY?1220:100,pY2=variant?.flipY?120:1290
+    paddies(c,55,pY1,590,370,-.05,2)
+    paddies(c,2680,pY2,780,390,-.08,2)
+    for(const d of [-1,1]){
+      const bank=points=>points.map(([x,y])=>[1700+d*x,y])
+      const [b1,b2,b3]=bridges.map(([t,b])=>(t+b)/2)
+      track(c,bank([[1240,b2],[820,b1],[520,b1],[0,b1]]),54)
+      track(c,bank([[1160,b2],[820,b3],[540,b3],[0,b3]]),60)
+      track(c,bank([[430,-40],[380,b1],[510,b2],[350,b3],[520+d*180,1750]]),44)
+      track(c,bank([[1760,b2+(d<0?-60:60)],[1240,b2],[860,b2],[540,b2],[0,b2]]),86)
+      for(let i=0;i<6;i++){
+        const wx=540+noise(i+nOff+d*11,41)*1020,wy=120+noise(i+nOff+d*17,53)*1460
+        copse(c,1700+d*wx,wy,195,105,18,92,true)
+      }
+    }
+    for(const {x,y,w,h} of fieldStructuresFor('river',seed))drawChineseRoof(c,x,y,w,h,'#cfb277','#896434')
+    const bankX=(y,d)=>1700+d*(87+14*Math.sin(y/83+d+phase)+9*Math.cos(y/34+d+phase)+noise(y,12)*11)
+    for(const [size,col] of [[95,'#2b4031a6'],[73,'#8e8354'],[54,'#c3ae78'],[37,'#66a495'],[21,'#4d9794'],[0,'#2c7784'],[-22,'#22576f']]){
+      const edge=[]
+      for(const d of [-1,1])for(let i=0;i<=1700;i+=10){
+        const y=d===1?1700-i:i
+        edge.push([bankX(y,d)+size*d,y])
+      }
+      poly(c,edge,col)
+    }
+    for(let i=0;i<460;i++){
+      const y=noise(i+nOff,10)*1700,x=1700+(noise(i+nOff,83)-.5)*148
+      line(c,x,y,x+Math.sin(y/84)*7,y+noise(i,60)*60,'#b0f1e03d',2+noise(i,30)*4)
+      if(i%5===0){const d=i%2?-1:1;fieldRock(c,bankX(y,d)+d*53,y,12+noise(i,96)*30,20)}
+    }
+    bridges.forEach(([top,bottom],index)=>{
+      const stone=index===1,h=bottom-top,w=stone?480:420,l=1700-w/2
+      box(c,l+10,top+15,w,h,'#0a211fb0',6)
+      box(c,l,top,w,h,stone?'#414746':'#4c3221',4)
+      if(stone){
+        for(let j=0;j<4;j++)for(let i=0;i<10;i++)box(c,l+2+i*48,top+j*h/4+1,45,h/4-2,(i+j)%3?'#9b9988':'#85877c',2)
+      }else for(let x=l+3;x<l+w-6;x+=20)box(c,x,top+3,17,h-6,index===0?'#b48350':'#916941',2)
+      for(const y of [top+4,bottom-4]){
+        line(c,l,y,l+w,y,stone?'#ded6b1':'#d9b177',7)
+        for(let i=0;i<=6;i++)box(c,l+i*w/6-9,y-9,18,18,stone?'#cccbba':'#91643b',2,'#281f1a')
+      }
+    })
+  }
   for(const cover of covers)fieldPosition(c,cover)
   for(let i=0;i<12500;i++){
     const x=noise(i,37)*3400,y=noise(i,38)*1700
@@ -755,7 +897,7 @@ function paddies(c,x,y,w,h,angle,rows){
   }
   c.restore()
 }
-function villageScene(c){
+function villageScene(c,skipStructures=false){
   for(const p of [[-70,5,785,555,-.11,3],[68,1170,505,600,.12,3],[2810,-72,660,610,.15,3],[2830,1190,730,586,-.09,3],[785,-140,630,295,.03,2],[1950,-103,735,267,-.05,2],[1060,1520,715,249,-.04,2],[1880,1480,755,311,.04,2]])paddies(c,...p)
   // 弯曲的村道连接南北院落，村心铺青砖、设老井。
   track(c,[[375,870],[730,550],[1150,654],[1670,630],[2210,685],[2580,560],[3040,768]],47)
@@ -769,11 +911,13 @@ function villageScene(c){
   for(let i=0;i<8;i++)for(let j=0;j<8;j++){
     if(Math.hypot(i-3.5,j-3.5)<4)box(c,1508+i*48,696+j*36,46,34,(i+j)%3?'#817963':'#726e5d',3)
   }
-  const well=FIELD_STRUCTURES.village[0]
-  oval(c,well.x+8,well.y+56,57,44,'#2f2f23')
-  for(const [r,col] of [[50,'#cdc69e'],[38,'#544d3d'],[26,'#21424c']])circle(c,well.x,well.y+36,r,col)
-  for(const dx of [-45,45])line(c,well.x+dx,well.y+41,well.x+dx,well.y-41,'#53381d',10)
-  drawChineseRoof(c,well.x,well.y-38,well.w,48)
+  if(!skipStructures){
+    const well=FIELD_STRUCTURES.village[0]
+    oval(c,well.x+8,well.y+56,57,44,'#2f2f23')
+    for(const [r,col] of [[50,'#cdc69e'],[38,'#544d3d'],[26,'#21424c']])circle(c,well.x,well.y+36,r,col)
+    for(const dx of [-45,45])line(c,well.x+dx,well.y+41,well.x+dx,well.y-41,'#53381d',10)
+    drawChineseRoof(c,well.x,well.y-38,well.w,48)
+  }
   for(const p of [[597,680],[890,160],[1360,439],[2410,252],[2900,1050],[1780,1350],[989,992],[2300,1450],[610,1420],[2790,670],[3280,560],[1580,865],[355,1050],[2460,1170]])copse(c,...p,82,60,6,89)
 }
 function farmYard(c,w,h,name){
@@ -801,7 +945,7 @@ function farmYard(c,w,h,name){
   }
   drawChineseRoof(c,0,-t-14,110,36)
 }
-function forestScene(c){
+function forestScene(c,skipStructures=false){
   for(const y of [30,1660])for(let i=0;i<9;i++)copse(c,170+i*393,y,330,155+noise(i,y)*150,45,134,true)
   for(const p of [[280,490,480,180],[180,1350,400,300],[880,400,320,163],[810,1210,220,164],[1480,1280,416,181],[1900,400,425,170],[2520,1190,320,209],[2850,452,610,180],[3250,1270,495,243],[2040,790,195,114],[1130,830,165,148]]){
     copse(c,...p,36,114,true)
@@ -815,7 +959,7 @@ function forestScene(c){
     const x=1510+noise(i,25)*390,y=686+noise(i,45)*196
     circle(c,x,y,10,'#39291d');circle(c,x-2,y-4,8,'#bc9050')
   }
-  for(const {x,y,w,h} of FIELD_STRUCTURES.forest){
+  if(!skipStructures)for(const {x,y,w,h} of FIELD_STRUCTURES.forest){
     box(c,x-68,y-45,145,97,'#30261d8f')
     drawChineseRoof(c,x,y,w,h,'#cfa765','#7a4b29','#452d20')
   }
@@ -844,7 +988,7 @@ function mountainScene(c){
   track(c,[[-50,750],[425,1050],[886,720],[1270,968],[1640,740],[1930,770],[2270,695],[2470,1020],[2910,922],[3470,626]],82)
   for(const p of [[712,534],[530,1220],[1235,1137],[1690,574],[2230,541],[2510,1300],[2990,536],[2630,825],[1900,1450]])copse(c,...p,123,54,10,71,true)
 }
-function riverScene(c){
+function riverScene(c,skipStructures=false){
   paddies(c,55,100,605,382,-.05,2)
   paddies(c,2660,1310,825,415,-.08,2)
   for(const d of [-1,1]){
@@ -857,7 +1001,7 @@ function riverScene(c){
       :[[1350,230],[564,90],[713,525],[1420,1230],[630,1570],[1050,1020],[1590,500]]
     for(const [x,y] of bank(woods))copse(c,x,y,215,115,21,98,true)
   }
-  for(const {x,y,w,h} of FIELD_STRUCTURES.river)drawChineseRoof(c,x,y,w,h,'#cfb277','#896434')
+  if(!skipStructures)for(const {x,y,w,h} of FIELD_STRUCTURES.river)drawChineseRoof(c,x,y,w,h,'#cfb277','#896434')
   // 浅滩、水纹和码头环绕不可通行的深水区。
   const bankX=(y,d)=>1700+d*(87+14*Math.sin(y/83+d)+9*Math.cos(y/34+d)+noise(y,12)*11)
   for(const [size,col] of [[95,'#2b4031a6'],[73,'#8e8354'],[54,'#c3ae78'],[37,'#66a495'],[21,'#4d9794'],[0,'#2c7784'],[-22,'#22576f']]){
@@ -880,7 +1024,7 @@ function riverScene(c){
     box(c,x-95,y-34,190,68,'#4a321c')
     for(let i=-90;i<92;i+=15)box(c,x+i,y-32,12,64,'#9f784b')
   }
-  RIVER_BRIDGES.forEach(([top,bottom],index)=>{
+  if(!skipStructures)RIVER_BRIDGES.forEach(([top,bottom],index)=>{
     const stone=index===1,h=bottom-top,w=stone?480:420,l=1700-w/2
     box(c,l+10,top+15,w,h,'#0a211fb0',6)
     box(c,l,top,w,h,stone?'#414746':'#4c3221',4)
@@ -916,9 +1060,11 @@ function fieldPosition(c,cover){
       line(c,a+4,b+4,a+w/6-6,b+4,'#e5d6a8',3)
     }
     if(name==='山口哨卡'){
-      const roof=FIELD_STRUCTURES.mountain[0]
-      drawChineseRoof(c,roof.x-x,roof.y-y,roof.w,roof.h)
-      for(const d of [-1,1])line(c,87*d,-66,87*d,5,'#55341d',8)
+      const roof=fieldStructuresFor('mountain',cover.variant?.seed)[0]
+      if(roof){
+        drawChineseRoof(c,roof.x-x,roof.y-y,roof.w,roof.h)
+        for(const d of [-1,1])line(c,87*d,-66,87*d,5,'#55341d',8)
+      }
     }
   }
   if(type==='fence'||type==='log'){
@@ -939,6 +1085,66 @@ function fieldPosition(c,cover){
       const a=[-23,20,0][i],b=i===2?-18:14
       box(c,a-24,b-20,48,43,'#885731',1,'#462f1c')
       for(const d of [-1,1])line(c,a+20*d,b-18,a-20*d,b+19,'#d39857',4)
+    }
+  }
+  if(type==='bunker'){
+    // 青砖城防碉堡：青砖斜壁与城墙同色系、四角护脚沙袋、青瓦小亭顶与四向机枪射孔。
+    box(c,l-4,t+5,w+8,h+2,'#192322aa',9)
+    for(const [sx,sy] of [[l-4,t-2],[l+w-14,t-2],[l-4,t+h-12],[l+w-14,t+h-12]])box(c,sx,sy,18,12,'#a89463',5,'#403624')
+    box(c,l,t,w,h,'#65706e',7,'#262e2d')
+    box(c,l+6,t+6,w-12,h-12,'#818b88',5,'#3d4644')
+    for(const d of [-1,1]){
+      box(c,d*(w*.3)-9,-3,18,6,'#141c1c',1)
+      box(c,-11,d*(h*.35)-2,22,4,'#141c1c',1)
+    }
+    cityRoof(c,0,-2,w-24,h-22,'slate')
+  }
+  if(type==='trench'){
+    // 攻城沙袋战壕：土坡护坎 + 暗色壕沟原木护板 + 麻袋胸墙。
+    box(c,l-5,t-3,w+10,h+8,'#353d2d99',10)
+    box(c,l+2,t+h*.42,w-4,h*.46,'#27241c',5,'#574934')
+    for(let i=0;i<6;i++)line(c,l+10+i*(w-20)/5,t+h*.45,l+10+i*(w-20)/5,t+h*.84,'#6e5739',3)
+    for(let row=0;row<2;row++)for(let j=0;j<6;j++){
+      const a=l+(j+(row%2)*.25)*w/6,b=t+row*12
+      box(c,a,b+4,w/6-1,13,'#352f24',5)
+      box(c,a,b,w/6-2,12,'#b8a06a',5,'#473c29')
+      line(c,a+3,b+3,a+w/6-5,b+3,'#e3d3a5',2)
+    }
+  }
+  if(type==='brickwall'){
+    // 青砖防壁：与城墙同色青砖砌筑 + 条石压顶 + 战损缺口。
+    box(c,l+4,t+8,w+4,h,'#151c21aa',4)
+    box(c,l,t,w,h,'#6b7674',3,'#2a3231')
+    for(let row=0;row<2;row++)for(let j=0;j<6;j++){
+      const a=l+3+(j+(row%2)*.3)*(w-8)/6,b=t+3+row*(h-6)/2
+      box(c,a,b,(w-14)/6,(h-10)/2,((row+j)%2)?'#5c696b':'#7a8582',1)
+    }
+    for(let j=0;j<5;j++)if(j!==2)box(c,l+4+j*(w-8)/5,t-3,(w-16)/5,9,'#bfc2ad',1,'#3a4240')
+  }
+  if(type==='camp'){
+    // 野战军需营地：军用帆布营帐 + 沙袋护墙 + 军火补给木箱。
+    box(c,l-4,t-2,w+8,h+6,'#26332799',10,'#4f5e4766')
+    for(const dx of [-w*.24,w*.24]){
+      box(c,dx-29,t+12,62,48,'#15211b99',4)
+      box(c,dx-30,t+8,60,46,'#5a6949',4,'#2b3424')
+      poly(c,[[dx-28,t+10],[dx,t+28],[dx+28,t+10]],'#798862')
+      poly(c,[[dx-28,t+52],[dx,t+28],[dx+28,t+52]],'#4b593d')
+      line(c,dx-28,t+29,dx+28,t+29,'#c8bd94',2.5)
+    }
+    for(let j=0;j<5;j++)box(c,l+10+j*(w-20)/5,t+h-20,(w-28)/5,11,'#b59e68',4,'#423826')
+    box(c,-12,t+h-38,24,18,'#855832',2,'#3f2918');line(c,-10,t+h-36,10,t+h-22,'#cfa064',2)
+  }
+  if(type==='barricade'){
+    // 巷战街垒路障：底层沙袋 + 交叉拒马原木 + 铁钉横梁。
+    for(let j=0;j<5;j++){
+      const a=l+j*w/5
+      box(c,a,t+h*.35,w/5-2,h*.62,'#bba36b',7,'#4a3c28')
+      line(c,a+3,t+h*.45,a+w/5-5,t+h*.45,'#e5d6a8',2.5)
+    }
+    line(c,l+2,t+6,-l-2,t+6,'#52351f',11);line(c,l+2,t+4,-l-2,t+4,'#9e6536',7);line(c,l+4,t+2,-l-4,t+2,'#d4a263',2.5)
+    for(let i=0;i<5;i++){
+      const a=l+10+i*(w-20)/4
+      line(c,a-7,t-4,a+7,t+h*.65,'#4b311d',5);line(c,a-6,t-4,a+6,t+h*.65,'#b87c44',2.5)
     }
   }
   if(type==='tree'||type==='bush'){
@@ -974,34 +1180,25 @@ function fieldPosition(c,cover){
   c.restore()
 }
 
-function paintCity(c,siege,left,top,width,height){
+function paintCity(c,siege,left,top,width,height,covers=[]){
   const right=left+width,bottom=top+height
   const {left:cl,right:cr,top:ct,bottom:cb,wallThick:wt,innerLeft:il,innerRight:ir,innerTop:it,innerBottom:ib,cx,cy,gates,buildings,hasMoat}=siege
-  // 城外四关乡野大地 + 城内青石街区基底
+  // 真实图层层次：1) 地面与土坡 -> 2) 官道与环城路 -> 3) 护城河与石桥 -> 4) 严格避开道路/护城河/掩体的树木与石块 -> 5) 城内街区、建筑与城墙。
   tint(c,left,top,width,height,'#385340','#2b4235')
   if(relief===undefined)relief=buildRelief()
   if(relief){c.globalAlpha=.30;c.drawImage(relief,left,top,width,height);c.globalAlpha=1}
   for(let x=Math.ceil(left/100)*100;x<right;x+=100)line(c,x,top,x,bottom,'#cadcb912')
   for(let y=Math.ceil(top/100)*100;y<bottom;y+=100)line(c,left,y,right,y,'#cadcb912')
-  // 城外四郊农田（上下左右宽阔城外阵地均有乡野地形层次）
-  for(const [fx,fy,fw,fh] of [
-    [110,160,380,220],[130,1300,390,230],[600,140,340,190],[610,1360,340,190],
-    [1210,75,410,185],[2040,85,420,185],[1210,1435,410,185],[2040,1430,420,185],
-    [2740,170,480,240],[2760,1280,460,240],
+  // 城外四郊缓坡土坎（底层地形纹理，先于道路绘制）
+  for(const [rx,ry,rw,rh] of [
+    [310,290,260,135],[310,1410,260,135],[3090,290,260,135],[3090,1410,260,135],
+    [820,210,210,95],[820,1490,210,95],[2860,210,210,95],[2860,1490,210,95],
   ]){
-    paddies(c,fx,fy,fw,fh,noise(fx,fy)*.16-.08,2)
+    oval(c,rx,ry,rw,rh,'#253a3066')
+    oval(c,rx,ry,rw*.68,rh*.68,'#49604a33')
   }
-  for(const x of [cl-133,cr+133]){
-      for(const y of [ct-53,ct+108,ct+242,cb-225,cb-78,cb+74])copse(c,x,y,54,73,17,49,true)
-    }
-    for(const y of [ct-104,cb+107]){
-      for(const x of [cl+114,cl+413,cr-389,cr-123])copse(c,x,y,104,32,16,47)
-    }
-    for(let i=0;i<36;i++){
-      const x=noise(i,12)*width,y=noise(i,31)*height
-      if(x<cl-250||x>cr+250)copse(c,x,y,90,58,14,45,i%3===0)
-    }
-    // 城外四向官道与绕城南北迂回官道
+  // 城外四向官道与对称宽阔绕城官道（严格避开四角护城河）
+  const ringTop=195,ringBottom=bottom-195,ringLeft=580,ringRight=3100
   const drawDirtRoad=(fn,w1=72)=>{
     c.beginPath();fn()
     for(const [w,col] of [[w1,'#1a281fb3'],[w1-8,'#786544'],[w1-16,'#b69a68'],[w1-22,'#91774f'],[w1-32,'#ab9061']]){c.lineWidth=w;c.strokeStyle=col;c.stroke()}
@@ -1010,11 +1207,21 @@ function paintCity(c,siege,left,top,width,height){
   drawDirtRoad(()=>{c.moveTo(cr,cy);c.lineTo(right+10,cy)},72)
   drawDirtRoad(()=>{c.moveTo(cx,top-10);c.lineTo(cx,ct)},72)
   drawDirtRoad(()=>{c.moveTo(cx,cb);c.lineTo(cx,bottom+10)},72)
-  // 西郊通往北门、南门的宽阔迂回官道（在宽裕的南北郊外展开）
-  drawDirtRoad(()=>{c.moveTo(580,cy);c.quadraticCurveTo(680,225,cx,225)},52)
-  drawDirtRoad(()=>{c.moveTo(580,cy);c.quadraticCurveTo(680,bottom-225,cx,bottom-225)},52)
-  drawDirtRoad(()=>{c.moveTo(cx,225);c.quadraticCurveTo(2860,225,2860,cy)},44)
-  drawDirtRoad(()=>{c.moveTo(cx,bottom-225);c.quadraticCurveTo(2860,bottom-225,2860,cy)},44)
+  drawDirtRoad(()=>{c.moveTo(ringLeft,cy);c.quadraticCurveTo(ringLeft,ringTop,cx,ringTop)},48)
+  drawDirtRoad(()=>{c.moveTo(ringLeft,cy);c.quadraticCurveTo(ringLeft,ringBottom,cx,ringBottom)},48)
+  drawDirtRoad(()=>{c.moveTo(cx,ringTop);c.quadraticCurveTo(ringRight,ringTop,ringRight,cy)},48)
+  drawDirtRoad(()=>{c.moveTo(cx,ringBottom);c.quadraticCurveTo(ringRight,ringBottom,ringRight,cy)},48)
+  // 环城路采样点，用于防止任何装饰树木或石块长在路面上或与工事重叠。
+  const roadSamples=siegeRingRoadSamples(cx,cy,height)
+  let seedSalt=0
+  for(const ch of String(siege.seed||'city'))seedSalt=(seedSalt*31+ch.codePointAt(0))%9973
+  const blockedForDecor=(x,y,pad=95)=>{
+    if(x>cl-110&&x<cr+110&&y>ct-110&&y<cb+110)return true
+    if(Math.abs(y-cy)<65+pad*.55||Math.abs(x-cx)<60+pad*.55)return true
+    if(roadSamples.some(([rx,ry])=>Math.hypot(x-rx,y-ry)<48+pad*.7))return true
+    if(covers.some(cv=>Math.abs(x-cv.x)<cv.w/2+pad&&Math.abs(y-cv.y)<cv.h/2+pad))return true
+    return false
+  }
   // 护城河（仅临水/平原城池拥有）或城外干壕护坡（内陆/山关城池）
   const mg=14,mw=44
   if(hasMoat){
@@ -1048,6 +1255,19 @@ function paintCity(c,siege,left,top,width,height){
     box(c,cl-40,cy-46,44,92,'#5e615a88',2);box(c,cr-4,cy-46,44,92,'#5e615a88',2)
     box(c,cx-46,ct-40,92,44,'#5e615a88',2);box(c,cx-46,cb-4,92,44,'#5e615a88',2)
   }
+  // 树木与青石在道路与护城河之上绘制，且严格避开路面、河道与掩体工事，绝不重叠。
+  for(const [tx,ty,rx,ry,conifer] of [
+    [970,625,44,54,true],[970,1075,44,54,true],[2710,625,44,54,true],[2710,1075,44,54,true],
+    [1515,295,68,26,false],[2165,295,68,26,false],[1515,1405,68,26,false],[2165,1405,68,26,false],
+  ])copse(c,tx,ty,rx,ry,14,45,conifer)
+  for(const [kx,ky,kw,kh] of [
+    [135,470,52,38],[535,165,48,36],[535,1535,50,36],[960,125,48,34],[2740,125,50,34],
+    [960,1575,48,34],[2740,1575,50,36],[3265,480,54,38],[3265,1210,50,36],
+  ])if(!blockedForDecor(kx,ky,48))fieldRock(c,kx,ky,kw,kh)
+  for(let i=0;i<36;i++){
+    const x=120+noise(i+seedSalt,12)*(width-240),y=110+noise(i+seedSalt,31)*(height-220)
+    if(!blockedForDecor(x,y,105))copse(c,x,y,68,46,12,42,(i+seedSalt)%3===0)
+  }
   // 顺城街与十字主街铺错缝青石，街心铺铜色八角纹。
     box(c,il,it,ir-il,ib-it,'#424e4e')
     for(let i=0;i<37;i++)for(let j=0;j<33;j++){
@@ -1069,8 +1289,6 @@ function paintCity(c,siege,left,top,width,height){
       c.restore()
     }
     ring(c,cx,cy,29,'#e2cd96',3)
-    box(c,cx-49,cy-14,98,28,'#2c3734ef',3,'#bca675')
-    text(c,'鼓楼广场',cx,cy,19,'#f1daa9',700,'center')
   // 城内八大实体街区建筑
   for(const b of buildings||[])drawSiegeBuilding(c,b)
   // 四面青砖厚城墙（外侧女墙垛口 + 宽阔马道 + 内侧护墙 + 马面敌台）
@@ -1116,10 +1334,6 @@ function paintCity(c,siege,left,top,width,height){
     box(c,tx-wt/2-8,ty-wt/2-8,wt+16,wt+16,'#626a67',2,'#2c3231')
     watchTower(c,tx,ty,wt+50)
   }
-  // 城外四关小聚落点缀（非碰撞装饰）
-  for(const [sx,sy,sw,sh] of [[280,580,72,44],[370,625,60,38],[290,1080,74,44],[385,1120,58,38],[1640,210,64,38],[2040,1490,68,40]]){
-    cityRoof(c,sx,sy,sw,sh,'slate')
-  }
   text(c,'西关攻城阵地',500,cy-145,18,'rgba(226,219,184,.48)',700,'center')
   text(c,'北郊迂回阵地',cx-260,ct-180,15,'rgba(226,219,184,.40)',600,'center')
   text(c,'南郊迂回阵地',cx-260,cb+180,15,'rgba(226,219,184,.40)',600,'center')
@@ -1144,13 +1358,13 @@ export function battleGround(c,left,width,terrain=null,siege=null,arena=null,cov
       if(bitmap){bitmap.width=width;bitmap.height=height}
       const layer=bitmap?.getContext?.('2d')
       if(layer){
-        paintCity(layer,siege,left,top,width,height)
+        paintCity(layer,siege,left,top,width,height,covers)
         surface=bitmap
         cityCache.set(siege,surface)
       }
     }
     if(surface)c.drawImage(surface,left,top)
-    else paintCity(c,siege,left,top,width,height)
+    else paintCity(c,siege,left,top,width,height,covers)
     for(const gate of siege.gates)drawSiegeGate(c,gate,siege)
     c.restore()
     return

@@ -40,8 +40,8 @@ export function villageControlled(s,id){
   return isVillage(id)&&villageEnemyTroops(s,id)===0&&(s.baseVillageId===id||villageUnits(s,id).length>0)
 }
 export const controlledVillages=s=>ALL_VILLAGES.filter(v=>villageControlled(s,v.id))
-// 只有被我方驻军的村庄才能参与发动群众。
-export const garrisonedVillages=s=>ALL_VILLAGES.filter(v=>villageControlled(s,v.id)&&villageUnits(s,v.id).length>0)
+// 根据地中心所在的村庄或有我方驻军的村庄均可参与发动群众。
+export const garrisonedVillages=s=>ALL_VILLAGES.filter(v=>villageControlled(s,v.id)&&(s.baseVillageId===v.id||villageUnits(s,v.id).length>0))
 export function normalizeVillages(s,raw){
   Object.assign(s,freshVillages())
   normalizePopulation(s,raw)

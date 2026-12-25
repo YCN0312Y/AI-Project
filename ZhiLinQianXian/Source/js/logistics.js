@@ -71,8 +71,8 @@ export function feedHungryTroops(s){
 export const recruitmentFoodCost=s=>(s.mobilizationDiscounts||0)>0?3:RECRUITMENT.foodPerBatch
 export const freshMobilization=()=>({mobilizationFood:0,mobilizationCoins:0,mobilizationActive:false,recruitElapsed:0,lastDonationFood:null,donationStreak:0,recruitedTroops:0,recruitmentCount:0})
 function canMobilizeAt(s,id){
-  if(mapRegion(id)?.type==='city')return !!regionRecord(s,id)?.garrisonIds?.length&&regionOwner(s,id)==='player'
-  return villageControlled(s,id)&&villageUnits(s,id).length>0
+  if(mapRegion(id)?.type==='city')return regionOwner(s,id)==='player'&&(s.baseVillageId===id||!!regionRecord(s,id)?.garrisonIds?.length)
+  return villageControlled(s,id)&&(s.baseVillageId===id||villageUnits(s,id).length>0)
 }
 export const mobilizationSites=s=>[...garrisonedVillages(s),...MAP_CITIES.filter(city=>canMobilizeAt(s,city.id))]
 export function mobilizationRecord(s,villageId=null,create=false){

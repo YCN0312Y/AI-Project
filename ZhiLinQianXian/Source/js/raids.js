@@ -104,7 +104,7 @@ const validRaid=raid=>raid&&Number.isSafeInteger(raid.id)&&raid.id>=1&&raidSite(
 const reportCount=value=>Number.isSafeInteger(value)&&value>0?value:0
 const reportVisible=(report,now)=>Number.isSafeInteger(report.expiresAt)&&report.expiresAt>now
 const interceptedTarget=alert=>raidSite(alert.interceptedTargetId)
-const isRaidBase=(s,site)=>site.type==='village'&&site.id===s.baseVillageId
+const isRaidBase=(s,site)=>site.id===s.baseVillageId
 function raidCanOccupy(s,alert,site){
   const owner=regionOwner(s,site.regionId||site.id)
   if(isRaidBase(s,site))return owner==='player'
@@ -134,8 +134,10 @@ const raidLocalUnits=(s,site)=>{
   }
   const record=s.mapRegions[site.id]
   if(!record||record.enemies.length)return []
+  const base=isRaidBase(s,site)
   const local=regionLocalUnits(s,site.id)
-  return factoryIds.size?[...local,...formationRoots(s).filter(unit=>factoryIds.has(unit.id)&&!local.includes(unit))]:local
+  const localIds=new Set(local.map(unit=>unit.id))
+  return [...local,...formationRoots(s).filter(unit=>!localIds.has(unit.id)&&(factoryIds.has(unit.id)||base&&marchOrigin(s,unit.id)==='base'))]
 }
 const raidHasPresence=(s,site)=>raidLocalUnits(s,site).length>0||isRaidBase(s,site)&&baseReserveTroops(s)>0
 export function normalizeRaids(s,raw){
@@ -267,7 +269,7 @@ export function advanceEnemyOccupation(s,seconds,random=Math.random,engagedRegio
     const site=raidSite(order.siteId),regionId=site.regionId||site.id
     if(regionId===engagedRegionId)return null
     const owner=regionOwner(s,regionId)
-    if(owner==='enemy'||site.type==='village'&&site.id===s.baseVillageId){
+    if(owner==='enemy'||isRaidBase(s,site)){
       if(order.originId===engagedRegionId)return null
       returnRaidTroops(s,order.originId,order.sentUnits)
       s.enemyOccupation=null

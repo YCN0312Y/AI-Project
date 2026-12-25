@@ -4,8 +4,8 @@ import { freshShop,normalizeShop,buyStock } from './shop.js'
 import { freshBase,normalizeBase,farmWorkers,farmReserveWorkers,farmTasks,formationActivity,activityLabel,activeFormationIds } from './base.js'
 import {applyProductionLosses,freshFacilities,normalizeFacilities} from './facilities.js'
 import {freshVillages,normalizeVillages,reconcileVillageGarrisons,villageOfFormation,villageEnemyTroops} from './villages.js'
-import {ALL_VILLAGES,FORMER_BASE_VILLAGE_ID,mapLocation,mapRegion,mapVillage} from './world-map.js'
-import {freshRegions,generateStartingRegions,normalizeRegions} from './regions.js'
+import {ALL_VILLAGES,FORMER_BASE_VILLAGE_ID,mapBaseSite,mapLocation,mapRegion,mapVillage} from './world-map.js'
+import {freshRegions,generateStartingRegions,normalizeRegions,regionEnemyTroops,regionOwner} from './regions.js'
 import {freshMarches,normalizeMarches,marchOrigin} from './marching.js'
 import {freshGathering,normalizeGathering} from './gathering.js'
 import {freshRaids,normalizeRaids} from './raids.js'
@@ -445,29 +445,33 @@ export function createNewGameSave(random=Math.random){
   }
   return s
 }
-export function chooseStartingBase(s,villageId){
-  if(s.baseVillageId!==null||!mapVillage(villageId)||villageEnemyTroops(s,villageId)>0)return false
-  s.baseVillageId=villageId
+export function chooseStartingBase(s,siteId){
+  const site=mapBaseSite(siteId)
+  if(s.baseVillageId!==null||!site||regionEnemyTroops(s,site.regionId??site.id)>0)return false
+  s.baseVillageId=site.id
   return true
 }
-export function baseRelocationError(s,villageId){
+export function baseRelocationError(s,siteId){
   if(s.baseVillageId===null)return '请先选择初始根据地'
-  if(!mapVillage(villageId)||s.baseVillageId===villageId)return '请选择另一座村庄'
-  if(villageEnemyTroops(s,villageId)>0)return '该村已被敌军占领'
-  if(s.raidAlerts.some(alert=>alert.siteId===villageId))return '该村正在遭袭，请先击退敌军'
+  const site=mapBaseSite(siteId)
+  if(!site||s.baseVillageId===site.id)return '请选择另一处无敌军据点'
+  const regionId=site.regionId??site.id
+  if(regionEnemyTroops(s,regionId)>0)return '该据点已被敌军占领'
+  if(s.raidAlerts.some(alert=>alert.siteId===site.id||alert.siteId===regionId))return '该据点正在遭袭，请先击退敌军'
   return ''
 }
-export function relocateBase(s,villageId){
-  const message=baseRelocationError(s,villageId)
+export function relocateBase(s,siteId){
+  const message=baseRelocationError(s,siteId)
   if(message)return {ok:false,message}
-  s.baseVillageId=villageId
+  s.baseVillageId=mapBaseSite(siteId).id
   syncIdleBranches(s)
   return {ok:true}
 }
 export function normalizeSave(raw){
   if(!raw||typeof raw!=='object'||Array.isArray(raw))return createNewGameSave()
   const s=freshSave()
-  s.baseVillageId=raw.baseVillageId===null||mapVillage(raw.baseVillageId)?raw.baseVillageId:FORMER_BASE_VILLAGE_ID
+  const restoredBase=raw.baseVillageId===null?null:mapBaseSite(raw.baseVillageId)
+  s.baseVillageId=raw.baseVillageId===null?null:restoredBase?restoredBase.id:FORMER_BASE_VILLAGE_ID
   s.warehouseRiceSupply20261117=raw.warehouseRiceSupply20261117===true
   s.warehouseFoodAdjustmentVersion=raw.warehouseFoodAdjustmentVersion===1?1:0
   Object.assign(s,normalizeShop(raw))

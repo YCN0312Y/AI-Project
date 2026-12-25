@@ -186,7 +186,7 @@ if (location.origin === 'http://localhost:8136' && !demo) {
 
 };
 __mods["js/game.js"]=function(__exp,__req,__bind){
-let C, box, text, line, circle, icon, tank, poly, brackets, weaponArt, weaponPlate, coverArt, regionRoads;__bind('js/art.js',m=>{C=m.C;box=m.box;text=m.text;line=m.line;circle=m.circle;icon=m.icon;tank=m.tank;poly=m.poly;brackets=m.brackets;weaponArt=m.weaponArt;weaponPlate=m.weaponPlate;coverArt=m.coverArt;regionRoads=m.regionRoads;});let supplyArt, supplyPlate;__bind('js/supply-art.js',m=>{supplyArt=m.supplyArt;supplyPlate=m.supplyPlate;});let coverAt;__bind('js/covers.js',m=>{coverAt=m.coverAt;});let baseRegionMap, villageFields, mapFlag, siteArt, overviewPin, plate, compass, atlasMargins, mapFrame, crest, title, buttonFace, modalFrame, battleGround, tacticalMarker, UNIT_COLORS;__bind('js/atlas.js',m=>{baseRegionMap=m.baseRegionMap;villageFields=m.villageFields;mapFlag=m.mapFlag;siteArt=m.siteArt;overviewPin=m.overviewPin;plate=m.plate;compass=m.compass;atlasMargins=m.atlasMargins;mapFrame=m.mapFrame;crest=m.crest;title=m.title;buttonFace=m.buttonFace;modalFrame=m.modalFrame;battleGround=m.battleGround;tacticalMarker=m.tacticalMarker;UNIT_COLORS=m.UNIT_COLORS;});let REGION_ZOOM, MAP_BOUNDS, MAP_VIEW, MAP_LOCAL_VILLAGES, MAP_REGIONS, MAP_REGION_ROADS, REGION_KINDS, MAP_TERRAIN_STYLES, MAP_FLAG_COLORS, mapBase, mapRegion, mapVillage, MAP_ROADS, MAP_TRAILS, MAP_FIELDS, mapField, mapLocation, mapMarkerScale, createCamera, mapToScreen, screenToMap, anchorCamera, zoomCamera, panCamera, fitCamera, focusCamera, constrainCamera;__bind('js/world-map.js',m=>{REGION_ZOOM=m.REGION_ZOOM;MAP_BOUNDS=m.MAP_BOUNDS;MAP_VIEW=m.MAP_VIEW;MAP_LOCAL_VILLAGES=m.MAP_LOCAL_VILLAGES;MAP_REGIONS=m.MAP_REGIONS;MAP_REGION_ROADS=m.MAP_REGION_ROADS;REGION_KINDS=m.REGION_KINDS;MAP_TERRAIN_STYLES=m.MAP_TERRAIN_STYLES;MAP_FLAG_COLORS=m.MAP_FLAG_COLORS;mapBase=m.mapBase;mapRegion=m.mapRegion;mapVillage=m.mapVillage;MAP_ROADS=m.MAP_ROADS;MAP_TRAILS=m.MAP_TRAILS;MAP_FIELDS=m.MAP_FIELDS;mapField=m.mapField;mapLocation=m.mapLocation;mapMarkerScale=m.mapMarkerScale;createCamera=m.createCamera;mapToScreen=m.mapToScreen;screenToMap=m.screenToMap;anchorCamera=m.anchorCamera;zoomCamera=m.zoomCamera;panCamera=m.panCamera;fitCamera=m.fitCamera;focusCamera=m.focusCamera;constrainCamera=m.constrainCamera;});let regionRecord, regionUnits, regionLocalUnits, regionEnemyTroops, regionOwner, regionDispatch, occupyRegion, recallRegion, resolveRegionBattle;__bind('js/regions.js',m=>{regionRecord=m.regionRecord;regionUnits=m.regionUnits;regionLocalUnits=m.regionLocalUnits;regionEnemyTroops=m.regionEnemyTroops;regionOwner=m.regionOwner;regionDispatch=m.regionDispatch;occupyRegion=m.occupyRegion;recallRegion=m.recallRegion;resolveRegionBattle=m.resolveRegionBattle;});let startMarch, startGarrisonTransfer, advanceMarches, marchPosition, marchTarget, marchRegionId, routeLength, MARCH_SPEED;__bind('js/marching.js',m=>{startMarch=m.startMarch;startGarrisonTransfer=m.startGarrisonTransfer;advanceMarches=m.advanceMarches;marchPosition=m.marchPosition;marchTarget=m.marchTarget;marchRegionId=m.marchRegionId;routeLength=m.routeLength;MARCH_SPEED=m.MARCH_SPEED;});let farmTravelPosition, farmRouteLength, FARM_TRAVEL_SPEED;__bind('js/farm-travel.js',m=>{farmTravelPosition=m.farmTravelPosition;farmRouteLength=m.farmRouteLength;FARM_TRAVEL_SPEED=m.FARM_TRAVEL_SPEED;});let SAVE_KEY, MODES, GOODS, MISSIONS, FORMATION_TYPES, normalizeSave, formation, baseForces, unitName, lineageRows, formationRoots, formationPool, formationParent, previewFormationMerge, mergeFormations, unmergeFormation, formationResources, autoFormationWeapons, formationMinimum, validateFormation, setFormation, removeFormation, garrisonSplitTypes, splitGarrisonUnit, purchase, purchaseWeapon, claim, settle, applyBattleLosses, applyWarehouseFoodAdjustment, applyRequestedRiceSupply;__bind('js/state.js',m=>{SAVE_KEY=m.SAVE_KEY;MODES=m.MODES;GOODS=m.GOODS;MISSIONS=m.MISSIONS;FORMATION_TYPES=m.FORMATION_TYPES;normalizeSave=m.normalizeSave;formation=m.formation;baseForces=m.baseForces;unitName=m.formationName;lineageRows=m.lineageRows;formationRoots=m.formationRoots;formationPool=m.formationPool;formationParent=m.formationParent;previewFormationMerge=m.previewFormationMerge;mergeFormations=m.mergeFormations;unmergeFormation=m.unmergeFormation;formationResources=m.formationResources;autoFormationWeapons=m.autoFormationWeapons;formationMinimum=m.formationMinimum;validateFormation=m.validateFormation;setFormation=m.setFormation;removeFormation=m.removeFormation;garrisonSplitTypes=m.garrisonSplitTypes;splitGarrisonUnit=m.splitGarrisonUnit;purchase=m.purchase;purchaseWeapon=m.purchaseWeapon;claim=m.claim;settle=m.settle;applyBattleLosses=m.applyBattleLosses;applyWarehouseFoodAdjustment=m.applyWarehouseFoodAdjustment;applyRequestedRiceSupply=m.applyRequestedRiceSupply;});let WEAPONS, weaponById;__bind('js/weapons.js',m=>{WEAPONS=m.WEAPONS;weaponById=m.weaponById;});let Battle;__bind('js/battle.js',m=>{Battle=m.Battle;});let CampaignBattle, campaignDeployment, combatGroups;__bind('js/campaign.js',m=>{CampaignBattle=m.CampaignBattle;campaignDeployment=m.campaignDeployment;combatGroups=m.combatGroups;});let reinforcementCapacity, reinforcementWeapons, validateReinforcement, reinforceFormation, formationEditActivity, rejoinFormation, syncIdleBranches, formationOccupancy, BASE_RESERVE_ACTOR_ID;__bind('js/state.js',m=>{reinforcementCapacity=m.reinforcementCapacity;reinforcementWeapons=m.reinforcementWeapons;validateReinforcement=m.validateReinforcement;reinforceFormation=m.reinforceFormation;formationEditActivity=m.formationEditActivity;rejoinFormation=m.rejoinFormation;syncIdleBranches=m.syncIdleBranches;formationOccupancy=m.formationOccupancy;BASE_RESERVE_ACTOR_ID=m.BASE_RESERVE_ACTOR_ID;});let createNewGameSave, chooseStartingBase, baseRelocationError, relocateBase, missionProgress;__bind('js/state.js',m=>{createNewGameSave=m.createNewGameSave;chooseStartingBase=m.chooseStartingBase;baseRelocationError=m.baseRelocationError;relocateBase=m.relocateBase;missionProgress=m.missionProgress;});let FOODS, FISH, DISHES, RECRUITMENT, RATIONS, foodStock, rationStock, mealCost, recruitmentInterval, validateDonation, mobilizationStatus, donationTaste, validateCooking, cookDish, hungerStatus, recruitmentFoodCost, mobilizationRecord, mobilizationSites, migrateVillageMobilization, serveMealNow, enableAllVillageMobilization, setAllVillagesMobilizing, donateAllVillages;__bind('js/logistics.js',m=>{FOODS=m.FOODS;FISH=m.FISH;DISHES=m.DISHES;RECRUITMENT=m.RECRUITMENT;RATIONS=m.RATIONS;foodStock=m.foodStock;rationStock=m.rationStock;mealCost=m.mealCost;recruitmentInterval=m.recruitmentInterval;validateDonation=m.validateDonation;mobilizationStatus=m.mobilizationStatus;donationTaste=m.donationTaste;validateCooking=m.validateCooking;cookDish=m.cookDish;hungerStatus=m.hungerStatus;recruitmentFoodCost=m.recruitmentFoodCost;mobilizationRecord=m.mobilizationRecord;mobilizationSites=m.mobilizationSites;migrateVillageMobilization=m.migrateVillageMobilization;serveMealNow=m.serveMealNow;enableAllVillageMobilization=m.enableAllVillageMobilization;setAllVillagesMobilizing=m.setAllVillagesMobilizing;donateAllVillages=m.donateAllVillages;});let stationTroops, recallGarrison, placeVillageFacility, removeVillageFacility, armoryTransferError, transferArmory, armorySiteIds, isArmorySite, armoryLocalUnits, villageUnits, villageLocalUnits, villageOfFormation, villageName, isVillage, villageControlled, villageEnemyTroops, villageRegionId, controlledVillages, ARMORY_LIMIT, ARMORY_BUILD_COST, ARMORY_DISMANTLE_REFUND, missingArmoryMaterials;__bind('js/villages.js',m=>{stationTroops=m.stationTroops;recallGarrison=m.recallGarrison;placeVillageFacility=m.placeVillageFacility;removeVillageFacility=m.removeVillageFacility;armoryTransferError=m.armoryTransferError;transferArmory=m.transferArmory;armorySiteIds=m.armorySiteIds;isArmorySite=m.isArmorySite;armoryLocalUnits=m.armoryLocalUnits;villageUnits=m.villageUnits;villageLocalUnits=m.villageLocalUnits;villageOfFormation=m.villageOfFormation;villageName=m.villageName;isVillage=m.isVillage;villageControlled=m.villageControlled;villageEnemyTroops=m.villageEnemyTroops;villageRegionId=m.villageRegionId;controlledVillages=m.controlledVillages;ARMORY_LIMIT=m.ARMORY_LIMIT;ARMORY_BUILD_COST=m.ARMORY_BUILD_COST;ARMORY_DISMANTLE_REFUND=m.ARMORY_DISMANTLE_REFUND;missingArmoryMaterials=m.missingArmoryMaterials;});let availableWorkforce, dutyTypes, DUTY_TYPES, PROJECT_UNIT_LIMIT, taskWorkersFrom;__bind('js/workforce.js',m=>{availableWorkforce=m.availableWorkforce;dutyTypes=m.dutyTypes;DUTY_TYPES=m.DUTY_TYPES;PROJECT_UNIT_LIMIT=m.PROJECT_UNIT_LIMIT;taskWorkersFrom=m.taskWorkersFrom;});let populationRule, villagePopulation;__bind('js/population.js',m=>{populationRule=m.populationRule;villagePopulation=m.villagePopulation;});let syncShop, purchaseQuote, shopAvailable, shopSells;__bind('js/shop.js',m=>{syncShop=m.syncShop;purchaseQuote=m.purchaseQuote;shopAvailable=m.shopAvailable;shopSells=m.shopSells;});let FARM, fieldCooldown, CROPS, helpHarvestYield, farmWorkers, farmTasks, farmTaskAt, farmLocalUnits, farmReserveAvailable, startFarming, cancelFarming, formationActivity, activityLabel, assignFormations, releaseFormations;__bind('js/base.js',m=>{FARM=m.FARM;fieldCooldown=m.fieldCooldown;CROPS=m.CROPS;helpHarvestYield=m.helpHarvestYield;farmWorkers=m.farmWorkers;farmTasks=m.farmTasks;farmTaskAt=m.farmTaskAt;farmLocalUnits=m.farmLocalUnits;farmReserveAvailable=m.farmReserveAvailable;startFarming=m.startFarming;cancelFarming=m.cancelFarming;formationActivity=m.formationActivity;activityLabel=m.activityLabel;assignFormations=m.assignFormations;releaseFormations=m.releaseFormations;});let advanceEconomy;__bind('js/economy.js',m=>{advanceEconomy=m.advanceEconomy;});let PRODUCTS, FACILITY_INTERVAL, armoryTaskKey, facilityRunning, productionInventory, productionCapacity, productionMaterialLimit, startProduction, recallFacility;__bind('js/facilities.js',m=>{PRODUCTS=m.PRODUCTS;FACILITY_INTERVAL=m.FACILITY_INTERVAL;armoryTaskKey=m.armoryTaskKey;facilityRunning=m.facilityRunning;productionInventory=m.productionInventory;productionCapacity=m.productionCapacity;productionMaterialLimit=m.productionMaterialLimit;startProduction=m.startProduction;recallFacility=m.recallFacility;});let MATERIALS, MATERIAL_LIMIT, GATHER_INTERVAL, gatheringOptions, gatheringName, gatheringStock, gatheringEntries, availableGatheringUnits, startGathering, stopGathering;__bind('js/gathering.js',m=>{MATERIALS=m.MATERIALS;MATERIAL_LIMIT=m.MATERIAL_LIMIT;GATHER_INTERVAL=m.GATHER_INTERVAL;gatheringOptions=m.gatheringOptions;gatheringName=m.gatheringName;gatheringStock=m.gatheringStock;gatheringEntries=m.gatheringEntries;availableGatheringUnits=m.availableGatheringUnits;startGathering=m.startGathering;stopGathering=m.stopGathering;});let RAID_ALERT_LIMIT, advanceRaids, advanceEnemyOccupation, raidSite, raidOrigin, raidApproaching, raidMarch, raidInterception, raidReportStatus, raidRepelled, raidDeployment, raidDefenders, assignRaidDefenders, makeRaidBattle, autoDefendRaid, settleRaid, finishRaid;__bind('js/raids.js',m=>{RAID_ALERT_LIMIT=m.RAID_ALERT_LIMIT;advanceRaids=m.advanceRaids;advanceEnemyOccupation=m.advanceEnemyOccupation;raidSite=m.raidSite;raidOrigin=m.raidOrigin;raidApproaching=m.raidApproaching;raidMarch=m.raidMarch;raidInterception=m.raidInterception;raidReportStatus=m.raidReportStatus;raidRepelled=m.raidRepelled;raidDeployment=m.raidDeployment;raidDefenders=m.raidDefenders;assignRaidDefenders=m.assignRaidDefenders;makeRaidBattle=m.makeRaidBattle;autoDefendRaid=m.autoDefendRaid;settleRaid=m.settleRaid;finishRaid=m.finishRaid;});let initMusic, setMusicEnabled, setMusicPaused, updateMusic, unlockMusic, pumpMusic;__bind('js/music.js',m=>{initMusic=m.initMusic;setMusicEnabled=m.setMusicEnabled;setMusicPaused=m.setMusicPaused;updateMusic=m.updateMusic;unlockMusic=m.unlockMusic;pumpMusic=m.pumpMusic;});const inside=(p,b)=>p.x>=b.x&&p.x<=b.x+b.w&&p.y>=b.y&&p.y<=b.y+b.h
+let C, box, text, line, circle, icon, tank, poly, brackets, weaponArt, weaponPlate, coverArt, regionRoads;__bind('js/art.js',m=>{C=m.C;box=m.box;text=m.text;line=m.line;circle=m.circle;icon=m.icon;tank=m.tank;poly=m.poly;brackets=m.brackets;weaponArt=m.weaponArt;weaponPlate=m.weaponPlate;coverArt=m.coverArt;regionRoads=m.regionRoads;});let supplyArt, supplyPlate;__bind('js/supply-art.js',m=>{supplyArt=m.supplyArt;supplyPlate=m.supplyPlate;});let coverAt;__bind('js/covers.js',m=>{coverAt=m.coverAt;});let baseRegionMap, villageFields, mapFlag, siteArt, overviewPin, plate, compass, atlasMargins, mapFrame, crest, title, buttonFace, modalFrame, battleGround, siegeCovers, siegeLabels, tacticalMarker, UNIT_COLORS;__bind('js/atlas.js',m=>{baseRegionMap=m.baseRegionMap;villageFields=m.villageFields;mapFlag=m.mapFlag;siteArt=m.siteArt;overviewPin=m.overviewPin;plate=m.plate;compass=m.compass;atlasMargins=m.atlasMargins;mapFrame=m.mapFrame;crest=m.crest;title=m.title;buttonFace=m.buttonFace;modalFrame=m.modalFrame;battleGround=m.battleGround;siegeCovers=m.siegeCovers;siegeLabels=m.siegeLabels;tacticalMarker=m.tacticalMarker;UNIT_COLORS=m.UNIT_COLORS;});let REGION_ZOOM, MAP_BOUNDS, MAP_VIEW, MAP_LOCAL_VILLAGES, MAP_REGIONS, MAP_REGION_ROADS, REGION_KINDS, MAP_TERRAIN_STYLES, MAP_FLAG_COLORS, mapBase, mapBaseSite, mapRegion, mapVillage, MAP_ROADS, MAP_TRAILS, MAP_FIELDS, mapField, mapLocation, mapMarkerScale, createCamera, mapToScreen, screenToMap, anchorCamera, zoomCamera, panCamera, fitCamera, focusCamera, constrainCamera;__bind('js/world-map.js',m=>{REGION_ZOOM=m.REGION_ZOOM;MAP_BOUNDS=m.MAP_BOUNDS;MAP_VIEW=m.MAP_VIEW;MAP_LOCAL_VILLAGES=m.MAP_LOCAL_VILLAGES;MAP_REGIONS=m.MAP_REGIONS;MAP_REGION_ROADS=m.MAP_REGION_ROADS;REGION_KINDS=m.REGION_KINDS;MAP_TERRAIN_STYLES=m.MAP_TERRAIN_STYLES;MAP_FLAG_COLORS=m.MAP_FLAG_COLORS;mapBase=m.mapBase;mapBaseSite=m.mapBaseSite;mapRegion=m.mapRegion;mapVillage=m.mapVillage;MAP_ROADS=m.MAP_ROADS;MAP_TRAILS=m.MAP_TRAILS;MAP_FIELDS=m.MAP_FIELDS;mapField=m.mapField;mapLocation=m.mapLocation;mapMarkerScale=m.mapMarkerScale;createCamera=m.createCamera;mapToScreen=m.mapToScreen;screenToMap=m.screenToMap;anchorCamera=m.anchorCamera;zoomCamera=m.zoomCamera;panCamera=m.panCamera;fitCamera=m.fitCamera;focusCamera=m.focusCamera;constrainCamera=m.constrainCamera;});let regionRecord, regionUnits, regionLocalUnits, regionEnemyTroops, regionOwner, regionDispatch, occupyRegion, recallRegion, resolveRegionBattle;__bind('js/regions.js',m=>{regionRecord=m.regionRecord;regionUnits=m.regionUnits;regionLocalUnits=m.regionLocalUnits;regionEnemyTroops=m.regionEnemyTroops;regionOwner=m.regionOwner;regionDispatch=m.regionDispatch;occupyRegion=m.occupyRegion;recallRegion=m.recallRegion;resolveRegionBattle=m.resolveRegionBattle;});let startMarch, startGarrisonTransfer, advanceMarches, marchPosition, marchUnitPositions, marchTarget, marchRegionId, routeLength, MARCH_SPEED;__bind('js/marching.js',m=>{startMarch=m.startMarch;startGarrisonTransfer=m.startGarrisonTransfer;advanceMarches=m.advanceMarches;marchPosition=m.marchPosition;marchUnitPositions=m.marchUnitPositions;marchTarget=m.marchTarget;marchRegionId=m.marchRegionId;routeLength=m.routeLength;MARCH_SPEED=m.MARCH_SPEED;});let farmTravelPosition, farmRouteLength, FARM_TRAVEL_SPEED;__bind('js/farm-travel.js',m=>{farmTravelPosition=m.farmTravelPosition;farmRouteLength=m.farmRouteLength;FARM_TRAVEL_SPEED=m.FARM_TRAVEL_SPEED;});let SAVE_KEY, MODES, GOODS, MISSIONS, FORMATION_TYPES, normalizeSave, formation, baseForces, unitName, lineageRows, formationRoots, formationPool, formationParent, previewFormationMerge, mergeFormations, unmergeFormation, formationResources, autoFormationWeapons, formationMinimum, validateFormation, setFormation, removeFormation, garrisonSplitTypes, splitGarrisonUnit, purchase, purchaseWeapon, claim, settle, applyBattleLosses, applyWarehouseFoodAdjustment, applyRequestedRiceSupply;__bind('js/state.js',m=>{SAVE_KEY=m.SAVE_KEY;MODES=m.MODES;GOODS=m.GOODS;MISSIONS=m.MISSIONS;FORMATION_TYPES=m.FORMATION_TYPES;normalizeSave=m.normalizeSave;formation=m.formation;baseForces=m.baseForces;unitName=m.formationName;lineageRows=m.lineageRows;formationRoots=m.formationRoots;formationPool=m.formationPool;formationParent=m.formationParent;previewFormationMerge=m.previewFormationMerge;mergeFormations=m.mergeFormations;unmergeFormation=m.unmergeFormation;formationResources=m.formationResources;autoFormationWeapons=m.autoFormationWeapons;formationMinimum=m.formationMinimum;validateFormation=m.validateFormation;setFormation=m.setFormation;removeFormation=m.removeFormation;garrisonSplitTypes=m.garrisonSplitTypes;splitGarrisonUnit=m.splitGarrisonUnit;purchase=m.purchase;purchaseWeapon=m.purchaseWeapon;claim=m.claim;settle=m.settle;applyBattleLosses=m.applyBattleLosses;applyWarehouseFoodAdjustment=m.applyWarehouseFoodAdjustment;applyRequestedRiceSupply=m.applyRequestedRiceSupply;});let WEAPONS, weaponById;__bind('js/weapons.js',m=>{WEAPONS=m.WEAPONS;weaponById=m.weaponById;});let Battle;__bind('js/battle.js',m=>{Battle=m.Battle;});let CampaignBattle, campaignDeployment, combatGroups;__bind('js/campaign.js',m=>{CampaignBattle=m.CampaignBattle;campaignDeployment=m.campaignDeployment;combatGroups=m.combatGroups;});let reinforcementCapacity, reinforcementWeapons, validateReinforcement, reinforceFormation, formationEditActivity, rejoinFormation, syncIdleBranches, formationOccupancy, BASE_RESERVE_ACTOR_ID;__bind('js/state.js',m=>{reinforcementCapacity=m.reinforcementCapacity;reinforcementWeapons=m.reinforcementWeapons;validateReinforcement=m.validateReinforcement;reinforceFormation=m.reinforceFormation;formationEditActivity=m.formationEditActivity;rejoinFormation=m.rejoinFormation;syncIdleBranches=m.syncIdleBranches;formationOccupancy=m.formationOccupancy;BASE_RESERVE_ACTOR_ID=m.BASE_RESERVE_ACTOR_ID;});let createNewGameSave, chooseStartingBase, baseRelocationError, relocateBase, missionProgress;__bind('js/state.js',m=>{createNewGameSave=m.createNewGameSave;chooseStartingBase=m.chooseStartingBase;baseRelocationError=m.baseRelocationError;relocateBase=m.relocateBase;missionProgress=m.missionProgress;});let FOODS, FISH, DISHES, RECRUITMENT, RATIONS, foodStock, rationStock, mealCost, recruitmentInterval, validateDonation, mobilizationStatus, donationTaste, validateCooking, cookDish, hungerStatus, recruitmentFoodCost, mobilizationRecord, mobilizationSites, migrateVillageMobilization, serveMealNow, enableAllVillageMobilization, setAllVillagesMobilizing, donateAllVillages;__bind('js/logistics.js',m=>{FOODS=m.FOODS;FISH=m.FISH;DISHES=m.DISHES;RECRUITMENT=m.RECRUITMENT;RATIONS=m.RATIONS;foodStock=m.foodStock;rationStock=m.rationStock;mealCost=m.mealCost;recruitmentInterval=m.recruitmentInterval;validateDonation=m.validateDonation;mobilizationStatus=m.mobilizationStatus;donationTaste=m.donationTaste;validateCooking=m.validateCooking;cookDish=m.cookDish;hungerStatus=m.hungerStatus;recruitmentFoodCost=m.recruitmentFoodCost;mobilizationRecord=m.mobilizationRecord;mobilizationSites=m.mobilizationSites;migrateVillageMobilization=m.migrateVillageMobilization;serveMealNow=m.serveMealNow;enableAllVillageMobilization=m.enableAllVillageMobilization;setAllVillagesMobilizing=m.setAllVillagesMobilizing;donateAllVillages=m.donateAllVillages;});let stationTroops, recallGarrison, placeVillageFacility, removeVillageFacility, armoryTransferError, transferArmory, armorySiteIds, isArmorySite, armoryLocalUnits, villageUnits, villageLocalUnits, villageOfFormation, villageName, isVillage, villageControlled, villageEnemyTroops, villageRegionId, controlledVillages, ARMORY_LIMIT, ARMORY_BUILD_COST, ARMORY_DISMANTLE_REFUND, missingArmoryMaterials;__bind('js/villages.js',m=>{stationTroops=m.stationTroops;recallGarrison=m.recallGarrison;placeVillageFacility=m.placeVillageFacility;removeVillageFacility=m.removeVillageFacility;armoryTransferError=m.armoryTransferError;transferArmory=m.transferArmory;armorySiteIds=m.armorySiteIds;isArmorySite=m.isArmorySite;armoryLocalUnits=m.armoryLocalUnits;villageUnits=m.villageUnits;villageLocalUnits=m.villageLocalUnits;villageOfFormation=m.villageOfFormation;villageName=m.villageName;isVillage=m.isVillage;villageControlled=m.villageControlled;villageEnemyTroops=m.villageEnemyTroops;villageRegionId=m.villageRegionId;controlledVillages=m.controlledVillages;ARMORY_LIMIT=m.ARMORY_LIMIT;ARMORY_BUILD_COST=m.ARMORY_BUILD_COST;ARMORY_DISMANTLE_REFUND=m.ARMORY_DISMANTLE_REFUND;missingArmoryMaterials=m.missingArmoryMaterials;});let availableWorkforce, dutyTypes, DUTY_TYPES, PROJECT_UNIT_LIMIT, taskWorkersFrom;__bind('js/workforce.js',m=>{availableWorkforce=m.availableWorkforce;dutyTypes=m.dutyTypes;DUTY_TYPES=m.DUTY_TYPES;PROJECT_UNIT_LIMIT=m.PROJECT_UNIT_LIMIT;taskWorkersFrom=m.taskWorkersFrom;});let populationRule, villagePopulation;__bind('js/population.js',m=>{populationRule=m.populationRule;villagePopulation=m.villagePopulation;});let syncShop, purchaseQuote, shopAvailable, shopSells;__bind('js/shop.js',m=>{syncShop=m.syncShop;purchaseQuote=m.purchaseQuote;shopAvailable=m.shopAvailable;shopSells=m.shopSells;});let FARM, fieldCooldown, CROPS, helpHarvestYield, farmWorkers, farmTasks, farmTaskAt, farmLocalUnits, farmReserveAvailable, startFarming, cancelFarming, formationActivity, activityLabel, assignFormations, releaseFormations;__bind('js/base.js',m=>{FARM=m.FARM;fieldCooldown=m.fieldCooldown;CROPS=m.CROPS;helpHarvestYield=m.helpHarvestYield;farmWorkers=m.farmWorkers;farmTasks=m.farmTasks;farmTaskAt=m.farmTaskAt;farmLocalUnits=m.farmLocalUnits;farmReserveAvailable=m.farmReserveAvailable;startFarming=m.startFarming;cancelFarming=m.cancelFarming;formationActivity=m.formationActivity;activityLabel=m.activityLabel;assignFormations=m.assignFormations;releaseFormations=m.releaseFormations;});let advanceEconomy;__bind('js/economy.js',m=>{advanceEconomy=m.advanceEconomy;});let PRODUCTS, FACILITY_INTERVAL, armoryTaskKey, facilityRunning, productionInventory, productionCapacity, productionMaterialLimit, startProduction, recallFacility;__bind('js/facilities.js',m=>{PRODUCTS=m.PRODUCTS;FACILITY_INTERVAL=m.FACILITY_INTERVAL;armoryTaskKey=m.armoryTaskKey;facilityRunning=m.facilityRunning;productionInventory=m.productionInventory;productionCapacity=m.productionCapacity;productionMaterialLimit=m.productionMaterialLimit;startProduction=m.startProduction;recallFacility=m.recallFacility;});let MATERIALS, MATERIAL_LIMIT, GATHER_INTERVAL, gatheringOptions, gatheringName, gatheringStock, gatheringEntries, availableGatheringUnits, startGathering, stopGathering;__bind('js/gathering.js',m=>{MATERIALS=m.MATERIALS;MATERIAL_LIMIT=m.MATERIAL_LIMIT;GATHER_INTERVAL=m.GATHER_INTERVAL;gatheringOptions=m.gatheringOptions;gatheringName=m.gatheringName;gatheringStock=m.gatheringStock;gatheringEntries=m.gatheringEntries;availableGatheringUnits=m.availableGatheringUnits;startGathering=m.startGathering;stopGathering=m.stopGathering;});let RAID_ALERT_LIMIT, advanceRaids, advanceEnemyOccupation, raidSite, raidOrigin, raidApproaching, raidMarch, raidInterception, raidReportStatus, raidRepelled, raidDeployment, raidDefenders, assignRaidDefenders, makeRaidBattle, autoDefendRaid, settleRaid, finishRaid;__bind('js/raids.js',m=>{RAID_ALERT_LIMIT=m.RAID_ALERT_LIMIT;advanceRaids=m.advanceRaids;advanceEnemyOccupation=m.advanceEnemyOccupation;raidSite=m.raidSite;raidOrigin=m.raidOrigin;raidApproaching=m.raidApproaching;raidMarch=m.raidMarch;raidInterception=m.raidInterception;raidReportStatus=m.raidReportStatus;raidRepelled=m.raidRepelled;raidDeployment=m.raidDeployment;raidDefenders=m.raidDefenders;assignRaidDefenders=m.assignRaidDefenders;makeRaidBattle=m.makeRaidBattle;autoDefendRaid=m.autoDefendRaid;settleRaid=m.settleRaid;finishRaid=m.finishRaid;});let initMusic, setMusicEnabled, setMusicPaused, updateMusic, unlockMusic, pumpMusic;__bind('js/music.js',m=>{initMusic=m.initMusic;setMusicEnabled=m.setMusicEnabled;setMusicPaused=m.setMusicPaused;updateMusic=m.updateMusic;unlockMusic=m.unlockMusic;pumpMusic=m.pumpMusic;});const inside=(p,b)=>p.x>=b.x&&p.x<=b.x+b.w&&p.y>=b.y&&p.y<=b.y+b.h
 const number=value=>value.toLocaleString()
 const battleAmmo=GOODS.filter(item=>item.category==='ammo')
 function drawGrenadeBurst(c,f){
@@ -335,7 +335,7 @@ function baseDisplayForces(s){
   const home=raidSite(s.baseVillageId)
   if(!home)return {...baseForces(s),garrisonCount:0}
   const defenders=raidDefenders(s,home),counts=new Map(defenders.map(unit=>[unit.id,unit.troops]))
-  const garrison=villageUnits(s,home.id),garrisonIds=new Set(garrison.map(unit=>unit.id))
+  const garrison=home.type==='village'?villageUnits(s,home.id):regionUnits(s,home.id),garrisonIds=new Set(garrison.map(unit=>unit.id))
   const otherUnits=formationRoots(s).filter(unit=>counts.has(unit.id)&&!garrisonIds.has(unit.id))
   return {
     units:[...garrison,...otherUnits],garrisonCount:garrison.length,
@@ -1227,20 +1227,25 @@ class Game {
   drawMapMarches(){
     const c=this.ctx,view=this.mapView
     for(const order of this.save.marchingOrders||[]){
-      const point=marchPosition(order),target=marchTarget(order)
+      const positions=marchUnitPositions(order),lead=positions[0]||marchPosition(order),target=marchTarget(order)
       const eta=Math.ceil((routeLength(order.route)-order.travelled)/(MARCH_SPEED*hungerStatus(this.save).speedMultiplier))
-      order.unitIds.forEach((id,i)=>{
-        const unit=this.save.formations.find(u=>u.id===id);if(!unit)return
-        const p=mapToScreen(this.mapCamera,{x:point.x+(i%3-(Math.min(3,order.unitIds.length)-1)/2)*100,y:point.y+Math.floor(i/3)*130})
-        if(p.x<view.x-100||p.x>view.x+view.w+100||p.y<view.y-80||p.y>view.y+view.h+80)return
-        c.save();c.translate(p.x,p.y);c.scale(mapMarkerScale(this.mapCamera),mapMarkerScale(this.mapCamera))
+      const scale=mapMarkerScale(this.mapCamera)
+      // 按选择顺序沿道路纵队行军，从队尾往队首绘制确保先头部队压在最上方。
+      for(let i=positions.length-1;i>=0;i--){
+        const entry=positions[i],unit=this.save.formations.find(u=>u.id===entry.unitId)
+        if(!unit)continue
+        const p=mapToScreen(this.mapCamera,entry)
+        if(p.x<view.x-100||p.x>view.x+view.w+100||p.y<view.y-80||p.y>view.y+view.h+80)continue
+        c.save();c.translate(p.x,p.y);c.scale(scale,scale)
         this.drawTacticalUnit({x:0,y:0,hp:unit.troops,maxHp:unit.troops,name:unitName(unit)},false,false)
         c.restore()
-      })
-      const label=mapToScreen(this.mapCamera,{x:point.x,y:point.y+Math.floor((order.unitIds.length-1)/3)*130})
-      c.save();c.translate(label.x,label.y);c.scale(mapMarkerScale(this.mapCamera),mapMarkerScale(this.mapCamera))
+      }
+      const trail=positions[1]
+      const labelOffsetY=trail&&lead.y<trail.y-12?-44:47
+      const label=mapToScreen(this.mapCamera,lead)
+      c.save();c.translate(label.x,label.y);c.scale(scale,scale)
       const status=order.waitForAll?'抵达 · 等待集结':'抵达 · 等待交战'
-      text(c,order.status==='awaiting-battle'?status:`→ ${target.name} · ${eta}秒`,0,47,11,C.gold,600,'center');c.restore()
+      text(c,order.status==='awaiting-battle'?status:`→ ${target.name} · ${eta}秒`,0,labelOffsetY,11,C.gold,600,'center');c.restore()
     }
     for(const task of farmTasks(this.save)){
       if(!task.phase)continue
@@ -1293,8 +1298,11 @@ class Game {
     const pagerY=cityArmory?543:555
     if(pages>1){this.button('region-prev',312,pagerY,110,29,'上一页',()=>{this.regionPage=Math.max(0,this.regionPage-1)},'light');text(c,`${this.regionPage+1}/${pages}`,465,pagerY+15,15,C.muted);this.button('region-next',520,pagerY,110,29,'下一页',()=>{this.regionPage=Math.min(pages-1,this.regionPage+1)},'light')}
     if(cityArmory)this.drawArmoryActions(site.id,'region',576,34)
-    this.button('region-back',312,615,230,42,'返回大地图',()=>this.openWorldMap(),'light')
-    this.button('region-dispatch',565,615,560,42,enemy?'选择部队 · 进攻占领':units.length?'增派驻防部队':'选择部队 · 进驻占领',()=>this.openRegionDeployment(site.id),'accent')
+    const isCurrentBase=s.baseVillageId===site.id
+    const canRelocateHere=!enemy&&s.baseVillageId!=null&&!isCurrentBase
+    this.button('region-back',312,615,230,42,isCurrentBase?'返回根据地':'返回大地图',()=>isCurrentBase?this.open('base'):this.openWorldMap(),'light')
+    this.button('region-dispatch',565,615,canRelocateHere?320:560,42,enemy?'选择部队 · 进攻占领':units.length?'增派驻防部队':'选择部队 · 进驻占领',()=>this.openRegionDeployment(site.id),'accent')
+    if(canRelocateHere)this.button('region-relocate-base',905,615,220,42,'设为根据地中心',()=>this.openBaseRelocation(site.id),'accent')
   }
   drawGathering(){
     const c=this.ctx,s=this.save,id=this.regionId,tasks=s.gatheringTasks[id]||{},options=gatheringOptions(mapRegion(id)),material=this.gatherMaterial||options[0].id
@@ -1340,7 +1348,7 @@ class Game {
     const c=this.ctx,v=this.mapView,s=this.save,picking=this.choosingBase||this.relocatingBase||this.relocatingArmory,home=this.choosingBase?null:mapBase(s)
     this.mapCamera||=picking?fitCamera({}):createCamera(home)
     const selection=mapLocation(this.mapSelected,s)
-    const selected=this.relocatingArmory?(isArmorySite(this.mapSelected)?selection:null):picking?mapVillage(this.mapSelected):[home.villageId,home.roadId].includes(selection.id)?home:selection
+    const selected=this.relocatingArmory?(isArmorySite(this.mapSelected)?selection:null):picking?mapBaseSite(this.mapSelected):[home.villageId,home.roadId].includes(selection.id)?home:selection
     if(!picking)this.mapSelected=selected.id
     const camera=this.mapCamera,sites=[...MAP_LOCAL_VILLAGES,...MAP_REGIONS]
     const raids=s.raidAlerts.map(alert=>({alert,march:raidMarch(alert)}))
@@ -1401,7 +1409,7 @@ class Game {
       const cityDefenders=isCity&&hasFacility?new Map(raidDefenders(s,site).map(unit=>[unit.id,unit.troops])):null
       const localTroops=unit=>cityDefenders?.get(unit.id)??availableWorkforce(s,unit.id)
       const flagBottom=overview?-28:isBase?-43:isCity?-30:-24,flagHeight=overview?48:hasFacility?74:44
-      const canChoose=this.relocatingArmory?(isBase||isVillageSite||isCity)&&!armoryTransferError(s,siteVillageId,this.armoryTransferFrom):picking&&isVillageSite&&(this.relocatingBase?!baseRelocationError(s,siteVillageId):owner!=='enemy')
+      const canChoose=this.relocatingArmory?(isBase||isVillageSite||isCity)&&!armoryTransferError(s,siteVillageId,this.armoryTransferFrom):picking&&(this.relocatingBase?!baseRelocationError(s,siteVillageId):owner!=='enemy')
       const rows=[],color=isBase?C.red:style.color
       const add=(value,tint=C.ink)=>rows.push({value,tint})
       if(isBase){
@@ -1507,13 +1515,14 @@ class Game {
   drawBaseSelection(selected){
     const c=this.ctx,relocating=this.relocatingBase
     crest(c,67,51);title(c,relocating?'迁移根据地中心':'选择根据地中心',126,39,34)
-    text(c,relocating?`当前根据地 ${mapBase(this.save).name} · 点击地图上的安全村庄选择新址。`:'点选金色村庄，确认后建立你的根据地。',127,78,17,C.muted)
+    text(c,relocating?`当前根据地 ${mapBase(this.save).name} · 点击地图上任意无敌军据点选择新址。`:'点选任意无敌军据点，确认后建立你的根据地。',127,78,17,C.muted)
     if(!relocating){title(c,'指挥前线',1190,45,38);text(c,'战  区  部  署',1194,79,14,C.gold,600)}
     if(relocating)this.button('map-base-cancel',1190,26,200,46,'取消迁移',()=>{this.openWorldMap();this.mapSelected='base';this.open('base')},'light')
-    text(c,selected?selected.name:'请选择一个村庄',44,729,25,C.ink,700)
-    if(!selected)text(c,'可放大查看村庄名称和周边地形',44,767,17,C.muted)
+    text(c,selected?selected.name:'请选择一个据点',44,729,25,C.ink,700)
+    if(!selected)text(c,'可放大查看据点名称和周边地形',44,767,17,C.muted)
     if(selected){
-      text(c,`${populationRule(selected.id).name} · 村民 ${number(villagePopulation(this.save,selected.id))} 人`,44,762,16,C.muted)
+      const detail=isVillage(selected.id)?`${populationRule(selected.id).name} · 村民 ${number(villagePopulation(this.save,selected.id))} 人`:selected.type==='city'?`城池 · 城内人口 ${number(villagePopulation(this.save,selected.id))} 人`:`${REGION_KINDS[selected.type]} · ${selected.direction}`
+      text(c,detail,44,762,16,C.muted)
       const error=relocating?baseRelocationError(this.save,selected.id):''
       if(error)text(c,error,1090,729,16,C.gold)
       else this.button('map-base-confirm',1090,723,300,52,relocating?'确认迁移根据地':'确认根据地 · 开始游戏',()=>relocating?this.confirmBaseRelocation():this.confirmStartingBase(),'accent')
@@ -1779,9 +1788,11 @@ class Game {
     const bgLeft=arena.expanded?arena.x:cam.zoom<.999?0:left
     const bgWidth=arena.expanded?arena.w:cam.zoom<.999?1440:width
     battleGround(c,bgLeft,bgWidth,b.terrain,b.siege,arena,b.covers)
-    const field=b.covers?.[0]?.field,actor=field&&b.selectedUnit
-    const atCover=actor&&coverAt(b.covers,actor.x,actor.y)
-    const destination=actor?.target&&coverAt(b.covers,actor.target.x,actor.target.y)
+    const field=b.covers?.[0]?.field,hasTacticalCovers=field||!!b.siege
+    const tacticalCovers=b.siege?[...(b.covers||[]),...(b.siege.buildings||[])]:b.covers
+    const actor=hasTacticalCovers&&b.selectedUnit
+    const atCover=actor&&coverAt(tacticalCovers,actor.x,actor.y)
+    const destination=actor?.target&&coverAt(tacticalCovers,actor.target.x,actor.target.y)
     const shelter=destination||atCover
     if(shelter){
       const {x,y,w,h,pad}=shelter
@@ -1789,6 +1800,7 @@ class Game {
       c.strokeRect(x-w/2-pad,y-h/2-pad,w+pad*2,h+pad*2);c.restore()
     }
     if(!b.covers)for(let i=0;i<14;i++){const x=(i*337+90)%1440,y=140+(i*191)%480;box(c,x,y,38,16,'#536047',2);line(c,x+8,y+5,x+28,y+5,'#748266',2)}
+    else if(b.siege)siegeCovers(c,b.covers)
     else if(!field)for(const cover of b.covers)coverArt(c,cover)
     if(!b.units){c.save();c.setLineDash([5,6]);c.strokeStyle='#5a7d4d';c.beginPath();c.arc(b.target.x,b.target.y,28,0,Math.PI*2);c.stroke();c.setLineDash([]);c.restore()}
     if(b.artillery>4.65&&this.save.settings.effects)box(c,arena.x,arena.y,arena.w,arena.h,'rgba(255,228,169,.5)')
@@ -1819,6 +1831,7 @@ class Game {
       if(f.kind==='grenade'){drawGrenadeBurst(c,f);continue}
       c.save();c.globalAlpha=f.life/.4;circle(c,f.x,f.y,(1-f.life/.4)*(f.radius||25)+6,'#e7c989');c.restore()
     }
+    if(b.siege)siegeLabels(c,b.siege)
     if(arena.expanded||cam.zoom<.999){c.strokeStyle='rgba(215,206,148,.48)';c.lineWidth=2/cam.zoom;c.strokeRect(arena.x,arena.y,arena.w,arena.h)}
     c.restore()
     box(c,left,0,width,116,C.paper);line(c,left,115,right,115,C.gold);title(c,b.regionName?b.regionName+(b.raidId?' · 驻地防守':b.siege?' · 攻城战':' · 争夺战'):MODES.find(m=>m.id===b.mode)?.name||'战斗演练',42,37,29);text(c,b.raidId?'驻军应敌':b.siege?(b.siege.breached?'城内巷战 · 肃清城墙与城内守军':'攻城阶段 · 压制城墙守军并攻破城门入城'):`第 ${b.level} 战区  /  波次 ${b.wave}${Number.isFinite(b.goal)?' / '+b.goal:''}`,42,80,16,b.siege&&!b.siege.breached?C.gold:'#bdc7b5')
@@ -1832,7 +1845,7 @@ class Game {
       const hint=b.mortarDeployed(selected)?'迫击炮已架设 · 点击下方迫击炮弹收炮后移动':b.siege&&!b.siege.breached?'敌军在城墙上居高射击 · 攻破任一城门即可入城 · 滚轮/双指缩放':canPan?'拖动战场平移 · 轻点地面移动 · 滚轮/双指缩放':'点击地面移动 · 滚轮/双指放大局部战场'
       let instructions=hint
       if(actor&&!b.mortarDeployed(actor)){
-        let protection='点盾牌贴靠掩体'
+        let protection=b.siege&&!b.siege.breached?'点盾牌贴靠掩体 · 攻破任一城门即可入城':'点盾牌贴靠掩体'
         if(shelter){
           const moving=shelter!==atCover
           protection=(moving?'前往':'')+shelter.name+' · 基础减伤 '+Math.round(shelter.reduction*100)+'%'
@@ -1850,7 +1863,8 @@ class Game {
       text(c,`敌军 ${b.enemies.length} 支 / ${b.enemies.reduce((sum,unit)=>sum+Math.ceil(unit.hp),0)} 人${wallCount?`（城墙 ${wallCount} 支）`:''} · 待入场 ${b.pending} 支`,1390,139,15,UNIT_COLORS.enemy,600,'right')
       if(b.siege?.breachNotice>0){
         box(c,495,148,450,34,'#253827ee',4,C.gold)
-        text(c,`${b.siege.breachedName||'城门'}已攻破！部队杀入城内展开巷战！`,720,165,16,'#ffe6a8',700,'center')
+        const msg=b.siege.breachReason==='opened'?`${b.siege.breachedName||'城门'}已从城内打开！城外友军可直接进城！`:`${b.siege.breachedName||'城门'}已攻破！部队杀入城内展开巷战！`
+        text(c,msg,720,165,16,'#ffe6a8',700,'center')
       }
       this.drawCampaignRoster()
     }else{
@@ -1902,12 +1916,13 @@ class Game {
     const home=mapBase(s)
     icon(c,'warehouse',720,318,72,C.gold);text(c,home.name,720,392,34,C.ink,700,'center')
     text(c,`根据地指挥中心 · 留守兵力 ${base.troops.toLocaleString()} 人`,720,436,19,C.gold,700,'center')
-    text(c,`本村驻军 ${base.garrisonCount} 支 · 其他留守 ${base.units.length-base.garrisonCount} 支 · 未编 ${number(base.unassigned)} 人`,720,474,17,C.ink,600,'center')
+    const isVillageBase=isVillage(home.villageId)
+    text(c,`${isVillageBase?'本村':'本地'}驻军 ${base.garrisonCount} 支 · 其他留守 ${base.units.length-base.garrisonCount} 支 · 未编 ${number(base.unassigned)} 人`,720,474,17,C.ink,600,'center')
     const villages=controlledVillages(s),units=villages.flatMap(v=>villageUnits(s,v.id)),troops=units.reduce((sum,u)=>sum+u.troops,0)
     text(c,'名下 '+villages.length+' 个村庄 · 驻军 '+units.length+' 支 / '+troops.toLocaleString()+' 人',720,512,18,C.olive,600,'center')
-    if(s.baseVillageId!=null)text(c,'从「管理本村驻军」可查看、转移或撤回本村的驻防部队。',720,553,15,C.muted,400,'center')
+    if(s.baseVillageId!=null)text(c,`从「${isVillageBase?'管理本村驻军':'管理驻地驻军'}」可查看、转移或撤回本地的驻防部队。`,720,553,15,C.muted,400,'center')
     this.button('base-home',312,615,192,42,'返回指挥部',()=>this.home(),'light')
-    if(s.baseVillageId!=null)this.button('base-village',519,615,192,42,'管理本村驻军',()=>this.openVillage(home.villageId),'accent')
+    if(s.baseVillageId!=null)this.button('base-village',519,615,192,42,isVillageBase?'管理本村驻军':'管理驻地驻军',()=>isVillageBase?this.openVillage(home.villageId):this.openRegion(home.roadId),'accent')
     this.button('base-map',726,615,192,42,'定位根据地',()=>{this.openWorldMap();this.mapSelected='base';focusCamera(this.mapCamera,home)},'light')
     if(s.baseVillageId!=null)this.button('base-relocate',933,615,192,42,'迁移根据地',()=>this.openBaseRelocation(),'accent')
   }
@@ -3391,7 +3406,7 @@ const MAP_SIZE ={w:mapExtent(MAP_CORE.w),h:mapExtent(MAP_CORE.h)}
 const MAP_BOUNDS ={x:(MAP_CORE.w-MAP_SIZE.w)/2,y:(MAP_CORE.h-MAP_SIZE.h)/2,...MAP_SIZE}
 const MAP_VIEW ={x:0,y:106,w:1440,h:586}
 const formerBaseVillage={id:FORMER_BASE_VILLAGE_ID,name:'禾川村',x:1600,y:950,type:'village',size:'medium',direction:'中部'}
-const baseMarker=village=>({...village,id:'base',villageId:village.id,roadId:village.regionId??village.id,type:'base',direction:'根据地中心'})
+const baseMarker=site=>({...site,id:'base',siteType:site.type,villageId:site.id,roadId:site.regionId??site.id,type:'base',direction:'根据地中心'})
 const MAP_BASE =baseMarker(formerBaseVillage)
 const mapDirection =(x,y)=>{const a=Math.atan2(y-950,x-1600)*180/Math.PI;return ['东','东南','南','西南','西','西北','北','东北'][Math.round(((a+360)%360)/45)%8]}
 const MAP_SITES =[
@@ -3422,11 +3437,14 @@ const REGION_VILLAGES =MAP_REGIONS.filter(site=>site.type==='village').map((site
   site.villageId=village.id;return village
 })
 const ALL_VILLAGES =[...MAP_LOCAL_VILLAGES,...REGION_VILLAGES]
+const BASE_SITES =[...ALL_VILLAGES,...MAP_REGIONS.filter(site=>!site.villageId)]
 const villagesById=new Map(ALL_VILLAGES.map(village=>[village.id,village]))
+const baseSitesById=new Map(BASE_SITES.flatMap(site=>site.regionId?[[site.id,site],[site.regionId,site]]:[[site.id,site]]))
 const locationsById=new Map([...MAP_REGIONS,...ALL_VILLAGES].map(site=>[site.id,site]))
-const basesByVillage=new Map(ALL_VILLAGES.map(village=>[village.id,baseMarker(village)]))
+const basesBySite=new Map(BASE_SITES.map(site=>[site.id,baseMarker(site)]))
 const mapVillage =id=>villagesById.get(id)
-const mapBase =s=>basesByVillage.get(s?.baseVillageId)||MAP_BASE
+const mapBaseSite =id=>baseSitesById.get(id)
+const mapBase =s=>basesBySite.get(s?.baseVillageId)||MAP_BASE
 const mapLocation =(id,s)=>locationsById.get(id)||mapBase(s)
 // 每个村庄只有一块田地；原六村沿用field-1/3/5/7/9/11的ID，外围村庄接续编号。
 const FIELD_CROPS=['millet','rice','corn']
@@ -3485,7 +3503,7 @@ function panCamera(camera,dx,dy){camera.x-=dx/camera.zoom;camera.y-=dy/camera.zo
 function fitCamera(camera){return Object.assign(camera,{x:MAP_BOUNDS.x+MAP_SIZE.w/2,y:MAP_BOUNDS.y+MAP_SIZE.h/2,zoom:fitZoom(cameraView(camera))})}
 function focusCamera(camera,site){return constrainCamera(Object.assign(camera,{x:site.x,y:site.y,zoom:Math.max(.65,camera.zoom)}))}
 
-__exp.MAP_CORE=MAP_CORE;__exp.MAP_EXPANSION=MAP_EXPANSION;__exp.MAP_SIZE=MAP_SIZE;__exp.MAP_BOUNDS=MAP_BOUNDS;__exp.MAP_VIEW=MAP_VIEW;__exp.MAP_BASE=MAP_BASE;__exp.mapDirection=mapDirection;__exp.MAP_SITES=MAP_SITES;__exp.REGION_ZOOM=REGION_ZOOM;__exp.REGION_KINDS=REGION_KINDS;__exp.MAP_TERRAIN_STYLES=MAP_TERRAIN_STYLES;__exp.MAP_FLAG_COLORS=MAP_FLAG_COLORS;__exp.MAP_CITIES=MAP_CITIES;__exp.MAP_REGIONS=MAP_REGIONS;__exp.MAP_LOCAL_VILLAGES=MAP_LOCAL_VILLAGES;__exp.OCCUPIABLE_SITES=OCCUPIABLE_SITES;__exp.mapRegion=mapRegion;__exp.REGION_VILLAGES=REGION_VILLAGES;__exp.ALL_VILLAGES=ALL_VILLAGES;__exp.mapVillage=mapVillage;__exp.mapBase=mapBase;__exp.mapLocation=mapLocation;__exp.MAP_FIELDS=MAP_FIELDS;__exp.mapField=mapField;__exp.MAP_TRAILS=MAP_TRAILS;__exp.MAP_ROADS=MAP_ROADS;__exp.MAP_REGION_ROADS=MAP_REGION_ROADS;__exp.mapMarkerScale=mapMarkerScale;__exp.MIN_ZOOM=MIN_ZOOM;__exp.MAX_ZOOM=MAX_ZOOM;__exp.constrainCamera=constrainCamera;__exp.createCamera=createCamera;__exp.mapToScreen=mapToScreen;__exp.screenToMap=screenToMap;__exp.anchorCamera=anchorCamera;__exp.zoomCamera=zoomCamera;__exp.panCamera=panCamera;__exp.fitCamera=fitCamera;__exp.focusCamera=focusCamera;__exp.FORMER_BASE_VILLAGE_ID=FORMER_BASE_VILLAGE_ID;
+__exp.MAP_CORE=MAP_CORE;__exp.MAP_EXPANSION=MAP_EXPANSION;__exp.MAP_SIZE=MAP_SIZE;__exp.MAP_BOUNDS=MAP_BOUNDS;__exp.MAP_VIEW=MAP_VIEW;__exp.MAP_BASE=MAP_BASE;__exp.mapDirection=mapDirection;__exp.MAP_SITES=MAP_SITES;__exp.REGION_ZOOM=REGION_ZOOM;__exp.REGION_KINDS=REGION_KINDS;__exp.MAP_TERRAIN_STYLES=MAP_TERRAIN_STYLES;__exp.MAP_FLAG_COLORS=MAP_FLAG_COLORS;__exp.MAP_CITIES=MAP_CITIES;__exp.MAP_REGIONS=MAP_REGIONS;__exp.MAP_LOCAL_VILLAGES=MAP_LOCAL_VILLAGES;__exp.OCCUPIABLE_SITES=OCCUPIABLE_SITES;__exp.mapRegion=mapRegion;__exp.REGION_VILLAGES=REGION_VILLAGES;__exp.ALL_VILLAGES=ALL_VILLAGES;__exp.BASE_SITES=BASE_SITES;__exp.mapVillage=mapVillage;__exp.mapBaseSite=mapBaseSite;__exp.mapBase=mapBase;__exp.mapLocation=mapLocation;__exp.MAP_FIELDS=MAP_FIELDS;__exp.mapField=mapField;__exp.MAP_TRAILS=MAP_TRAILS;__exp.MAP_ROADS=MAP_ROADS;__exp.MAP_REGION_ROADS=MAP_REGION_ROADS;__exp.mapMarkerScale=mapMarkerScale;__exp.MIN_ZOOM=MIN_ZOOM;__exp.MAX_ZOOM=MAX_ZOOM;__exp.constrainCamera=constrainCamera;__exp.createCamera=createCamera;__exp.mapToScreen=mapToScreen;__exp.screenToMap=screenToMap;__exp.anchorCamera=anchorCamera;__exp.zoomCamera=zoomCamera;__exp.panCamera=panCamera;__exp.fitCamera=fitCamera;__exp.focusCamera=focusCamera;__exp.FORMER_BASE_VILLAGE_ID=FORMER_BASE_VILLAGE_ID;
 };
 __mods["js/map-layout.js"]=function(__exp,__req,__bind){
 // 自动生成的混乱布局（噪波式随机，固定种子），坐标为地图单位。
@@ -4224,21 +4242,310 @@ const FIELD_STRUCTURES ={
   river:[[1190,690],[1230,545],[2034,1220],[2210,1130]].map(([x,y])=>({x,y,w:122,h:82})),
   mountain:[{x:1690,y:748,w:125,h:78}]
 }
+const randRange=(r,min,max)=>min+r()*(max-min)
+const randInt=(r,min,max)=>Math.round(randRange(r,min,max))
+const pickOne=(r,arr)=>arr[Math.floor(r()*arr.length)]
+const shuffle=(r,arr)=>{
+  const out=[...arr]
+  for(let i=out.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[out[i],out[j]]=[out[j],out[i]]}
+  return out
+}
+const layoutCache=new Map()
+
+// 真正的全场景程序化随机据点生成器：连建筑/院落、农田、道路、村心老井/林间空地/山脊/河湾与三桥都随据点种子整体打乱重组，绝不千篇一律。
+function fieldLayoutFor(terrain,seed='field'){
+  const key=`${terrain}:${seed}`
+  if(layoutCache.has(key))return layoutCache.get(key)
+  const r=seeded(key+':proc-v2')
+  const flipX=r()>.5,flipY=r()>.5
+  const variant={seed:String(seed),flipX,flipY,shiftY:0,noiseOffset:Math.floor(r()*10000)}
+  let layout
+
+  if(terrain==='village'){
+    // 1) 随机村心井台广场位置（不再固定在正中央）
+    const wellX=randInt(r,1240,2160),wellY=randInt(r,540,1160)
+    const structures=[{x:wellX,y:wellY,w:124,h:168}]
+    const placed=[]
+    const overlaps=(x,y,w,h,pad=20,extra=16)=>{
+      if(x-w/2<620||x+w/2>2780||y-h/2<165||y+h/2>1535)return true
+      if(structures.some(s=>Math.abs(x-s.x)<(w+s.w)/2+pad+extra+14&&Math.abs(y-s.y)<(h+s.h)/2+pad+extra+14))return true
+      return placed.some(q=>Math.abs(x-q.x)<(w+q.w)/2+pad+q.pad+extra&&Math.abs(y-q.y)<(h+q.h)/2+pad+q.pad+extra)
+    }
+    const addCover=(type,name,label,x,y,w,h)=>{
+      const spec=COVER_BY_ID.get(type)
+      placed.push({id:'cover-'+(placed.length+1),type,name,label,field:true,variant,solid:type!=='bush'&&type!=='reeds',
+        x,y,w,h,pad:20,reduction:spec.reduction})
+    }
+    // 2) 选择一种村庄聚落格局（横向街村 / 斜向带状村 / 东西双聚落 / 环心散落村），彻底打乱全部房屋排布！
+    const pattern=Math.floor(r()*4)
+    const sampleHouseZone=()=>{
+      if(pattern===0)return [randInt(r,760,2640),randInt(r,260,1440)]
+      if(pattern===1){
+        const t=r(),x=Math.round(780+t*1840),baseY=flipY?1320-t*940:380+t*940
+        return [x,Math.max(250,Math.min(1450,Math.round(baseY+(r()*2-1)*380)))]
+      }
+      if(pattern===2){
+        const east=r()>.48
+        return [east?randInt(r,1780,2640):randInt(r,740,1520),randInt(r,240,1460)]
+      }
+      const angle=r()*Math.PI*2,dist=randRange(r,260,820)
+      return [Math.max(740,Math.min(2660,Math.round(wellX+Math.cos(angle)*dist))),
+        Math.max(240,Math.min(1460,Math.round(wellY+Math.sin(angle)*dist*.72)))]
+    }
+    // 5 座有名大院（祠堂、粮仓、东大院、西厢院、南院）全部随机散落排布
+    const namedHouses=shuffle(r,[
+      ['祠堂',360,226],['粮仓',312,212],['东大院',296,204],['西厢院',296,204],['南院',310,210]
+    ])
+    for(const [label,w,h] of namedHouses){
+      for(let attempt=0;attempt<240;attempt++){
+        const [x,y]=attempt<160?sampleHouseZone():[randInt(r,740,2660),randInt(r,240,1460)]
+        if(overlaps(x,y,w,h,20,18))continue
+        addCover('house',label,label,x,y,w,h);break
+      }
+    }
+    // 再增加 7 座普通村民瓦房/农舍，使每个村庄拥有 11~12 座房屋建筑，真实巷战感拉满！
+    const folkNames=['民居','农舍','青瓦房','乡绅宅','村东院','村西屋','老宅','杂院']
+    for(let i=0;i<7;i++){
+      const w=randInt(r,190,238),h=randInt(r,132,162)
+      for(let attempt=0;attempt<180;attempt++){
+        const [x,y]=attempt<120?sampleHouseZone():[randInt(r,720,2680),randInt(r,230,1470)]
+        if(overlaps(x,y,w,h,20,18))continue
+        addCover('house',folkNames[i%folkNames.length],undefined,x,y,w,h);break
+      }
+    }
+    // 保证至少 2 处残墙（满足绕墙/隔墙战术需求）+ 其余次要掩体（草垛、木箱、篱笆、残墙），总计 24 处掩体
+    const requiredSec=[['wall',164,46],['wall',170,46],['haystack',164,110],['crate',110,80],['fence',176,50]]
+    const secPool=[['wall',166,46],['haystack',166,112],['crate',110,80],['fence',176,52]]
+    const secSpecs=[...requiredSec,...Array.from({length:7},()=>pickOne(r,secPool))]
+    for(const [type,w,h] of secSpecs){
+      for(let attempt=0;attempt<200;attempt++){
+        const x=randInt(r,660,2740),y=randInt(r,200,1500)
+        if(overlaps(x,y,w,h,20,18))continue
+        const spec=COVER_BY_ID.get(type)
+        addCover(type,spec.name,undefined,x,y,w,h);break
+      }
+    }
+    // 3) 程序化随机村道：主路穿过随机老井，再由 2~3 条随机蜿蜒村巷贯穿南北与民居群
+    const entryY=randInt(r,540,1160),exitY=randInt(r,540,1160)
+    const roads=[
+      {w:92,pts:[[-40,entryY],[460,randInt(r,660,1040)],[Math.round((460+wellX)/2),randInt(r,wellY-160,wellY+160)],[wellX,wellY+36],[Math.round((wellX+2920)/2),randInt(r,wellY-160,wellY+160)],[2940,randInt(r,660,1040)],[3450,exitY]]},
+      {w:52,pts:[[randInt(r,1100,2300),-40],[wellX+randInt(r,-140,140),Math.max(260,wellY-340)],[wellX,wellY+36],[wellX+randInt(r,-160,160),Math.min(1440,wellY+340)],[randInt(r,1100,2300),1740]]},
+      {w:44,pts:[[340,randInt(r,720,980)],[randInt(r,740,1180),randInt(r,340,680)],[randInt(r,1420,2060),randInt(r,280,640)],[randInt(r,2340,2820),randInt(r,380,760)],[3120,randInt(r,680,1000)]]},
+      {w:44,pts:[[360,randInt(r,740,1000)],[randInt(r,740,1180),randInt(r,1020,1360)],[randInt(r,1420,2060),randInt(r,1060,1420)],[randInt(r,2340,2820),randInt(r,960,1340)],[3100,randInt(r,700,1020)]]},
+    ]
+    // 4) 程序化随机农田块（彻底打乱位置、大小与倾角，铺在建筑与广场之外的所有空地！）
+    const paddies=[]
+    const paddyClear=(px,py,pw,ph)=>{
+      const cx=px+pw/2,cy=py+ph/2
+      if(Math.hypot(cx-wellX,cy-wellY)<Math.max(pw,ph)/2+210)return false
+      if(placed.some(c=>Math.abs(cx-c.x)<(pw+c.w)/2+36&&Math.abs(cy-c.y)<(ph+c.h)/2+36))return false
+      if(paddies.some(p=>Math.abs(cx-(p[0]+p[2]/2))<(pw+p[2])/2+24&&Math.abs(cy-(p[1]+p[3]/2))<(ph+p[3])/2+24))return false
+      return true
+    }
+    for(let attempt=0;attempt<420&&paddies.length<13;attempt++){
+      const pw=randInt(r,360,640),ph=randInt(r,210,390)
+      const px=randInt(r,-60,3460-pw),py=randInt(r,-60,1760-ph)
+      if(!paddyClear(px,py,pw,ph))continue
+      paddies.push([px,py,pw,ph,Number(((r()*2-1)*.18).toFixed(3)),ph>300?3:2])
+    }
+    // 5) 程序化随机村树丛（避开房屋与老井）
+    const copses=[]
+    for(let attempt=0;attempt<220&&copses.length<16;attempt++){
+      const tx=randInt(r,140,3260),ty=randInt(r,120,1580)
+      if(Math.hypot(tx-wellX,ty-wellY)<200)continue
+      if(placed.some(c=>Math.abs(tx-c.x)<c.w/2+86&&Math.abs(ty-c.y)<c.h/2+86))continue
+      if(copses.some(([ox,oy])=>Math.hypot(tx-ox,ty-oy)<210))continue
+      copses.push([tx,ty,randInt(r,64,96),randInt(r,48,72),randInt(r,5,8),randInt(r,72,96)])
+    }
+    layout={terrain,variant,covers:placed,structures,bridges:null,village:{wellX,wellY,roads,paddies,copses}}
+  }else if(terrain==='forest'){
+    const clearX=randInt(r,1360,2040),clearY=randInt(r,580,1120)
+    const structures=[
+      {x:clearX-randInt(r,155,215),y:clearY-randInt(r,105,155),w:138,h:84},
+      {x:clearX+randInt(r,110,185),y:clearY-randInt(r,115,165),w:138,h:84},
+      {x:clearX+randInt(r,-40,95),y:clearY+randInt(r,140,195),w:138,h:84},
+    ]
+    const placed=[]
+    const overlaps=(x,y,w,h,pad=20,extra=16)=>{
+      if(x-w/2<600||x+w/2>2820||y-h/2<160||y+h/2>1540)return true
+      if(structures.some(s=>Math.abs(x-s.x)<(w+s.w)/2+pad+extra+14&&Math.abs(y-s.y)<(h+s.h)/2+pad+extra+14))return true
+      return placed.some(q=>Math.abs(x-q.x)<(w+q.w)/2+pad+q.pad+extra&&Math.abs(y-q.y)<(h+q.h)/2+pad+q.pad+extra)
+    }
+    const addCover=(type,name,label,x,y,w,h)=>{
+      const spec=COVER_BY_ID.get(type)
+      placed.push({id:'cover-'+(placed.length+1),type,name,label,field:true,variant,solid:type!=='bush'&&type!=='reeds',
+        x,y,w,h,pad:20,reduction:spec.reduction})
+    }
+    // 核心地标：伐木场紧靠林间空地，其余三大林地标全图随机排布
+    const forestLandmarks=[
+      ['log','伐木场',248,104,clearX,clearY],
+      ['tree','西林哨',212,174,randInt(r,780,1450),randInt(r,280,1420)],
+      ['tree','东林哨',212,174,randInt(r,1950,2640),randInt(r,280,1420)],
+      ['tree','古树林',252,190,randInt(r,1050,2350),randInt(r,280,1420)],
+    ]
+    for(const [type,label,w,h,gx,gy] of forestLandmarks){
+      let ok=false
+      for(let a=0;a<200;a++){
+        const x=a===0?gx:a<80?Math.max(700,Math.min(2700,gx+randInt(r,-260,260))):randInt(r,720,2680)
+        const y=a===0?gy:a<80?Math.max(250,Math.min(1450,gy+randInt(r,-220,220))):randInt(r,250,1450)
+        if(overlaps(x,y,w,h,20,18))continue
+        addCover(type,label,label,x,y,w,h);ok=true;break
+      }
+      if(!ok)addCover(type,label,label,gx,gy,w,h)
+    }
+    const pool=[['tree',202,168],['log',190,88],['stump',126,100],['bush',178,104]]
+    const required=[['log',192,88],['tree',200,168],['stump',126,100],['bush',178,104]]
+    for(const [type,w,h] of [...required,...Array.from({length:14},()=>pickOne(r,pool))]){
+      for(let a=0;a<200;a++){
+        const x=randInt(r,640,2760),y=randInt(r,200,1500)
+        if(overlaps(x,y,w,h,20,16))continue
+        const spec=COVER_BY_ID.get(type)
+        addCover(type,spec.name,undefined,x,y,w,h);break
+      }
+    }
+    const roads=[
+      {w:75,pts:[[-60,randInt(r,520,1160)],[560,randInt(r,620,1080)],[Math.round((560+clearX)/2),randInt(r,480,1220)],[clearX,clearY],[Math.round((clearX+2840)/2),randInt(r,480,1220)],[3500,randInt(r,520,1160)]]},
+      {w:44,pts:[[390,randInt(r,680,1040)],[randInt(r,840,1260),randInt(r,960,1340)],[clearX,clearY],[randInt(r,2140,2600),randInt(r,380,740)],[3060,randInt(r,660,1040)]]},
+      {w:36,pts:[[randInt(r,1080,2240),20],[clearX+randInt(r,-180,180),Math.max(280,clearY-320)],[clearX,clearY],[clearX+randInt(r,-180,180),Math.min(1420,clearY+320)],[randInt(r,1080,2240),1760]]},
+    ]
+    const groves=[]
+    for(let a=0;a<160&&groves.length<12;a++){
+      const gx=randInt(r,240,3160),gy=randInt(r,260,1440)
+      if(Math.hypot(gx-clearX,gy-clearY)<340)continue
+      if(groves.some(([ox,oy])=>Math.hypot(gx-ox,gy-oy)<380))continue
+      groves.push([gx,gy,randInt(r,190,420),randInt(r,130,220)])
+    }
+    layout={terrain,variant,covers:placed,structures,bridges:null,forest:{clearX,clearY,roads,groves}}
+  }else if(terrain==='mountain'){
+    const passX=randInt(r,1380,2020),passY=randInt(r,600,1100)
+    const structures=[{x:passX,y:passY-60,w:125,h:78}]
+    const placed=[]
+    const overlaps=(x,y,w,h,pad=20,extra=16)=>{
+      if(x-w/2<600||x+w/2>2820||y-h/2<160||y+h/2>1540)return true
+      if(structures.some(s=>Math.abs(x-s.x)<(w+s.w)/2+pad+extra+14&&Math.abs(y-s.y)<(h+s.h)/2+pad+extra+14))return true
+      return placed.some(q=>Math.abs(x-q.x)<(w+q.w)/2+pad+q.pad+extra&&Math.abs(y-q.y)<(h+q.h)/2+pad+q.pad+extra)
+    }
+    const addCover=(type,name,label,x,y,w,h)=>{
+      const spec=COVER_BY_ID.get(type)
+      placed.push({id:'cover-'+(placed.length+1),type,name,label,field:true,variant,solid:type!=='bush'&&type!=='reeds',
+        x,y,w,h,pad:20,reduction:spec.reduction})
+    }
+    // 山口哨卡固定与哨亭屋顶绑定，其余地标全图随机排布
+    addCover('ridge','山口哨卡','山口哨卡',passX,passY,252,91)
+    const mtnLandmarks=[
+      ['boulder','鹰嘴岩',286,174],['boulder','断崖',304,192],
+      ['ridge','北坡石垒',202,80],['ridge','南坡石垒',208,80],
+    ]
+    for(const [type,label,w,h] of mtnLandmarks){
+      for(let a=0;a<220;a++){
+        const x=randInt(r,740,2640),y=label.startsWith('北')?randInt(r,260,640):label.startsWith('南')?randInt(r,1060,1440):randInt(r,280,1420)
+        if(overlaps(x,y,w,h,20,18))continue
+        addCover(type,label,label,x,y,w,h);break
+      }
+    }
+    const pool=[['boulder',232,158],['ridge',192,78],['rock',148,98],['bush',166,94]]
+    const required=[['boulder',236,158],['ridge',190,78],['rock',148,98],['bush',166,94]]
+    for(const [type,w,h] of [...required,...Array.from({length:13},()=>pickOne(r,pool))]){
+      for(let a=0;a<200;a++){
+        const x=randInt(r,640,2760),y=randInt(r,200,1500)
+        if(overlaps(x,y,w,h,20,16))continue
+        const spec=COVER_BY_ID.get(type)
+        addCover(type,spec.name,undefined,x,y,w,h);break
+      }
+    }
+    const ridges=[
+      [randInt(r,280,620),randInt(r,80,260),randInt(r,540,740),randInt(r,340,460)],
+      [randInt(r,1420,1980),randInt(r,10,120),randInt(r,620,820),randInt(r,260,360)],
+      [randInt(r,2680,3080),randInt(r,60,240),randInt(r,580,760),randInt(r,340,440)],
+      [randInt(r,280,620),randInt(r,1460,1680),randInt(r,540,740),randInt(r,320,440)],
+      [randInt(r,1400,2020),randInt(r,1580,1740),randInt(r,640,820),randInt(r,280,380)],
+      [randInt(r,2700,3080),randInt(r,1460,1660),randInt(r,620,840),randInt(r,300,400)],
+    ]
+    const roads=[
+      {w:82,pts:[[-50,randInt(r,640,1060)],[440,randInt(r,720,1040)],[Math.round((440+passX)/2),randInt(r,620,1080)],[passX,passY],[Math.round((passX+2920)/2),randInt(r,620,1080)],[3470,randInt(r,620,1080)]]},
+      {w:38,pts:[[425,randInt(r,760,1020)],[randInt(r,820,1220),randInt(r,380,660)],[passX,Math.max(300,passY-320)],[randInt(r,2220,2660),randInt(r,380,680)],[3020,randInt(r,720,980)]]},
+      {w:40,pts:[[415,randInt(r,780,1040)],[randInt(r,820,1220),randInt(r,1040,1320)],[passX,Math.min(1400,passY+320)],[randInt(r,2220,2660),randInt(r,1020,1320)],[3040,randInt(r,720,980)]]},
+    ]
+    layout={terrain,variant,covers:placed,structures,bridges:null,mountain:{passX,passY,ridges,roads}}
+  }else{
+    // river: 随机三桥纵坐标（保证北/中/南三桥间距充足）、河岸屋舍与两岸掩体完全打乱
+    const b1=randInt(r,260,460),b2=randInt(r,740,940),b3=randInt(r,1220,1420)
+    const bridges=[[b1,b1+104],[b2,b2+108],[b3,b3+104]]
+    const structures=[
+      {x:randInt(r,1140,1320),y:randInt(r,480,720),w:122,h:82},
+      {x:randInt(r,1140,1340),y:randInt(r,980,1240),w:122,h:82},
+      {x:randInt(r,2020,2240),y:randInt(r,460,720),w:122,h:82},
+      {x:randInt(r,2020,2260),y:randInt(r,980,1240),w:122,h:82},
+    ]
+    const placed=[]
+    const overlaps=(x,y,w,h,pad=20,extra=16)=>{
+      if(x-w/2<600||x+w/2>2820||y-h/2<160||y+h/2>1540)return true
+      if(Math.abs(x-1700)<w/2+145)return true
+      if(Math.abs(x-1700)<w/2+265&&bridges.some(([bt,bb])=>y+h/2+pad+10>bt&&y-h/2-pad-10<bb))return true
+      if(structures.some(s=>Math.abs(x-s.x)<(w+s.w)/2+pad+extra+14&&Math.abs(y-s.y)<(h+s.h)/2+pad+extra+14))return true
+      return placed.some(q=>Math.abs(x-q.x)<(w+q.w)/2+pad+q.pad+extra&&Math.abs(y-q.y)<(h+q.h)/2+pad+q.pad+extra)
+    }
+    const addCover=(type,name,label,x,y,w,h)=>{
+      const spec=COVER_BY_ID.get(type)
+      placed.push({id:'cover-'+(placed.length+1),type,name,label,field:true,variant,solid:type!=='bush'&&type!=='reeds',
+        x,y,w,h,pad:20,reduction:spec.reduction})
+    }
+    const riverLandmarks=[
+      ['sandbag','北桥西哨',166,78,1360,Math.max(240,b1-40)],
+      ['sandbag','石桥东哨',172,76,2040,Math.min(1440,b2+180)],
+      ['boat','旧渡口',204,84,1360,Math.round((b1+b2)/2)+50],
+      ['boat','渔埠',196,86,2040,Math.round((b2+b3)/2)+50],
+    ]
+    for(const [type,label,w,h,gx,gy] of riverLandmarks){
+      for(let a=0;a<200;a++){
+        const x=a<80?Math.max(700,Math.min(2700,gx+randInt(r,-190,190))):gx<1700?randInt(r,720,1450):randInt(r,1950,2680)
+        const y=a<80?Math.max(220,Math.min(1480,gy+randInt(r,-170,170))):randInt(r,220,1480)
+        if(overlaps(x,y,w,h,20,18))continue
+        addCover(type,label,label,x,y,w,h);break
+      }
+    }
+    const pool=[['sandbag',170,76],['boat',178,82],['reeds',168,110],['rock',164,112]]
+    const required=[['sandbag',170,76],['boat',178,82],['reeds',168,110],['rock',164,112]]
+    for(const [type,w,h] of [...required,...Array.from({length:14},()=>pickOne(r,pool))]){
+      for(let a=0;a<220;a++){
+        const west=a%2===0
+        const x=west?randInt(r,650,1450):randInt(r,1950,2750),y=randInt(r,200,1500)
+        if(overlaps(x,y,w,h,20,16))continue
+        const spec=COVER_BY_ID.get(type)
+        addCover(type,spec.name,undefined,x,y,w,h);break
+      }
+    }
+    const phase=r()*Math.PI*2
+    layout={terrain,variant,covers:placed,structures,bridges,river:{phase,bridges}}
+  }
+
+  if(layoutCache.size>120)layoutCache.clear()
+  layoutCache.set(key,layout)
+  return layout
+}
+function fieldVariant(seed='field'){
+  const r=seeded(String(seed)+':variant')
+  return {seed:String(seed),flipX:r()>.5,flipY:r()>.5,shiftY:0,noiseOffset:Math.floor(r()*10000)}
+}
+function transformFieldPoint(x,y,variant,arenaW=3400,arenaH=1700){
+  if(!variant)return {x,y}
+  const nx=variant.flipX?arenaW-x:x
+  const ny=Math.max(120,Math.min(arenaH-120,(variant.flipY?arenaH-y:y)+(variant.shiftY||0)))
+  return {x:nx,y:ny}
+}
+function fieldStructuresFor(terrain,seed){
+  if(!seed||!FIELD_POSITIONS[terrain])return FIELD_STRUCTURES[terrain]||[]
+  return fieldLayoutFor(terrain,seed).structures
+}
+function riverBridgesFor(seed){
+  if(!seed)return RIVER_BRIDGES
+  return fieldLayoutFor('river',seed).bridges||RIVER_BRIDGES
+}
 function makeCovers(seed='campaign',terrain=null,arena=null){
   const pool=(TERRAIN_COVER_TYPES[terrain]||BASE_COVER_IDS).map(id=>COVER_BY_ID.get(id))
   const random=seeded(seed),covers=[]
   if(arena?.expanded){
-    const positions=FIELD_POSITIONS[terrain]
-    if(positions)return positions.map(([type,x,y,w,h,label],i)=>{
-      const spec=COVER_BY_ID.get(type)
-      // 每个点最多偏移相邻保护区间隙的一半，避免两处盾牌同时覆盖一个位置。
-      const space=Math.min(...positions.map(([,cx,cy,cw,ch],j)=>i===j?Infinity:
-        Math.max(Math.abs(x-cx)-(w+cw)/2,Math.abs(y-cy)-(h+ch)/2)-40))
-      const jitter=label?0:Math.max(0,Math.min(24,Math.floor((space-1)/2)))
-      const offset=()=>Math.round((random()*2-1)*jitter)
-      return {id:'cover-'+(i+1),type,name:label||spec.name,label,field:true,solid:type!=='bush'&&type!=='reeds',
-        x:x+offset(),y:y+offset(),w,h,pad:20,reduction:spec.reduction}
-    })
+    if(FIELD_POSITIONS[terrain])return fieldLayoutFor(terrain,seed).covers.map(c=>({...c}))
     const minX=arena.x+460,maxX=arena.x+arena.w-460,minY=arena.y+150,maxY=arena.y+arena.h-150
     const count=22,minGap=165
     for(let guard=0;guard<2800&&covers.length<count;guard++){
@@ -4260,31 +4567,194 @@ function makeCovers(seed='campaign',terrain=null,arena=null){
   }
   return covers
 }
-// 攻城战专用掩体：城外关厢攻城工事 + 城内十字街区街垒碉堡，避开城墙、护城河与城内实体建筑。
-function makeSiegeCovers(seed='city',siege,buildings=[]){
-  const random=seeded(seed+':siege'),covers=[]
-  const outerPool=['sandbag','wall','crate','house'].map(id=>COVER_BY_ID.get(id))
-  const innerPool=['bunker','barricade','wall','sandbag'].map(id=>COVER_BY_ID.get(id))
-  const hitsBuilding=(x,y,w,h)=>buildings.some(b=>Math.abs(x-b.x)<(w+b.w)/2+26&&Math.abs(y-b.y)<(h+b.h)/2+26)
-  const place=(pool,minX,maxX,minY,maxY,target,minGap=130)=>{
-    for(let guard=0;guard<1800&&covers.length<target;guard++){
-      const type=pool[Math.floor(random()*pool.length)]
-      const x=Math.round(minX+random()*(maxX-minX))
-      const y=Math.round(minY+random()*(maxY-minY))
-      if(hitsBuilding(x,y,type.w,type.h))continue
-      if(covers.some(cover=>Math.hypot(cover.x-x,cover.y-y)<minGap))continue
-      covers.push({id:`cover-${covers.length+1}`,type:type.id,name:type.name,x,y,w:type.w,h:type.h,reduction:type.reduction})
+// 城池内部四象限程序化街区建筑生成：每座城池随机组合 14~16 座风格各异的中式建筑与巷道，房子数量翻倍且布局互不雷同。
+const CITY_BUILDING_CATALOG=[
+  {kind:'hall',name:'城防县府',reduction:.45},
+  {kind:'barracks',name:'守军营房',reduction:.45},
+  {kind:'granary',name:'军械粮仓',reduction:.45},
+  {kind:'academy',name:'宗祠学堂',reduction:.40},
+  {kind:'shops',name:'临街商铺',reduction:.40},
+  {kind:'courtyard',name:'西关四合院',reduction:.40},
+  {kind:'courtyard',name:'南街民居',reduction:.40},
+  {kind:'courtyard',name:'东关院落',reduction:.40},
+  {kind:'shops',name:'济世药铺',reduction:.40},
+  {kind:'shops',name:'聚福茶楼',reduction:.40},
+  {kind:'granary',name:'东市货栈',reduction:.45},
+  {kind:'courtyard',name:'城北民宅',reduction:.40},
+  {kind:'shops',name:'绸缎商行',reduction:.40},
+  {kind:'barracks',name:'守备衙门',reduction:.45},
+  {kind:'courtyard',name:'城南杂院',reduction:.40},
+  {kind:'academy',name:'文昌书院',reduction:.40},
+]
+function makeSiegeBuildings(seed='city',siege){
+  const r=seeded(String(seed)+':city-blocks')
+  const {innerLeft:il,innerRight:ir,innerTop:it,innerBottom:ib,cx,cy}=siege
+  // 留出四面顺城街（宽 62px）与十字主街（宽 132px），将四个象限各自随机切分为 3~4 座建筑与贯通小巷（全城 12~16 座建筑）。
+  const padWall=62,halfMain=66
+  const quadrants=[
+    {id:'nw',x1:il+padWall,x2:cx-halfMain,y1:it+padWall,y2:cy-halfMain},
+    {id:'ne',x1:cx+halfMain,x2:ir-padWall,y1:it+padWall,y2:cy-halfMain},
+    {id:'sw',x1:il+padWall,x2:cx-halfMain,y1:cy+halfMain,y2:ib-padWall},
+    {id:'se',x1:cx+halfMain,x2:ir-padWall,y1:cy+halfMain,y2:ib-padWall},
+  ]
+  const catalog=shuffle(r,CITY_BUILDING_CATALOG)
+  let ci=0
+  const nextMeta=()=>catalog[ci++%catalog.length]
+  const buildings=[]
+  const pushRect=(qId,idx,x1,y1,x2,y2)=>{
+    const w=Math.round(x2-x1),h=Math.round(y2-y1)
+    if(w<86||h<74)return
+    const meta=nextMeta()
+    buildings.push({id:`b-${qId}-${idx}`,...meta,x:Math.round((x1+x2)/2),y:Math.round((y1+y2)/2),w,h,pad:22})
+  }
+  const alley=46
+  for(const q of quadrants){
+    const W=q.x2-q.x1,H=q.y2-q.y1
+    const mode=Math.floor(r()*4)
+    if(mode===0){
+      // 3 列错落排布（3 座中大型院落 + 两条南北穿巷）
+      const w1=Math.round((W-alley*2)*randRange(r,.30,.37)),w2=Math.round((W-alley*2)*randRange(r,.30,.36))
+      const xA=q.x1+w1,xB=xA+alley+w2
+      pushRect(q.id,1,q.x1,q.y1,xA,q.y2)
+      pushRect(q.id,2,xA+alley,q.y1+randInt(r,0,14),xB,q.y2-randInt(r,0,14))
+      pushRect(q.id,3,xB+alley,q.y1,q.x2,q.y2)
+    }else if(mode===1){
+      // 2×2 密集街坊（4 座紧凑中式坊屋 + 十字小巷）
+      const splitX=q.x1+Math.round((W-alley)*randRange(r,.44,.56))
+      const splitY=q.y1+Math.round((H-alley)*randRange(r,.46,.54))
+      pushRect(q.id,1,q.x1,q.y1,splitX,splitY)
+      pushRect(q.id,2,splitX+alley,q.y1,q.x2,splitY)
+      pushRect(q.id,3,q.x1,splitY+alley,splitX,q.y2)
+      pushRect(q.id,4,splitX+alley,splitY+alley,q.x2,q.y2)
+    }else if(mode===2){
+      // 一大配二小（左侧大院 + 右侧上下两座商铺/民居）
+      const splitX=q.x1+Math.round((W-alley)*randRange(r,.44,.52))
+      const splitY=q.y1+Math.round((H-alley)*randRange(r,.46,.54))
+      pushRect(q.id,1,q.x1,q.y1,splitX,q.y2)
+      pushRect(q.id,2,splitX+alley,q.y1,q.x2,splitY)
+      pushRect(q.id,3,splitX+alley,splitY+alley,q.x2,q.y2)
+    }else{
+      // 左二小配右一大（左侧上下两座民居 + 右侧大院）
+      const splitX=q.x1+Math.round((W-alley)*randRange(r,.48,.56))
+      const splitY=q.y1+Math.round((H-alley)*randRange(r,.46,.54))
+      pushRect(q.id,1,q.x1,q.y1,splitX,splitY)
+      pushRect(q.id,2,q.x1,splitY+alley,splitX,q.y2)
+      pushRect(q.id,3,splitX+alley,q.y1,q.x2,q.y2)
     }
   }
-  // 城西攻城阵地与关厢工事
-  place(outerPool,660,siege.left-110,360,1340,6,145)
-  // 城北与城南宽阔城外迂回阵地
-  place(outerPool,1180,2500,115,siege.top-110,10,190)
-  place(outerPool,1180,2500,siege.bottom+110,1585,14,190)
-  // 城东关外阵地
-  place(outerPool,siege.right+115,3140,460,1240,17,175)
-  // 城内街道、广场与巷口工事
-  place(innerPool,siege.innerLeft+55,siege.innerRight-55,siege.innerTop+50,siege.innerBottom-50,25,140)
+  return buildings
+}
+// 城池环城路采样（供攻城战掩体与背景树木共同避让，保证零重叠）。
+function siegeRingRoadSamples(cx=1840,cy=850,arenaH=1700){
+  const ringTop=195,ringBottom=arenaH-195,ringLeft=580,ringRight=3100,samples=[]
+  const addQuad=(x0,y0,x1,y1,x2,y2)=>{
+    for(let k=0;k<=28;k++){
+      const t=k/28,u=1-t
+      samples.push([u*u*x0+2*u*t*x1+t*t*x2,u*u*y0+2*u*t*y1+t*t*y2])
+    }
+  }
+  addQuad(ringLeft,cy,ringLeft,ringTop,cx,ringTop)
+  addQuad(ringLeft,cy,ringLeft,ringBottom,cx,ringBottom)
+  addQuad(cx,ringTop,ringRight,ringTop,ringRight,cy)
+  addQuad(cx,ringBottom,ringRight,ringBottom,ringRight,cy)
+  return samples
+}
+const SIEGE_FORT_SPECS={
+  bunker:{w:96,h:64,reduction:.45,label:'碉堡'},
+  trench:{w:124,h:48,reduction:.35,label:'战壕'},
+  brickwall:{w:140,h:44,reduction:.40,label:'青砖壁'},
+  barricade:{w:106,h:40,reduction:.40,label:'拒马'},
+  camp:{w:160,h:92,reduction:.35,label:'营地'},
+}
+// 攻城战专用掩体：按城池种子随机排布外围四关城防工事（青砖碉堡、战壕、青砖壁、拒马、野战营地）与城内街垒，严格避开官道、环城路、护城河、出生区与城内八大建筑。
+function makeSiegeCovers(seed='city',siege,buildings=[]){
+  const random=seeded(String(seed)+':siege')
+  const {left:cl,right:cr,top:ct,bottom:cb,cx,cy}=siege
+  const ringSamples=siegeRingRoadSamples(cx,cy,1700)
+  const covers=[]
+  // 1) 固定复用城池自带核心地标：城外四关护城树林 + 城内鼓楼广场 + 城内顺城街树
+  const baseFixtures=[
+    ['tree','西关北林',970,625,92,96,.30,true,false],
+    ['tree','西关南林',970,1075,92,96,.30,true,false],
+    ['tree','东关北林',2710,625,92,96,.30,true,false],
+    ['tree','东关南林',2710,1075,92,96,.30,true,false],
+    ['tree','北关西林',1515,295,124,54,.30,true,false],
+    ['tree','北关东林',2165,295,124,54,.30,true,false],
+    ['tree','南关西林',1515,1405,124,54,.30,true,false],
+    ['tree','南关东林',2165,1405,124,54,.30,true,false],
+    ['wall','鼓楼广场',cx,cy,112,112,.30,true,true],
+    ['tree','北街西林',1451,553,68,44,.30,true,false],
+    ['tree','北街东林',2229,553,68,44,.30,true,false],
+    ['tree','南街西林',1451,1147,68,44,.30,true,false],
+    ['tree','南街东林',2229,1147,68,44,.30,true,false],
+  ]
+  const hitsBuilding=(x,y,w=0,h=0)=>buildings.some(b=>Math.abs(x-b.x)<b.w/2+w/2+16&&Math.abs(y-b.y)<b.h/2+h/2+16)
+  for(const [type,name,x,y,w,h,reduction,existingArt,labelHasShield] of baseFixtures){
+    if(hitsBuilding(x,y))continue
+    covers.push({id:`cover-${covers.length+1}`,type,name,existingArt,labelHasShield,x,y,w,h,pad:20,reduction})
+  }
+  const outerBlocked=(x,y,w,h)=>{
+    if(x-w/2<110||x+w/2>3290||y-h/2<80||y+h/2>1620)return true
+    // 避开城池本体与护城河（含外缓冲）
+    if(x+w/2>cl-92&&x-w/2<cr+92&&y+h/2>ct-92&&y-h/2<cb+92)return true
+    // 避开城西玩家初始部署区
+    if(x+w/2>290&&x-w/2<545&&y+h/2>660&&y-h/2<1040)return true
+    // 避开四向官道
+    if(Math.abs(y-cy)<h/2+48)return true
+    if(Math.abs(x-cx)<w/2+42)return true
+    // 避开环城路（任一角点或中心离环城路均保持充足距离）
+    const r=Math.hypot(w/2,h/2)+34
+    if(ringSamples.some(([rx,ry])=>Math.hypot(x-rx,y-ry)<r))return true
+    // 避开已有掩体（零重叠）
+    if(covers.some(c=>Math.abs(x-c.x)<(w+c.w)/2+26&&Math.abs(y-c.y)<(h+c.h)/2+26))return true
+    return false
+  }
+  const placeOuter=(prefix,types,bounds,count)=>{
+    const [minX,maxX,minY,maxY]=bounds
+    let added=0
+    for(let guard=0;guard<450&&added<count;guard++){
+      const type=types[Math.floor(random()*types.length)],spec=SIEGE_FORT_SPECS[type]
+      const x=Math.round(minX+random()*(maxX-minX)),y=Math.round(minY+random()*(maxY-minY))
+      if(outerBlocked(x,y,spec.w,spec.h))continue
+      covers.push({id:`cover-${covers.length+1}`,type,name:prefix+spec.label,existingArt:false,labelHasShield:false,x,y,w:spec.w,h:spec.h,pad:20,reduction:spec.reduction})
+      added++
+    }
+  }
+  // 2) 按城池种子在四关外围各防区随机生成多样化城防掩体（保证东西南北均有不同配比的碉堡、战壕、青砖壁、拒马与营地）
+  placeOuter('西关',['trench','barricade','bunker'],[650,910,450,760],2)
+  placeOuter('西关',['trench','barricade','bunker'],[650,910,940,1250],2)
+  placeOuter('西郊',['camp','bunker','brickwall'],[180,520,160,560],2)
+  placeOuter('西郊',['camp','bunker','brickwall'],[180,520,1140,1540],2)
+  placeOuter('北郊',['bunker','trench','brickwall','barricade'],[1040,1720,95,145],2)
+  placeOuter('北郊',['bunker','trench','brickwall','barricade'],[1960,2640,95,145],2)
+  placeOuter('南郊',['bunker','trench','brickwall','barricade'],[1040,1720,1555,1605],2)
+  placeOuter('南郊',['bunker','trench','brickwall','barricade'],[1960,2640,1555,1605],2)
+  placeOuter('东关',['trench','barricade','bunker'],[2770,3030,450,760],2)
+  placeOuter('东关',['trench','barricade','bunker'],[2770,3030,940,1250],2)
+  placeOuter('东郊',['camp','bunker','brickwall'],[2920,3220,160,560],1)
+  placeOuter('东郊',['camp','bunker','brickwall'],[2920,3220,1140,1540],1)
+  // 3) 城内主街随机布置 3~4 处巷战街垒/碉堡（严格避开八大建筑、鼓楼广场与四座城门正中破口）
+  const innerSlots=[
+    ['barricade','西街路障',1420,822,94,34,.40],
+    ['bunker','西街碉堡',1615,878,86,44,.45],
+    ['bunker','东街碉堡',2065,822,86,44,.45],
+    ['barricade','东街路障',2260,878,94,34,.40],
+    ['barricade','北街路障',1840,635,94,34,.40],
+    ['barricade','南街路障',1840,1065,94,34,.40],
+  ]
+  for(let i=innerSlots.length-1;i>0;i--){
+    const j=Math.floor(random()*(i+1));[innerSlots[i],innerSlots[j]]=[innerSlots[j],innerSlots[i]]
+  }
+  const innerTarget=3+Math.floor(random()*2)
+  let innerAdded=0
+  for(const [type,name,bx,by,w,h,reduction] of innerSlots){
+    if(innerAdded>=innerTarget)break
+    const x=bx+Math.round((random()*2-1)*18),y=by+Math.round((random()*2-1)*8)
+    if(hitsBuilding(x,y,w,h))continue
+    if(covers.some(c=>Math.abs(x-c.x)<(w+c.w)/2+16&&Math.abs(y-c.y)<(h+c.h)/2+16))continue
+    covers.push({id:`cover-${covers.length+1}`,type,name,existingArt:false,labelHasShield:false,x,y,w,h,pad:18,reduction})
+    innerAdded++
+  }
   return covers
 }
 function coverAt(covers,x,y,pad=COVER_ZONE.pad){
@@ -4296,11 +4766,11 @@ function coverAt(covers,x,y,pad=COVER_ZONE.pad){
 }
 const coverReduction =(covers,x,y)=>1-(coverAt(covers,x,y)?.reduction||0)
 
-__exp.COVER_TYPES=COVER_TYPES;__exp.TERRAIN_COVER_TYPES=TERRAIN_COVER_TYPES;__exp.COVER_ZONE=COVER_ZONE;__exp.RIVER_BRIDGES=RIVER_BRIDGES;__exp.FIELD_STRUCTURES=FIELD_STRUCTURES;__exp.coverReduction=coverReduction;__exp.makeCovers=makeCovers;__exp.makeSiegeCovers=makeSiegeCovers;__exp.coverAt=coverAt;
+__exp.COVER_TYPES=COVER_TYPES;__exp.TERRAIN_COVER_TYPES=TERRAIN_COVER_TYPES;__exp.COVER_ZONE=COVER_ZONE;__exp.RIVER_BRIDGES=RIVER_BRIDGES;__exp.FIELD_STRUCTURES=FIELD_STRUCTURES;__exp.coverReduction=coverReduction;__exp.fieldLayoutFor=fieldLayoutFor;__exp.fieldVariant=fieldVariant;__exp.transformFieldPoint=transformFieldPoint;__exp.fieldStructuresFor=fieldStructuresFor;__exp.riverBridgesFor=riverBridgesFor;__exp.makeCovers=makeCovers;__exp.makeSiegeBuildings=makeSiegeBuildings;__exp.siegeRingRoadSamples=siegeRingRoadSamples;__exp.makeSiegeCovers=makeSiegeCovers;__exp.coverAt=coverAt;
 };
 __mods["js/atlas.js"]=function(__exp,__req,__bind){
 // 战区图的地貌只由世界坐标决定，拖动、缩放和刷新不会改变纹理。
-let C, box, text, line, circle, poly, icon, brackets, controlRegions;__bind('js/art.js',m=>{C=m.C;box=m.box;text=m.text;line=m.line;circle=m.circle;poly=m.poly;icon=m.icon;brackets=m.brackets;controlRegions=m.controlRegions;});let RIVER_BRIDGES, FIELD_STRUCTURES;__bind('js/covers.js',m=>{RIVER_BRIDGES=m.RIVER_BRIDGES;FIELD_STRUCTURES=m.FIELD_STRUCTURES;});function tint(c,x,y,w,h,top,bottom,r=0,border){
+let C, box, text, line, circle, poly, icon, brackets, controlRegions;__bind('js/art.js',m=>{C=m.C;box=m.box;text=m.text;line=m.line;circle=m.circle;poly=m.poly;icon=m.icon;brackets=m.brackets;controlRegions=m.controlRegions;});let RIVER_BRIDGES, FIELD_STRUCTURES, fieldLayoutFor, fieldStructuresFor, riverBridgesFor, siegeRingRoadSamples;__bind('js/covers.js',m=>{RIVER_BRIDGES=m.RIVER_BRIDGES;FIELD_STRUCTURES=m.FIELD_STRUCTURES;fieldLayoutFor=m.fieldLayoutFor;fieldStructuresFor=m.fieldStructuresFor;riverBridgesFor=m.riverBridgesFor;siegeRingRoadSamples=m.siegeRingRoadSamples;});function tint(c,x,y,w,h,top,bottom,r=0,border){
   const g=c.createLinearGradient?.(x,y,x,y+h)
   if(!g)return box(c,x,y,w,h,top,r,border)
   g.addColorStop(0,top);g.addColorStop(1,bottom)
@@ -4816,45 +5286,57 @@ function watchTower(c,x,y,size){
   c.restore()
 }
 function drawSiegeBuilding(c,b){
-  const {x,y,w,h,kind,name}=b,l=x-w/2,t=y-h/2
+  const {x,y,w,h,kind}=b,l=x-w/2,t=y-h/2
   c.save()
-  box(c,l+8,t+11,w+4,h,'#121b1d88',4)
+  box(c,l+6,t+9,w+4,h,'#121b1d88',4)
   box(c,l,t,w,h,'#353d3a',3,'#182320')
   box(c,l+4,t+4,w-8,h-9,'#ada889',2)
-  box(c,l+10,t+10,w-20,h-21,'#757261',2,'#414d47')
-  for(let i=0;i<7;i++)line(c,l+10,t+24+i*25,l+w-10,t+24+i*25,'#33352f40',2)
-  if(kind==='shops'){
+  box(c,l+9,t+9,w-18,h-19,'#757261',2,'#414d47')
+  const rows=Math.max(2,Math.floor((h-26)/24))
+  for(let i=0;i<rows;i++)line(c,l+9,t+20+i*24,l+w-9,t+20+i*24,'#33352f40',2)
+  if(h<140){
+    // 紧凑中式坊屋/临街铺面（按建筑尺寸自适应比例绘制）
+    const roofCol=kind==='granary'?'amber':kind==='shops'?'clay':kind==='academy'?'jade':'slate'
+    if(w>=185){
+      const cw=(w-22)/2
+      for(const u of [-1,1]){
+        cityRoof(c,x+u*(cw/2+3),y-4,cw,h-26,u<0?roofCol:kind==='shops'?'slate':'clay')
+      }
+    }else{
+      cityRoof(c,x,y-4,w-16,h-24,roofCol)
+    }
+    for(const u of [-Math.min(26,w*.22),Math.min(26,w*.22)])lantern(c,x+u,t+h-8)
+  }else if(kind==='shops'){
+    const sx=w*.24,sy=h*.24,rw=Math.max(46,w*.43),rh=Math.max(40,h*.29)
     for(const u of [-1,1])for(const v of [-1,1]){
-      const a=x+u*46,b=y+v*47
-      cityRoof(c,a,b-6,84,56,u===v?'clay':'slate')
-      for(let j=0;j<7;j++)box(c,a-35+j*10,b+19,10,14,j%2?'#f2d096':v===u?'#913825':'#39776f',2)
+      const a=x+u*sx,yy=y+v*sy
+      cityRoof(c,a,yy-5,rw,rh,u===v?'clay':'slate')
+      const stalls=Math.max(3,Math.floor(rw/12))
+      for(let j=0;j<stalls;j++)box(c,a-rw*.42+j*(rw*.84/stalls),yy+rh*.3,rw*.72/stalls,10,j%2?'#f2d096':v===u?'#913825':'#39776f',2)
     }
   }else if(kind==='granary'||kind==='barracks'){
+    const rh=Math.max(42,Math.min(60,h*.3))
     for(const d of [-1,1]){
-      cityRoof(c,x,y+53*d-4,w-27,60,kind==='granary'?'amber':'slate')
-      for(let j=0;j<3;j++){
-        const a=x+d*(57+j*12)
-        box(c,a-5,y-7,11,15,'#a67542',1,'#473924')
-        line(c,a-4,y-6,a+4,y+6,'#dfbd7b',2)
+      cityRoof(c,x,y+d*(h*.26)-3,w-24,rh,kind==='granary'?'amber':'slate')
+      for(let j=0;j<2;j++){
+        const a=x+d*(w*.22+j*13)
+        box(c,a-5,y-6,10,13,'#a67542',1,'#473924')
+        line(c,a-4,y-5,a+4,y+5,'#dfbd7b',2)
       }
     }
   }else{
     const hall=kind==='hall',school=kind==='academy'
-    cityRoof(c,x,t+30,w-12,48,hall?'clay':school?'jade':'slate')
-    if(hall)cityRoof(c,x,t+16,w-50,38,'amber')
+    const topH=Math.min(48,h*.24),sideW=Math.min(30,w*.17),sideH=Math.max(46,h*.44)
+    cityRoof(c,x,t+topH*.65,w-12,topH,hall?'clay':school?'jade':'slate')
+    if(hall)cityRoof(c,x,t+topH*.38,w-46,Math.max(24,topH*.76),'amber')
     for(const d of [-1,1]){
-      cityRoof(c,x+d*(w/2-20),y+3,30,93,school?'clay':'jade')
-      copse(c,x+d*43,y+d*27,15,8,4,31)
-      box(c,x+d*49-18,y-d*30,36,8,'#454c38',2,'#d0b986')
+      cityRoof(c,x+d*(w/2-sideW*.68),y+2,sideW,sideH,school?'clay':'jade')
+      if(w>=165)copse(c,x+d*w*.21,y+d*h*.13,12,7,3,24)
     }
-    for(let i=0;i<4;i++)box(c,x-25,t+h-46+i*6,50,5,'#b8af91',1)
-    cityRoof(c,x,t+h-26,w-18,32,'slate')
-    cityRoof(c,x,t+h-28,63,28,hall?'amber':'clay')
-    for(const u of [-24,24])lantern(c,x+u,t+h-9)
+    cityRoof(c,x,t+h-22,w-16,Math.min(30,h*.17),'slate')
+    cityRoof(c,x,t+h-24,Math.min(60,w*.38),Math.min(26,h*.15),hall?'amber':'clay')
+    for(const u of [-Math.min(22,w*.18),Math.min(22,w*.18)])lantern(c,x+u,t+h-8)
   }
-  const width=name.length*20+22
-  box(c,x-width/2,y-15,width,30,'#141e20ef',4,'#cbac71')
-  text(c,name,x,y,20,'#fff1cf',700,'center')
   c.restore()
 }
 function drawSiegeGate(c,gate,siege){
@@ -4873,10 +5355,10 @@ function drawSiegeGate(c,gate,siege){
       for(let gy=y-half+22;gy<y+half-14;gy+=18)line(c,doorX+2,gy,doorX+12,gy,'#363c3c',2.5)
       circle(c,doorX+7,y-10,3.5,'#e0be6f');circle(c,doorX+7,y+10,3.5,'#e0be6f')
     }else{
-      // 城门攻破后，下方门洞炸开碎石木屑，上方砖券马道依然可通行
+      // 城门攻破或从城内打开后，下方门洞敞开（攻破保留碎石木屑，内开为干净通道），上方马道依然可通行
       const rubX=side==='west'?outEdge-10:outEdge-4
       box(c,rubX,y-half+12,14,half*2-24,'#1c2322',1)
-      for(const [ox,oy,rw,rh,col] of [[dir*10,-28,16,10,'#5e432b'],[dir*14,24,18,11,'#543b26'],[-dir*10,-16,14,9,'#69706d'],[-dir*12,18,15,9,'#5d6360']]){
+      if(!gate.openedInside)for(const [ox,oy,rw,rh,col] of [[dir*10,-28,16,10,'#5e432b'],[dir*14,24,18,11,'#543b26'],[-dir*10,-16,14,9,'#69706d'],[-dir*12,18,15,9,'#5d6360']]){
         box(c,x+ox-rw/2,y+oy-rh/2,rw,rh,col,2,'#242827')
       }
     }
@@ -4906,7 +5388,7 @@ function drawSiegeGate(c,gate,siege){
     }else{
       const rubY=side==='north'?outEdge-10:outEdge-4
       box(c,x-half+12,rubY,half*2-24,14,'#1c2322',1)
-      for(const [ox,oy,rw,rh,col] of [[-28,dir*10,10,16,'#5e432b'],[24,dir*14,11,18,'#543b26'],[-16,-dir*10,9,14,'#69706d'],[18,-dir*12,9,15,'#5d6360']]){
+      if(!gate.openedInside)for(const [ox,oy,rw,rh,col] of [[-28,dir*10,10,16,'#5e432b'],[24,dir*14,11,18,'#543b26'],[-16,-dir*10,9,14,'#69706d'],[18,-dir*12,9,15,'#5d6360']]){
         box(c,x+ox-rw/2,y+oy-rh/2,rw,rh,col,2,'#242827')
       }
     }
@@ -4922,23 +5404,55 @@ function drawSiegeGate(c,gate,siege){
     cityRoof(c,x+half+22,gy,30,t+14,'clay')
   }
   for(const d of [-1,1])lantern(c,vert?x:x+d*(half+3),vert?y+d*(half+3):y)
-  if(!breached){
-    const ratio=Math.max(0,hp/maxHp)
-    const bx=side==='west'?x-145:side==='east'?x+145:x
-    const by=side==='north'?y-101:side==='south'?y+101:y-48
-    box(c,bx-76,by-19,152,38,'#111a19ee',4,C.gold)
-    text(c,`${name} ${Math.ceil(hp)}/${maxHp}`,bx,by-4,18,'#ffe7a8',700,'center')
-    box(c,bx-56,by+10,112,4,'#2d3433',2);box(c,bx-56,by+10,112*ratio,4,'#64bafd',2)
-  }else{
-    const bx=side==='west'?x-96:side==='east'?x+96:x
-    const by=side==='north'?y-66:side==='south'?y+66:y-40
-    box(c,bx-46,by-11,92,22,'#163024ee',4,C.olive)
-    text(c,`${name}已破`,bx,by,16,C.olive,700,'center')
+  c.restore()
+}
+// 攻城战场的城门状态与建筑地名文字 UI 统一绘制在最顶层，避免被房屋掩体、城墙或城楼遮挡；城内建筑与鼓楼广场名牌自带盾牌标识。
+function siegeLabels(c,siege){
+  if(!siege)return
+  c.save()
+  const {cx,cy,buildings,gates}=siege
+  const drawPlate=(x,y,label,bg,stroke,ink,compact=false)=>{
+    const fs=compact?15:19,pad=compact?34:44,hh=compact?13:16
+    const width=label.length*fs+pad
+    box(c,x-width/2,y-hh,width,hh*2,bg,5,stroke)
+    coverShield(c,x-width/2+(compact?14:18),y,compact?.50:.62)
+    text(c,label,x+(compact?9:11),y,fs,ink,700,'center')
+  }
+  drawPlate(cx,cy,'鼓楼广场','#2c3734ef','#bca675','#f1daa9')
+  for(const b of buildings||[])drawPlate(b.x,b.y,b.name,'#141e20ef','#cbac71','#fff1cf',b.w<165)
+  for(const gate of gates||[]){
+    const {x,y,side,hp,maxHp,breached,name}=gate
+    if(!breached){
+      const ratio=Math.max(0,hp/maxHp)
+      const bx=side==='west'?x-145:side==='east'?x+145:x
+      const by=side==='north'?y-101:side==='south'?y+101:y-48
+      box(c,bx-76,by-19,152,38,'#111a19ee',4,C.gold)
+      text(c,`${name} ${Math.ceil(hp)}/${maxHp}`,bx,by-4,18,'#ffe7a8',700,'center')
+      box(c,bx-56,by+10,112,4,'#2d3433',2);box(c,bx-56,by+10,112*ratio,4,'#64bafd',2)
+    }else{
+      const bx=side==='west'?x-96:side==='east'?x+96:x
+      const by=side==='north'?y-66:side==='south'?y+66:y-40
+      box(c,bx-46,by-11,92,22,'#163024ee',4,C.olive)
+      text(c,`${name}${gate.openedInside?'已开':'已破'}`,bx,by,16,C.olive,700,'center')
+    }
   }
   c.restore()
 }
 // 据点俯视图。只有底图和静态工事烘焙成一张图，部队、弹道和标记仍实时绘制。
 const fieldCache=new WeakMap()
+function coverShield(c,sx,y,scale=1){
+  const shield=[[0,-18],[16,-13],[14,6],[0,19],[-14,6],[-16,-13]]
+  for(const [s,col] of [[1.23,'#0f292a'],[1,'#bce2db'],[.73,'#275155']]){
+    poly(c,shield.map(([u,v])=>[sx+u*s*scale,y+v*s*scale]),col)
+  }
+  poly(c,[[sx,y-10*scale],[sx+9*scale,y-7*scale],[sx+7*scale,y+3*scale],[sx,y+11*scale]],'#6da39d')
+}
+function siegeCovers(c,covers){
+  for(const cover of covers||[]){
+    if(!cover.existingArt)fieldPosition(c,cover)
+    if(!cover.labelHasShield)coverShield(c,cover.x,cover.y,.85)
+  }
+}
 function fieldBackdrop(c,terrain,arena,covers){
   const {w,h}=arena
   let surface=fieldCache.get(covers)
@@ -4961,11 +5475,7 @@ function fieldBackdrop(c,terrain,arena,covers){
       box(c,x-w/2,y-22,w,44,'#11231ff0',8,'#bfc8a2')
       text(c,label,x+18,y+1,29,'#fff0cc',700,'center')
     }
-    const shield=[[0,-18],[16,-13],[14,6],[0,19],[-14,6],[-16,-13]]
-    for(const [s,col] of [[1.23,'#0f292a'],[1,'#bce2db'],[.73,'#275155']]){
-      poly(c,shield.map(([u,v])=>[sx+u*s,y+v*s]),col)
-    }
-    poly(c,[[sx,y-10],[sx+9,y-7],[sx+7,y+3],[sx,y+11]],'#6da39d')
+    coverShield(c,sx,y,1)
   }
 }
 function oval(c,x,y,rx,ry,color){
@@ -5015,17 +5525,119 @@ function fieldRock(c,x,y,w,h){
   c.restore()
 }
 function paintField(c,terrain,covers){
+  const variant=covers?.[0]?.variant,seed=variant?.seed,nOff=variant?.noiseOffset||0
+  const layout=seed?fieldLayoutFor(terrain,seed):null
   const palette={village:['#4f603b','#384d34'],forest:['#183e30','#395234'],mountain:['#474d48','#625f4d'],river:['#40583a','#2d4c3d']}
   tint(c,0,0,3400,1700,...palette[terrain])
   if(relief===undefined)relief=buildRelief()
   if(relief){c.globalAlpha=.35;c.drawImage(relief,0,0,3400,1700);c.globalAlpha=1}
   for(let i=0;i<420;i++){
-    oval(c,noise(i,6)*3400,noise(i,7)*1700,30+noise(i,3)*140,noise(i,8)*80,i%2?'#c4bb6410':'#0e242314')
+    oval(c,noise(i+nOff,6)*3400,noise(i+nOff,7)*1700,30+noise(i+nOff,3)*140,noise(i+nOff,8)*80,i%2?'#c4bb6410':'#0e242314')
   }
-  if(terrain==='village')villageScene(c)
-  if(terrain==='forest')forestScene(c)
-  if(terrain==='mountain')mountainScene(c)
-  if(terrain==='river')riverScene(c)
+  if(terrain==='village'){
+    if(layout?.village){
+      const {wellX,wellY,roads,paddies:fields,copses}=layout.village
+      for(const p of fields)paddies(c,...p)
+      for(const road of roads)track(c,road.pts,road.w)
+      oval(c,wellX,wellY+42,192,146,'#655734')
+      oval(c,wellX,wellY+36,182,140,'#988353')
+      for(let i=0;i<7;i++)for(let j=0;j<7;j++){
+        if(Math.hypot(i-3,j-3)<3.6)box(c,wellX-162+i*46,wellY-88+j*34,44,32,(i+j)%3?'#817963':'#726e5d',3)
+      }
+      oval(c,wellX+8,wellY+56,57,44,'#2f2f23')
+      for(const [r,col] of [[50,'#cdc69e'],[38,'#544d3d'],[26,'#21424c']])circle(c,wellX,wellY+36,r,col)
+      for(const dx of [-45,45])line(c,wellX+dx,wellY+41,wellX+dx,wellY-41,'#53381d',10)
+      drawChineseRoof(c,wellX,wellY-38,124,48)
+      for(const p of copses)copse(c,...p)
+    }else villageScene(c,false)
+  }
+  if(terrain==='forest'){
+    if(layout?.forest){
+      const {clearX,clearY,roads,groves}=layout.forest
+      for(const y of [30,1660])for(let i=0;i<9;i++)copse(c,170+i*393,y,330,155+noise(i+nOff,y)*150,40,130,true)
+      for(const [gx,gy,rx,ry] of groves)copse(c,gx,gy,rx,ry,32,108,true)
+      for(const road of roads)track(c,road.pts,road.w)
+      oval(c,clearX,clearY+3,250,192,'#635731')
+      oval(c,clearX-2,clearY-1,228,178,'#897042')
+      for(let i=0;i<36;i++){
+        const x=clearX-185+noise(i+nOff,25)*370,y=clearY-100+noise(i+nOff,45)*190
+        circle(c,x,y,10,'#39291d');circle(c,x-2,y-4,8,'#bc9050')
+      }
+      for(const {x,y,w,h} of layout.structures){
+        box(c,x-68,y-45,145,97,'#30261d8f')
+        drawChineseRoof(c,x,y,w,h,'#cfa765','#7a4b29','#452d20')
+      }
+    }else forestScene(c,false)
+  }
+  if(terrain==='mountain'){
+    if(layout?.mountain){
+      const {ridges,roads}=layout.mountain
+      for(const [x,y,rx,ry] of ridges){
+        for(let j=0;j<10;j++){
+          const r=1.2-j*.08,points=[]
+          for(let i=0;i<40;i++){
+            const a=i*Math.PI/20,k=r*(.94+.08*Math.sin(6*a+y)+noise(i+nOff,x)*.1)
+            points.push([x+rx*Math.cos(a)*k,y+ry*Math.sin(a)*k])
+          }
+          poly(c,points,j%2?'#252f3060':'#77776a50')
+          c.strokeStyle='#c2bb884c';c.lineWidth=2;c.stroke()
+        }
+        for(let i=0;i<14;i++)fieldRock(c,x+(noise(i+nOff,x)-.5)*rx*1.4,y+(noise(i+nOff,y)-.5)*ry,75+noise(i,77)*170,60+noise(i,13)*110)
+        for(let i=0;i<5;i++)peak(c,x+rx*(i-2)*.26,y+ry*(.4*noise(i+nOff,8)-.1),rx*(.18+noise(i,34)*.14))
+      }
+      for(let i=0;i<360;i++){
+        const x=noise(i+nOff,6)*3400,y=noise(i+nOff,117)*1700,s=8+noise(i,12)*30
+        fieldRock(c,x,y,s,s*.75)
+      }
+      for(const road of roads)track(c,road.pts,road.w)
+    }else mountainScene(c)
+  }
+  if(terrain==='river'){
+    const bridges=layout?.bridges||riverBridgesFor(seed)
+    const phase=layout?.river?.phase||0
+    const pY1=variant?.flipY?1220:100,pY2=variant?.flipY?120:1290
+    paddies(c,55,pY1,590,370,-.05,2)
+    paddies(c,2680,pY2,780,390,-.08,2)
+    for(const d of [-1,1]){
+      const bank=points=>points.map(([x,y])=>[1700+d*x,y])
+      const [b1,b2,b3]=bridges.map(([t,b])=>(t+b)/2)
+      track(c,bank([[1240,b2],[820,b1],[520,b1],[0,b1]]),54)
+      track(c,bank([[1160,b2],[820,b3],[540,b3],[0,b3]]),60)
+      track(c,bank([[430,-40],[380,b1],[510,b2],[350,b3],[520+d*180,1750]]),44)
+      track(c,bank([[1760,b2+(d<0?-60:60)],[1240,b2],[860,b2],[540,b2],[0,b2]]),86)
+      for(let i=0;i<6;i++){
+        const wx=540+noise(i+nOff+d*11,41)*1020,wy=120+noise(i+nOff+d*17,53)*1460
+        copse(c,1700+d*wx,wy,195,105,18,92,true)
+      }
+    }
+    for(const {x,y,w,h} of fieldStructuresFor('river',seed))drawChineseRoof(c,x,y,w,h,'#cfb277','#896434')
+    const bankX=(y,d)=>1700+d*(87+14*Math.sin(y/83+d+phase)+9*Math.cos(y/34+d+phase)+noise(y,12)*11)
+    for(const [size,col] of [[95,'#2b4031a6'],[73,'#8e8354'],[54,'#c3ae78'],[37,'#66a495'],[21,'#4d9794'],[0,'#2c7784'],[-22,'#22576f']]){
+      const edge=[]
+      for(const d of [-1,1])for(let i=0;i<=1700;i+=10){
+        const y=d===1?1700-i:i
+        edge.push([bankX(y,d)+size*d,y])
+      }
+      poly(c,edge,col)
+    }
+    for(let i=0;i<460;i++){
+      const y=noise(i+nOff,10)*1700,x=1700+(noise(i+nOff,83)-.5)*148
+      line(c,x,y,x+Math.sin(y/84)*7,y+noise(i,60)*60,'#b0f1e03d',2+noise(i,30)*4)
+      if(i%5===0){const d=i%2?-1:1;fieldRock(c,bankX(y,d)+d*53,y,12+noise(i,96)*30,20)}
+    }
+    bridges.forEach(([top,bottom],index)=>{
+      const stone=index===1,h=bottom-top,w=stone?480:420,l=1700-w/2
+      box(c,l+10,top+15,w,h,'#0a211fb0',6)
+      box(c,l,top,w,h,stone?'#414746':'#4c3221',4)
+      if(stone){
+        for(let j=0;j<4;j++)for(let i=0;i<10;i++)box(c,l+2+i*48,top+j*h/4+1,45,h/4-2,(i+j)%3?'#9b9988':'#85877c',2)
+      }else for(let x=l+3;x<l+w-6;x+=20)box(c,x,top+3,17,h-6,index===0?'#b48350':'#916941',2)
+      for(const y of [top+4,bottom-4]){
+        line(c,l,y,l+w,y,stone?'#ded6b1':'#d9b177',7)
+        for(let i=0;i<=6;i++)box(c,l+i*w/6-9,y-9,18,18,stone?'#cccbba':'#91643b',2,'#281f1a')
+      }
+    })
+  }
   for(const cover of covers)fieldPosition(c,cover)
   for(let i=0;i<12500;i++){
     const x=noise(i,37)*3400,y=noise(i,38)*1700
@@ -5049,7 +5661,7 @@ function paddies(c,x,y,w,h,angle,rows){
   }
   c.restore()
 }
-function villageScene(c){
+function villageScene(c,skipStructures=false){
   for(const p of [[-70,5,785,555,-.11,3],[68,1170,505,600,.12,3],[2810,-72,660,610,.15,3],[2830,1190,730,586,-.09,3],[785,-140,630,295,.03,2],[1950,-103,735,267,-.05,2],[1060,1520,715,249,-.04,2],[1880,1480,755,311,.04,2]])paddies(c,...p)
   // 弯曲的村道连接南北院落，村心铺青砖、设老井。
   track(c,[[375,870],[730,550],[1150,654],[1670,630],[2210,685],[2580,560],[3040,768]],47)
@@ -5063,11 +5675,13 @@ function villageScene(c){
   for(let i=0;i<8;i++)for(let j=0;j<8;j++){
     if(Math.hypot(i-3.5,j-3.5)<4)box(c,1508+i*48,696+j*36,46,34,(i+j)%3?'#817963':'#726e5d',3)
   }
-  const well=FIELD_STRUCTURES.village[0]
-  oval(c,well.x+8,well.y+56,57,44,'#2f2f23')
-  for(const [r,col] of [[50,'#cdc69e'],[38,'#544d3d'],[26,'#21424c']])circle(c,well.x,well.y+36,r,col)
-  for(const dx of [-45,45])line(c,well.x+dx,well.y+41,well.x+dx,well.y-41,'#53381d',10)
-  drawChineseRoof(c,well.x,well.y-38,well.w,48)
+  if(!skipStructures){
+    const well=FIELD_STRUCTURES.village[0]
+    oval(c,well.x+8,well.y+56,57,44,'#2f2f23')
+    for(const [r,col] of [[50,'#cdc69e'],[38,'#544d3d'],[26,'#21424c']])circle(c,well.x,well.y+36,r,col)
+    for(const dx of [-45,45])line(c,well.x+dx,well.y+41,well.x+dx,well.y-41,'#53381d',10)
+    drawChineseRoof(c,well.x,well.y-38,well.w,48)
+  }
   for(const p of [[597,680],[890,160],[1360,439],[2410,252],[2900,1050],[1780,1350],[989,992],[2300,1450],[610,1420],[2790,670],[3280,560],[1580,865],[355,1050],[2460,1170]])copse(c,...p,82,60,6,89)
 }
 function farmYard(c,w,h,name){
@@ -5095,7 +5709,7 @@ function farmYard(c,w,h,name){
   }
   drawChineseRoof(c,0,-t-14,110,36)
 }
-function forestScene(c){
+function forestScene(c,skipStructures=false){
   for(const y of [30,1660])for(let i=0;i<9;i++)copse(c,170+i*393,y,330,155+noise(i,y)*150,45,134,true)
   for(const p of [[280,490,480,180],[180,1350,400,300],[880,400,320,163],[810,1210,220,164],[1480,1280,416,181],[1900,400,425,170],[2520,1190,320,209],[2850,452,610,180],[3250,1270,495,243],[2040,790,195,114],[1130,830,165,148]]){
     copse(c,...p,36,114,true)
@@ -5109,7 +5723,7 @@ function forestScene(c){
     const x=1510+noise(i,25)*390,y=686+noise(i,45)*196
     circle(c,x,y,10,'#39291d');circle(c,x-2,y-4,8,'#bc9050')
   }
-  for(const {x,y,w,h} of FIELD_STRUCTURES.forest){
+  if(!skipStructures)for(const {x,y,w,h} of FIELD_STRUCTURES.forest){
     box(c,x-68,y-45,145,97,'#30261d8f')
     drawChineseRoof(c,x,y,w,h,'#cfa765','#7a4b29','#452d20')
   }
@@ -5138,7 +5752,7 @@ function mountainScene(c){
   track(c,[[-50,750],[425,1050],[886,720],[1270,968],[1640,740],[1930,770],[2270,695],[2470,1020],[2910,922],[3470,626]],82)
   for(const p of [[712,534],[530,1220],[1235,1137],[1690,574],[2230,541],[2510,1300],[2990,536],[2630,825],[1900,1450]])copse(c,...p,123,54,10,71,true)
 }
-function riverScene(c){
+function riverScene(c,skipStructures=false){
   paddies(c,55,100,605,382,-.05,2)
   paddies(c,2660,1310,825,415,-.08,2)
   for(const d of [-1,1]){
@@ -5151,7 +5765,7 @@ function riverScene(c){
       :[[1350,230],[564,90],[713,525],[1420,1230],[630,1570],[1050,1020],[1590,500]]
     for(const [x,y] of bank(woods))copse(c,x,y,215,115,21,98,true)
   }
-  for(const {x,y,w,h} of FIELD_STRUCTURES.river)drawChineseRoof(c,x,y,w,h,'#cfb277','#896434')
+  if(!skipStructures)for(const {x,y,w,h} of FIELD_STRUCTURES.river)drawChineseRoof(c,x,y,w,h,'#cfb277','#896434')
   // 浅滩、水纹和码头环绕不可通行的深水区。
   const bankX=(y,d)=>1700+d*(87+14*Math.sin(y/83+d)+9*Math.cos(y/34+d)+noise(y,12)*11)
   for(const [size,col] of [[95,'#2b4031a6'],[73,'#8e8354'],[54,'#c3ae78'],[37,'#66a495'],[21,'#4d9794'],[0,'#2c7784'],[-22,'#22576f']]){
@@ -5174,7 +5788,7 @@ function riverScene(c){
     box(c,x-95,y-34,190,68,'#4a321c')
     for(let i=-90;i<92;i+=15)box(c,x+i,y-32,12,64,'#9f784b')
   }
-  RIVER_BRIDGES.forEach(([top,bottom],index)=>{
+  if(!skipStructures)RIVER_BRIDGES.forEach(([top,bottom],index)=>{
     const stone=index===1,h=bottom-top,w=stone?480:420,l=1700-w/2
     box(c,l+10,top+15,w,h,'#0a211fb0',6)
     box(c,l,top,w,h,stone?'#414746':'#4c3221',4)
@@ -5210,9 +5824,11 @@ function fieldPosition(c,cover){
       line(c,a+4,b+4,a+w/6-6,b+4,'#e5d6a8',3)
     }
     if(name==='山口哨卡'){
-      const roof=FIELD_STRUCTURES.mountain[0]
-      drawChineseRoof(c,roof.x-x,roof.y-y,roof.w,roof.h)
-      for(const d of [-1,1])line(c,87*d,-66,87*d,5,'#55341d',8)
+      const roof=fieldStructuresFor('mountain',cover.variant?.seed)[0]
+      if(roof){
+        drawChineseRoof(c,roof.x-x,roof.y-y,roof.w,roof.h)
+        for(const d of [-1,1])line(c,87*d,-66,87*d,5,'#55341d',8)
+      }
     }
   }
   if(type==='fence'||type==='log'){
@@ -5233,6 +5849,66 @@ function fieldPosition(c,cover){
       const a=[-23,20,0][i],b=i===2?-18:14
       box(c,a-24,b-20,48,43,'#885731',1,'#462f1c')
       for(const d of [-1,1])line(c,a+20*d,b-18,a-20*d,b+19,'#d39857',4)
+    }
+  }
+  if(type==='bunker'){
+    // 青砖城防碉堡：青砖斜壁与城墙同色系、四角护脚沙袋、青瓦小亭顶与四向机枪射孔。
+    box(c,l-4,t+5,w+8,h+2,'#192322aa',9)
+    for(const [sx,sy] of [[l-4,t-2],[l+w-14,t-2],[l-4,t+h-12],[l+w-14,t+h-12]])box(c,sx,sy,18,12,'#a89463',5,'#403624')
+    box(c,l,t,w,h,'#65706e',7,'#262e2d')
+    box(c,l+6,t+6,w-12,h-12,'#818b88',5,'#3d4644')
+    for(const d of [-1,1]){
+      box(c,d*(w*.3)-9,-3,18,6,'#141c1c',1)
+      box(c,-11,d*(h*.35)-2,22,4,'#141c1c',1)
+    }
+    cityRoof(c,0,-2,w-24,h-22,'slate')
+  }
+  if(type==='trench'){
+    // 攻城沙袋战壕：土坡护坎 + 暗色壕沟原木护板 + 麻袋胸墙。
+    box(c,l-5,t-3,w+10,h+8,'#353d2d99',10)
+    box(c,l+2,t+h*.42,w-4,h*.46,'#27241c',5,'#574934')
+    for(let i=0;i<6;i++)line(c,l+10+i*(w-20)/5,t+h*.45,l+10+i*(w-20)/5,t+h*.84,'#6e5739',3)
+    for(let row=0;row<2;row++)for(let j=0;j<6;j++){
+      const a=l+(j+(row%2)*.25)*w/6,b=t+row*12
+      box(c,a,b+4,w/6-1,13,'#352f24',5)
+      box(c,a,b,w/6-2,12,'#b8a06a',5,'#473c29')
+      line(c,a+3,b+3,a+w/6-5,b+3,'#e3d3a5',2)
+    }
+  }
+  if(type==='brickwall'){
+    // 青砖防壁：与城墙同色青砖砌筑 + 条石压顶 + 战损缺口。
+    box(c,l+4,t+8,w+4,h,'#151c21aa',4)
+    box(c,l,t,w,h,'#6b7674',3,'#2a3231')
+    for(let row=0;row<2;row++)for(let j=0;j<6;j++){
+      const a=l+3+(j+(row%2)*.3)*(w-8)/6,b=t+3+row*(h-6)/2
+      box(c,a,b,(w-14)/6,(h-10)/2,((row+j)%2)?'#5c696b':'#7a8582',1)
+    }
+    for(let j=0;j<5;j++)if(j!==2)box(c,l+4+j*(w-8)/5,t-3,(w-16)/5,9,'#bfc2ad',1,'#3a4240')
+  }
+  if(type==='camp'){
+    // 野战军需营地：军用帆布营帐 + 沙袋护墙 + 军火补给木箱。
+    box(c,l-4,t-2,w+8,h+6,'#26332799',10,'#4f5e4766')
+    for(const dx of [-w*.24,w*.24]){
+      box(c,dx-29,t+12,62,48,'#15211b99',4)
+      box(c,dx-30,t+8,60,46,'#5a6949',4,'#2b3424')
+      poly(c,[[dx-28,t+10],[dx,t+28],[dx+28,t+10]],'#798862')
+      poly(c,[[dx-28,t+52],[dx,t+28],[dx+28,t+52]],'#4b593d')
+      line(c,dx-28,t+29,dx+28,t+29,'#c8bd94',2.5)
+    }
+    for(let j=0;j<5;j++)box(c,l+10+j*(w-20)/5,t+h-20,(w-28)/5,11,'#b59e68',4,'#423826')
+    box(c,-12,t+h-38,24,18,'#855832',2,'#3f2918');line(c,-10,t+h-36,10,t+h-22,'#cfa064',2)
+  }
+  if(type==='barricade'){
+    // 巷战街垒路障：底层沙袋 + 交叉拒马原木 + 铁钉横梁。
+    for(let j=0;j<5;j++){
+      const a=l+j*w/5
+      box(c,a,t+h*.35,w/5-2,h*.62,'#bba36b',7,'#4a3c28')
+      line(c,a+3,t+h*.45,a+w/5-5,t+h*.45,'#e5d6a8',2.5)
+    }
+    line(c,l+2,t+6,-l-2,t+6,'#52351f',11);line(c,l+2,t+4,-l-2,t+4,'#9e6536',7);line(c,l+4,t+2,-l-4,t+2,'#d4a263',2.5)
+    for(let i=0;i<5;i++){
+      const a=l+10+i*(w-20)/4
+      line(c,a-7,t-4,a+7,t+h*.65,'#4b311d',5);line(c,a-6,t-4,a+6,t+h*.65,'#b87c44',2.5)
     }
   }
   if(type==='tree'||type==='bush'){
@@ -5268,34 +5944,25 @@ function fieldPosition(c,cover){
   c.restore()
 }
 
-function paintCity(c,siege,left,top,width,height){
+function paintCity(c,siege,left,top,width,height,covers=[]){
   const right=left+width,bottom=top+height
   const {left:cl,right:cr,top:ct,bottom:cb,wallThick:wt,innerLeft:il,innerRight:ir,innerTop:it,innerBottom:ib,cx,cy,gates,buildings,hasMoat}=siege
-  // 城外四关乡野大地 + 城内青石街区基底
+  // 真实图层层次：1) 地面与土坡 -> 2) 官道与环城路 -> 3) 护城河与石桥 -> 4) 严格避开道路/护城河/掩体的树木与石块 -> 5) 城内街区、建筑与城墙。
   tint(c,left,top,width,height,'#385340','#2b4235')
   if(relief===undefined)relief=buildRelief()
   if(relief){c.globalAlpha=.30;c.drawImage(relief,left,top,width,height);c.globalAlpha=1}
   for(let x=Math.ceil(left/100)*100;x<right;x+=100)line(c,x,top,x,bottom,'#cadcb912')
   for(let y=Math.ceil(top/100)*100;y<bottom;y+=100)line(c,left,y,right,y,'#cadcb912')
-  // 城外四郊农田（上下左右宽阔城外阵地均有乡野地形层次）
-  for(const [fx,fy,fw,fh] of [
-    [110,160,380,220],[130,1300,390,230],[600,140,340,190],[610,1360,340,190],
-    [1210,75,410,185],[2040,85,420,185],[1210,1435,410,185],[2040,1430,420,185],
-    [2740,170,480,240],[2760,1280,460,240],
+  // 城外四郊缓坡土坎（底层地形纹理，先于道路绘制）
+  for(const [rx,ry,rw,rh] of [
+    [310,290,260,135],[310,1410,260,135],[3090,290,260,135],[3090,1410,260,135],
+    [820,210,210,95],[820,1490,210,95],[2860,210,210,95],[2860,1490,210,95],
   ]){
-    paddies(c,fx,fy,fw,fh,noise(fx,fy)*.16-.08,2)
+    oval(c,rx,ry,rw,rh,'#253a3066')
+    oval(c,rx,ry,rw*.68,rh*.68,'#49604a33')
   }
-  for(const x of [cl-133,cr+133]){
-      for(const y of [ct-53,ct+108,ct+242,cb-225,cb-78,cb+74])copse(c,x,y,54,73,17,49,true)
-    }
-    for(const y of [ct-104,cb+107]){
-      for(const x of [cl+114,cl+413,cr-389,cr-123])copse(c,x,y,104,32,16,47)
-    }
-    for(let i=0;i<36;i++){
-      const x=noise(i,12)*width,y=noise(i,31)*height
-      if(x<cl-250||x>cr+250)copse(c,x,y,90,58,14,45,i%3===0)
-    }
-    // 城外四向官道与绕城南北迂回官道
+  // 城外四向官道与对称宽阔绕城官道（严格避开四角护城河）
+  const ringTop=195,ringBottom=bottom-195,ringLeft=580,ringRight=3100
   const drawDirtRoad=(fn,w1=72)=>{
     c.beginPath();fn()
     for(const [w,col] of [[w1,'#1a281fb3'],[w1-8,'#786544'],[w1-16,'#b69a68'],[w1-22,'#91774f'],[w1-32,'#ab9061']]){c.lineWidth=w;c.strokeStyle=col;c.stroke()}
@@ -5304,11 +5971,21 @@ function paintCity(c,siege,left,top,width,height){
   drawDirtRoad(()=>{c.moveTo(cr,cy);c.lineTo(right+10,cy)},72)
   drawDirtRoad(()=>{c.moveTo(cx,top-10);c.lineTo(cx,ct)},72)
   drawDirtRoad(()=>{c.moveTo(cx,cb);c.lineTo(cx,bottom+10)},72)
-  // 西郊通往北门、南门的宽阔迂回官道（在宽裕的南北郊外展开）
-  drawDirtRoad(()=>{c.moveTo(580,cy);c.quadraticCurveTo(680,225,cx,225)},52)
-  drawDirtRoad(()=>{c.moveTo(580,cy);c.quadraticCurveTo(680,bottom-225,cx,bottom-225)},52)
-  drawDirtRoad(()=>{c.moveTo(cx,225);c.quadraticCurveTo(2860,225,2860,cy)},44)
-  drawDirtRoad(()=>{c.moveTo(cx,bottom-225);c.quadraticCurveTo(2860,bottom-225,2860,cy)},44)
+  drawDirtRoad(()=>{c.moveTo(ringLeft,cy);c.quadraticCurveTo(ringLeft,ringTop,cx,ringTop)},48)
+  drawDirtRoad(()=>{c.moveTo(ringLeft,cy);c.quadraticCurveTo(ringLeft,ringBottom,cx,ringBottom)},48)
+  drawDirtRoad(()=>{c.moveTo(cx,ringTop);c.quadraticCurveTo(ringRight,ringTop,ringRight,cy)},48)
+  drawDirtRoad(()=>{c.moveTo(cx,ringBottom);c.quadraticCurveTo(ringRight,ringBottom,ringRight,cy)},48)
+  // 环城路采样点，用于防止任何装饰树木或石块长在路面上或与工事重叠。
+  const roadSamples=siegeRingRoadSamples(cx,cy,height)
+  let seedSalt=0
+  for(const ch of String(siege.seed||'city'))seedSalt=(seedSalt*31+ch.codePointAt(0))%9973
+  const blockedForDecor=(x,y,pad=95)=>{
+    if(x>cl-110&&x<cr+110&&y>ct-110&&y<cb+110)return true
+    if(Math.abs(y-cy)<65+pad*.55||Math.abs(x-cx)<60+pad*.55)return true
+    if(roadSamples.some(([rx,ry])=>Math.hypot(x-rx,y-ry)<48+pad*.7))return true
+    if(covers.some(cv=>Math.abs(x-cv.x)<cv.w/2+pad&&Math.abs(y-cv.y)<cv.h/2+pad))return true
+    return false
+  }
   // 护城河（仅临水/平原城池拥有）或城外干壕护坡（内陆/山关城池）
   const mg=14,mw=44
   if(hasMoat){
@@ -5342,6 +6019,19 @@ function paintCity(c,siege,left,top,width,height){
     box(c,cl-40,cy-46,44,92,'#5e615a88',2);box(c,cr-4,cy-46,44,92,'#5e615a88',2)
     box(c,cx-46,ct-40,92,44,'#5e615a88',2);box(c,cx-46,cb-4,92,44,'#5e615a88',2)
   }
+  // 树木与青石在道路与护城河之上绘制，且严格避开路面、河道与掩体工事，绝不重叠。
+  for(const [tx,ty,rx,ry,conifer] of [
+    [970,625,44,54,true],[970,1075,44,54,true],[2710,625,44,54,true],[2710,1075,44,54,true],
+    [1515,295,68,26,false],[2165,295,68,26,false],[1515,1405,68,26,false],[2165,1405,68,26,false],
+  ])copse(c,tx,ty,rx,ry,14,45,conifer)
+  for(const [kx,ky,kw,kh] of [
+    [135,470,52,38],[535,165,48,36],[535,1535,50,36],[960,125,48,34],[2740,125,50,34],
+    [960,1575,48,34],[2740,1575,50,36],[3265,480,54,38],[3265,1210,50,36],
+  ])if(!blockedForDecor(kx,ky,48))fieldRock(c,kx,ky,kw,kh)
+  for(let i=0;i<36;i++){
+    const x=120+noise(i+seedSalt,12)*(width-240),y=110+noise(i+seedSalt,31)*(height-220)
+    if(!blockedForDecor(x,y,105))copse(c,x,y,68,46,12,42,(i+seedSalt)%3===0)
+  }
   // 顺城街与十字主街铺错缝青石，街心铺铜色八角纹。
     box(c,il,it,ir-il,ib-it,'#424e4e')
     for(let i=0;i<37;i++)for(let j=0;j<33;j++){
@@ -5363,8 +6053,6 @@ function paintCity(c,siege,left,top,width,height){
       c.restore()
     }
     ring(c,cx,cy,29,'#e2cd96',3)
-    box(c,cx-49,cy-14,98,28,'#2c3734ef',3,'#bca675')
-    text(c,'鼓楼广场',cx,cy,19,'#f1daa9',700,'center')
   // 城内八大实体街区建筑
   for(const b of buildings||[])drawSiegeBuilding(c,b)
   // 四面青砖厚城墙（外侧女墙垛口 + 宽阔马道 + 内侧护墙 + 马面敌台）
@@ -5410,10 +6098,6 @@ function paintCity(c,siege,left,top,width,height){
     box(c,tx-wt/2-8,ty-wt/2-8,wt+16,wt+16,'#626a67',2,'#2c3231')
     watchTower(c,tx,ty,wt+50)
   }
-  // 城外四关小聚落点缀（非碰撞装饰）
-  for(const [sx,sy,sw,sh] of [[280,580,72,44],[370,625,60,38],[290,1080,74,44],[385,1120,58,38],[1640,210,64,38],[2040,1490,68,40]]){
-    cityRoof(c,sx,sy,sw,sh,'slate')
-  }
   text(c,'西关攻城阵地',500,cy-145,18,'rgba(226,219,184,.48)',700,'center')
   text(c,'北郊迂回阵地',cx-260,ct-180,15,'rgba(226,219,184,.40)',600,'center')
   text(c,'南郊迂回阵地',cx-260,cb+180,15,'rgba(226,219,184,.40)',600,'center')
@@ -5438,13 +6122,13 @@ function battleGround(c,left,width,terrain=null,siege=null,arena=null,covers=nul
       if(bitmap){bitmap.width=width;bitmap.height=height}
       const layer=bitmap?.getContext?.('2d')
       if(layer){
-        paintCity(layer,siege,left,top,width,height)
+        paintCity(layer,siege,left,top,width,height,covers)
         surface=bitmap
         cityCache.set(siege,surface)
       }
     }
     if(surface)c.drawImage(surface,left,top)
-    else paintCity(c,siege,left,top,width,height)
+    else paintCity(c,siege,left,top,width,height,covers)
     for(const gate of siege.gates)drawSiegeGate(c,gate,siege)
     c.restore()
     return
@@ -5565,7 +6249,7 @@ function tacticalMarker(c,unit,hostile,selected,covered,scale=1){
   c.restore()
 }
 
-__exp.UNIT_COLORS=UNIT_COLORS;__exp.baseRegionMap=baseRegionMap;__exp.villageFields=villageFields;__exp.mapFlag=mapFlag;__exp.siteArt=siteArt;__exp.overviewPin=overviewPin;__exp.plate=plate;__exp.compass=compass;__exp.atlasMargins=atlasMargins;__exp.mapFrame=mapFrame;__exp.crest=crest;__exp.title=title;__exp.buttonFace=buttonFace;__exp.modalFrame=modalFrame;__exp.battleGround=battleGround;__exp.tacticalMarker=tacticalMarker;
+__exp.UNIT_COLORS=UNIT_COLORS;__exp.baseRegionMap=baseRegionMap;__exp.villageFields=villageFields;__exp.mapFlag=mapFlag;__exp.siteArt=siteArt;__exp.overviewPin=overviewPin;__exp.plate=plate;__exp.compass=compass;__exp.atlasMargins=atlasMargins;__exp.mapFrame=mapFrame;__exp.crest=crest;__exp.title=title;__exp.buttonFace=buttonFace;__exp.modalFrame=modalFrame;__exp.siegeLabels=siegeLabels;__exp.siegeCovers=siegeCovers;__exp.battleGround=battleGround;__exp.tacticalMarker=tacticalMarker;
 };
 __mods["js/regions.js"]=function(__exp,__req,__bind){
 let OCCUPIABLE_SITES, mapRegion;__bind('js/world-map.js',m=>{OCCUPIABLE_SITES=m.OCCUPIABLE_SITES;mapRegion=m.mapRegion;});let FORMATION_TYPES, detachGarrison, formationRoots, recallToStandby, syncIdleBranches;__bind('js/state.js',m=>{FORMATION_TYPES=m.FORMATION_TYPES;detachGarrison=m.detachGarrison;formationRoots=m.formationRoots;recallToStandby=m.recallToStandby;syncIdleBranches=m.syncIdleBranches;});let formationActivity;__bind('js/base.js',m=>{formationActivity=m.formationActivity;});let campaignDeployment, shareCounts;__bind('js/campaign.js',m=>{campaignDeployment=m.campaignDeployment;shareCounts=m.shareCounts;});let weaponById;__bind('js/weapons.js',m=>{weaponById=m.weaponById;});let RECRUITMENT;__bind('js/logistics.js',m=>{RECRUITMENT=m.RECRUITMENT;});let villageUnits, villageLocalUnits, recallGarrison, evacuateVillage, armorySiteIds, destroyArmory;__bind('js/villages.js',m=>{villageUnits=m.villageUnits;villageLocalUnits=m.villageLocalUnits;recallGarrison=m.recallGarrison;evacuateVillage=m.evacuateVillage;armorySiteIds=m.armorySiteIds;destroyArmory=m.destroyArmory;});function initialEnemies(site,troops=site.enemyTroops){
@@ -5617,7 +6301,7 @@ function regionLocalUnits(s,id){
   return [...stationed,...formationRoots(s).filter(unit=>!stationedIds.has(unit.id)&&unit.splitOrigin===id&&!['march','battle'].includes(formationActivity(s,unit.id,true)))]
 }
 const regionEnemyTroops =(s,id)=>(regionRecord(s,id)?.enemies||[]).reduce((sum,u)=>sum+u.troops,0)
-const regionOwner =(s,id)=>regionEnemyTroops(s,id)>0?'enemy':(s.baseVillageId!=null&&mapRegion(id)?.villageId===s.baseVillageId)||regionUnits(s,id).length?'player':'neutral'
+const regionOwner =(s,id)=>regionEnemyTroops(s,id)>0?'enemy':(s.baseVillageId!=null&&(id===s.baseVillageId||mapRegion(id)?.villageId===s.baseVillageId))||regionUnits(s,id).length?'player':'neutral'
 function normalizeEnemyUnits(units,city=false){
   if(!Array.isArray(units))return []
   const types=city?['regiment','brigade','division','army']:['squad','platoon','company','battalion','regiment','brigade','division','army']
@@ -5706,7 +6390,7 @@ function resolveRegionBattle(s,battle){
 __exp.freshRegions=freshRegions;__exp.regionRecord=regionRecord;__exp.regionUnits=regionUnits;__exp.regionEnemyTroops=regionEnemyTroops;__exp.regionOwner=regionOwner;__exp.generateStartingRegions=generateStartingRegions;__exp.regionLocalUnits=regionLocalUnits;__exp.normalizeEnemyUnits=normalizeEnemyUnits;__exp.normalizeRegions=normalizeRegions;__exp.regionDispatch=regionDispatch;__exp.occupyRegion=occupyRegion;__exp.recallRegion=recallRegion;__exp.survivingEnemyUnits=survivingEnemyUnits;__exp.resolveRegionBattle=resolveRegionBattle;
 };
 __mods["js/state.js"]=function(__exp,__req,__bind){
-let WEAPONS, restoreBulletCount;__bind('js/weapons.js',m=>{WEAPONS=m.WEAPONS;restoreBulletCount=m.restoreBulletCount;});let FOODS, FISH, DISHES, freshLogistics, RECRUITMENT, RATIONS, HUNGER, recruitmentFoodCost, recruitmentSupport, VILLAGE_SUPPLY_IDS, normalizeVillageMobilization;__bind('js/logistics.js',m=>{FOODS=m.FOODS;FISH=m.FISH;DISHES=m.DISHES;freshLogistics=m.freshLogistics;RECRUITMENT=m.RECRUITMENT;RATIONS=m.RATIONS;HUNGER=m.HUNGER;recruitmentFoodCost=m.recruitmentFoodCost;recruitmentSupport=m.recruitmentSupport;VILLAGE_SUPPLY_IDS=m.VILLAGE_SUPPLY_IDS;normalizeVillageMobilization=m.normalizeVillageMobilization;});let freshShop, normalizeShop, buyStock;__bind('js/shop.js',m=>{freshShop=m.freshShop;normalizeShop=m.normalizeShop;buyStock=m.buyStock;});let freshBase, normalizeBase, farmWorkers, farmReserveWorkers, farmTasks, formationActivity, activityLabel, activeFormationIds;__bind('js/base.js',m=>{freshBase=m.freshBase;normalizeBase=m.normalizeBase;farmWorkers=m.farmWorkers;farmReserveWorkers=m.farmReserveWorkers;farmTasks=m.farmTasks;formationActivity=m.formationActivity;activityLabel=m.activityLabel;activeFormationIds=m.activeFormationIds;});let applyProductionLosses, freshFacilities, normalizeFacilities;__bind('js/facilities.js',m=>{applyProductionLosses=m.applyProductionLosses;freshFacilities=m.freshFacilities;normalizeFacilities=m.normalizeFacilities;});let freshVillages, normalizeVillages, reconcileVillageGarrisons, villageOfFormation, villageEnemyTroops;__bind('js/villages.js',m=>{freshVillages=m.freshVillages;normalizeVillages=m.normalizeVillages;reconcileVillageGarrisons=m.reconcileVillageGarrisons;villageOfFormation=m.villageOfFormation;villageEnemyTroops=m.villageEnemyTroops;});let ALL_VILLAGES, FORMER_BASE_VILLAGE_ID, mapLocation, mapRegion, mapVillage;__bind('js/world-map.js',m=>{ALL_VILLAGES=m.ALL_VILLAGES;FORMER_BASE_VILLAGE_ID=m.FORMER_BASE_VILLAGE_ID;mapLocation=m.mapLocation;mapRegion=m.mapRegion;mapVillage=m.mapVillage;});let freshRegions, generateStartingRegions, normalizeRegions;__bind('js/regions.js',m=>{freshRegions=m.freshRegions;generateStartingRegions=m.generateStartingRegions;normalizeRegions=m.normalizeRegions;});let freshMarches, normalizeMarches, marchOrigin;__bind('js/marching.js',m=>{freshMarches=m.freshMarches;normalizeMarches=m.normalizeMarches;marchOrigin=m.marchOrigin;});let freshGathering, normalizeGathering;__bind('js/gathering.js',m=>{freshGathering=m.freshGathering;normalizeGathering=m.normalizeGathering;});let freshRaids, normalizeRaids;__bind('js/raids.js',m=>{freshRaids=m.freshRaids;normalizeRaids=m.normalizeRaids;});let POPULATION_SITES;__bind('js/population.js',m=>{POPULATION_SITES=m.POPULATION_SITES;});const SAVE_KEY = 'zhihuiqianxian.save.v1'
+let WEAPONS, restoreBulletCount;__bind('js/weapons.js',m=>{WEAPONS=m.WEAPONS;restoreBulletCount=m.restoreBulletCount;});let FOODS, FISH, DISHES, freshLogistics, RECRUITMENT, RATIONS, HUNGER, recruitmentFoodCost, recruitmentSupport, VILLAGE_SUPPLY_IDS, normalizeVillageMobilization;__bind('js/logistics.js',m=>{FOODS=m.FOODS;FISH=m.FISH;DISHES=m.DISHES;freshLogistics=m.freshLogistics;RECRUITMENT=m.RECRUITMENT;RATIONS=m.RATIONS;HUNGER=m.HUNGER;recruitmentFoodCost=m.recruitmentFoodCost;recruitmentSupport=m.recruitmentSupport;VILLAGE_SUPPLY_IDS=m.VILLAGE_SUPPLY_IDS;normalizeVillageMobilization=m.normalizeVillageMobilization;});let freshShop, normalizeShop, buyStock;__bind('js/shop.js',m=>{freshShop=m.freshShop;normalizeShop=m.normalizeShop;buyStock=m.buyStock;});let freshBase, normalizeBase, farmWorkers, farmReserveWorkers, farmTasks, formationActivity, activityLabel, activeFormationIds;__bind('js/base.js',m=>{freshBase=m.freshBase;normalizeBase=m.normalizeBase;farmWorkers=m.farmWorkers;farmReserveWorkers=m.farmReserveWorkers;farmTasks=m.farmTasks;formationActivity=m.formationActivity;activityLabel=m.activityLabel;activeFormationIds=m.activeFormationIds;});let applyProductionLosses, freshFacilities, normalizeFacilities;__bind('js/facilities.js',m=>{applyProductionLosses=m.applyProductionLosses;freshFacilities=m.freshFacilities;normalizeFacilities=m.normalizeFacilities;});let freshVillages, normalizeVillages, reconcileVillageGarrisons, villageOfFormation, villageEnemyTroops;__bind('js/villages.js',m=>{freshVillages=m.freshVillages;normalizeVillages=m.normalizeVillages;reconcileVillageGarrisons=m.reconcileVillageGarrisons;villageOfFormation=m.villageOfFormation;villageEnemyTroops=m.villageEnemyTroops;});let ALL_VILLAGES, FORMER_BASE_VILLAGE_ID, mapBaseSite, mapLocation, mapRegion, mapVillage;__bind('js/world-map.js',m=>{ALL_VILLAGES=m.ALL_VILLAGES;FORMER_BASE_VILLAGE_ID=m.FORMER_BASE_VILLAGE_ID;mapBaseSite=m.mapBaseSite;mapLocation=m.mapLocation;mapRegion=m.mapRegion;mapVillage=m.mapVillage;});let freshRegions, generateStartingRegions, normalizeRegions, regionEnemyTroops, regionOwner;__bind('js/regions.js',m=>{freshRegions=m.freshRegions;generateStartingRegions=m.generateStartingRegions;normalizeRegions=m.normalizeRegions;regionEnemyTroops=m.regionEnemyTroops;regionOwner=m.regionOwner;});let freshMarches, normalizeMarches, marchOrigin;__bind('js/marching.js',m=>{freshMarches=m.freshMarches;normalizeMarches=m.normalizeMarches;marchOrigin=m.marchOrigin;});let freshGathering, normalizeGathering;__bind('js/gathering.js',m=>{freshGathering=m.freshGathering;normalizeGathering=m.normalizeGathering;});let freshRaids, normalizeRaids;__bind('js/raids.js',m=>{freshRaids=m.freshRaids;normalizeRaids=m.normalizeRaids;});let POPULATION_SITES;__bind('js/population.js',m=>{POPULATION_SITES=m.POPULATION_SITES;});const SAVE_KEY = 'zhihuiqianxian.save.v1'
 const BASE_RESERVE_ACTOR_ID ='base-reserve'
 const FORMATION_NUMBER_VERSION=1
 const FORMATION_TYPES = [
@@ -6141,29 +6825,33 @@ function createNewGameSave(random=Math.random){
   }
   return s
 }
-function chooseStartingBase(s,villageId){
-  if(s.baseVillageId!==null||!mapVillage(villageId)||villageEnemyTroops(s,villageId)>0)return false
-  s.baseVillageId=villageId
+function chooseStartingBase(s,siteId){
+  const site=mapBaseSite(siteId)
+  if(s.baseVillageId!==null||!site||regionEnemyTroops(s,site.regionId??site.id)>0)return false
+  s.baseVillageId=site.id
   return true
 }
-function baseRelocationError(s,villageId){
+function baseRelocationError(s,siteId){
   if(s.baseVillageId===null)return '请先选择初始根据地'
-  if(!mapVillage(villageId)||s.baseVillageId===villageId)return '请选择另一座村庄'
-  if(villageEnemyTroops(s,villageId)>0)return '该村已被敌军占领'
-  if(s.raidAlerts.some(alert=>alert.siteId===villageId))return '该村正在遭袭，请先击退敌军'
+  const site=mapBaseSite(siteId)
+  if(!site||s.baseVillageId===site.id)return '请选择另一处无敌军据点'
+  const regionId=site.regionId??site.id
+  if(regionEnemyTroops(s,regionId)>0)return '该据点已被敌军占领'
+  if(s.raidAlerts.some(alert=>alert.siteId===site.id||alert.siteId===regionId))return '该据点正在遭袭，请先击退敌军'
   return ''
 }
-function relocateBase(s,villageId){
-  const message=baseRelocationError(s,villageId)
+function relocateBase(s,siteId){
+  const message=baseRelocationError(s,siteId)
   if(message)return {ok:false,message}
-  s.baseVillageId=villageId
+  s.baseVillageId=mapBaseSite(siteId).id
   syncIdleBranches(s)
   return {ok:true}
 }
 function normalizeSave(raw){
   if(!raw||typeof raw!=='object'||Array.isArray(raw))return createNewGameSave()
   const s=freshSave()
-  s.baseVillageId=raw.baseVillageId===null||mapVillage(raw.baseVillageId)?raw.baseVillageId:FORMER_BASE_VILLAGE_ID
+  const restoredBase=raw.baseVillageId===null?null:mapBaseSite(raw.baseVillageId)
+  s.baseVillageId=raw.baseVillageId===null?null:restoredBase?restoredBase.id:FORMER_BASE_VILLAGE_ID
   s.warehouseRiceSupply20261117=raw.warehouseRiceSupply20261117===true
   s.warehouseFoodAdjustmentVersion=raw.warehouseFoodAdjustmentVersion===1?1:0
   Object.assign(s,normalizeShop(raw))
@@ -6586,8 +7274,8 @@ function feedHungryTroops(s){
 const recruitmentFoodCost =s=>(s.mobilizationDiscounts||0)>0?3:RECRUITMENT.foodPerBatch
 const freshMobilization =()=>({mobilizationFood:0,mobilizationCoins:0,mobilizationActive:false,recruitElapsed:0,lastDonationFood:null,donationStreak:0,recruitedTroops:0,recruitmentCount:0})
 function canMobilizeAt(s,id){
-  if(mapRegion(id)?.type==='city')return !!regionRecord(s,id)?.garrisonIds?.length&&regionOwner(s,id)==='player'
-  return villageControlled(s,id)&&villageUnits(s,id).length>0
+  if(mapRegion(id)?.type==='city')return regionOwner(s,id)==='player'&&(s.baseVillageId===id||!!regionRecord(s,id)?.garrisonIds?.length)
+  return villageControlled(s,id)&&(s.baseVillageId===id||villageUnits(s,id).length>0)
 }
 const mobilizationSites =s=>[...garrisonedVillages(s),...MAP_CITIES.filter(city=>canMobilizeAt(s,city.id))]
 function mobilizationRecord(s,villageId=null,create=false){
@@ -6877,8 +7565,8 @@ function villageControlled(s,id){
   return isVillage(id)&&villageEnemyTroops(s,id)===0&&(s.baseVillageId===id||villageUnits(s,id).length>0)
 }
 const controlledVillages =s=>ALL_VILLAGES.filter(v=>villageControlled(s,v.id))
-// 只有被我方驻军的村庄才能参与发动群众。
-const garrisonedVillages =s=>ALL_VILLAGES.filter(v=>villageControlled(s,v.id)&&villageUnits(s,v.id).length>0)
+// 根据地中心所在的村庄或有我方驻军的村庄均可参与发动群众。
+const garrisonedVillages =s=>ALL_VILLAGES.filter(v=>villageControlled(s,v.id)&&(s.baseVillageId===v.id||villageUnits(s,v.id).length>0))
 function normalizeVillages(s,raw){
   Object.assign(s,freshVillages())
   normalizePopulation(s,raw)
@@ -7649,6 +8337,7 @@ __exp.SHOP_INTERVAL=SHOP_INTERVAL;__exp.SHOP_LIMITS=SHOP_LIMITS;__exp.freshShop=
 };
 __mods["js/marching.js"]=function(__exp,__req,__bind){
 let MAP_BASE, MAP_ROADS, MAP_REGION_ROADS, ALL_VILLAGES, mapBase, mapRegion, mapLocation;__bind('js/world-map.js',m=>{MAP_BASE=m.MAP_BASE;MAP_ROADS=m.MAP_ROADS;MAP_REGION_ROADS=m.MAP_REGION_ROADS;ALL_VILLAGES=m.ALL_VILLAGES;mapBase=m.mapBase;mapRegion=m.mapRegion;mapLocation=m.mapLocation;});let detachGarrison, formationRoots, garrisonSite;__bind('js/state.js',m=>{detachGarrison=m.detachGarrison;formationRoots=m.formationRoots;garrisonSite=m.garrisonSite;});let activityLabel, formationActivity;__bind('js/base.js',m=>{activityLabel=m.activityLabel;formationActivity=m.formationActivity;});let regionDispatch, regionUnits, regionEnemyTroops, occupyRegion;__bind('js/regions.js',m=>{regionDispatch=m.regionDispatch;regionUnits=m.regionUnits;regionEnemyTroops=m.regionEnemyTroops;occupyRegion=m.occupyRegion;});let stationTroops;__bind('js/villages.js',m=>{stationTroops=m.stationTroops;});let hungerStatus;__bind('js/logistics.js',m=>{hungerStatus=m.hungerStatus;});const MARCH_SPEED =160
+const MARCH_COLUMN_SPACING =96
 const freshMarches =()=>({marchingOrders:[]})
 const distance=(a,b)=>Math.hypot(b.x-a.x,b.y-a.y)
 const routeLength =route=>route.slice(1).reduce((n,p,i)=>n+distance(route[i],p),0)
@@ -7682,14 +8371,23 @@ function roadMarch(target,origin='base'){
   return {route,stops}
 }
 const marchRoute =(target,origin)=>roadMarch(target,origin).route
-function marchPosition(order){
-  let left=order.travelled
-  for(let i=1;i<order.route.length;i++){
-    const a=order.route[i-1],b=order.route[i],length=distance(a,b)
+function marchPositionAt(route,travelled){
+  if(!route?.length)return {x:0,y:0}
+  let left=Math.max(0,travelled)
+  for(let i=1;i<route.length;i++){
+    const a=route[i-1],b=route[i],length=distance(a,b)
     if(left<=length){const t=length?left/length:0;return {x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t}}
     left-=length
   }
-  return {...order.route[order.route.length-1]}
+  return {...route[route.length-1]}
+}
+const marchPosition =order=>marchPositionAt(order.route,order.travelled)
+// 多支部队沿同一道路按玩家选择顺序排成单列纵队依次跟随行军。
+function marchUnitPositions(order,spacing=MARCH_COLUMN_SPACING){
+  return order.unitIds.map((unitId,index)=>({
+    unitId,
+    ...marchPositionAt(order.route,Math.max(0,order.travelled-index*spacing))
+  }))
 }
 
 // 出发地：已驻防则从驻地出发；刚从驻军分出的待命部队从原上级所在地出发；其余才从根据地出发。
@@ -7764,7 +8462,7 @@ function advanceMarches(s,seconds){
   return arrived
 }
 
-__exp.MARCH_SPEED=MARCH_SPEED;__exp.freshMarches=freshMarches;__exp.routeLength=routeLength;__exp.marchTarget=marchTarget;__exp.marchRegionId=marchRegionId;__exp.marchRoute=marchRoute;__exp.roadMarch=roadMarch;__exp.marchPosition=marchPosition;__exp.marchOrigin=marchOrigin;__exp.startMarch=startMarch;__exp.startGarrisonTransfer=startGarrisonTransfer;__exp.normalizeMarches=normalizeMarches;__exp.advanceMarches=advanceMarches;
+__exp.MARCH_SPEED=MARCH_SPEED;__exp.MARCH_COLUMN_SPACING=MARCH_COLUMN_SPACING;__exp.freshMarches=freshMarches;__exp.routeLength=routeLength;__exp.marchTarget=marchTarget;__exp.marchRegionId=marchRegionId;__exp.marchRoute=marchRoute;__exp.marchPosition=marchPosition;__exp.roadMarch=roadMarch;__exp.marchPositionAt=marchPositionAt;__exp.marchUnitPositions=marchUnitPositions;__exp.marchOrigin=marchOrigin;__exp.startMarch=startMarch;__exp.startGarrisonTransfer=startGarrisonTransfer;__exp.normalizeMarches=normalizeMarches;__exp.advanceMarches=advanceMarches;
 };
 __mods["js/raids.js"]=function(__exp,__req,__bind){
 let ALL_VILLAGES, MAP_REGIONS, OCCUPIABLE_SITES, mapRegion;__bind('js/world-map.js',m=>{ALL_VILLAGES=m.ALL_VILLAGES;MAP_REGIONS=m.MAP_REGIONS;OCCUPIABLE_SITES=m.OCCUPIABLE_SITES;mapRegion=m.mapRegion;});let CampaignBattle, combatGroups, shareCounts;__bind('js/campaign.js',m=>{CampaignBattle=m.CampaignBattle;combatGroups=m.combatGroups;shareCounts=m.shareCounts;});let formationRoots, formationName, FORMATION_TYPES, settle, syncIdleBranches, baseReserveTroops, BASE_RESERVE_ACTOR_ID;__bind('js/state.js',m=>{formationRoots=m.formationRoots;formationName=m.formationName;FORMATION_TYPES=m.FORMATION_TYPES;settle=m.settle;syncIdleBranches=m.syncIdleBranches;baseReserveTroops=m.baseReserveTroops;BASE_RESERVE_ACTOR_ID=m.BASE_RESERVE_ACTOR_ID;});let hungerStatus, RECRUITMENT;__bind('js/logistics.js',m=>{hungerStatus=m.hungerStatus;RECRUITMENT=m.RECRUITMENT;});let WEAPONS;__bind('js/weapons.js',m=>{WEAPONS=m.WEAPONS;});let activeFormationIds, assignFormations, formationActivity;__bind('js/base.js',m=>{activeFormationIds=m.activeFormationIds;assignFormations=m.assignFormations;formationActivity=m.formationActivity;});let armoryUnitSite, villageLocalUnits, evacuateVillage, destroyArmory;__bind('js/villages.js',m=>{armoryUnitSite=m.armoryUnitSite;villageLocalUnits=m.villageLocalUnits;evacuateVillage=m.evacuateVillage;destroyArmory=m.destroyArmory;});let availableWorkforce, taskWorkersFrom;__bind('js/workforce.js',m=>{availableWorkforce=m.availableWorkforce;taskWorkersFrom=m.taskWorkersFrom;});let roadMarch, marchPosition, routeLength, marchOrigin;__bind('js/marching.js',m=>{roadMarch=m.roadMarch;marchPosition=m.marchPosition;routeLength=m.routeLength;marchOrigin=m.marchOrigin;});let normalizeEnemyUnits, regionEnemyTroops, regionLocalUnits, regionOwner, regionRecord, survivingEnemyUnits;__bind('js/regions.js',m=>{normalizeEnemyUnits=m.normalizeEnemyUnits;regionEnemyTroops=m.regionEnemyTroops;regionLocalUnits=m.regionLocalUnits;regionOwner=m.regionOwner;regionRecord=m.regionRecord;survivingEnemyUnits=m.survivingEnemyUnits;});let reconcileGathering;__bind('js/gathering.js',m=>{reconcileGathering=m.reconcileGathering;});const RAID_INTERVAL =300
@@ -7861,7 +8559,7 @@ const validRaid=raid=>raid&&Number.isSafeInteger(raid.id)&&raid.id>=1&&raidSite(
 const reportCount=value=>Number.isSafeInteger(value)&&value>0?value:0
 const reportVisible=(report,now)=>Number.isSafeInteger(report.expiresAt)&&report.expiresAt>now
 const interceptedTarget=alert=>raidSite(alert.interceptedTargetId)
-const isRaidBase=(s,site)=>site.type==='village'&&site.id===s.baseVillageId
+const isRaidBase=(s,site)=>site.id===s.baseVillageId
 function raidCanOccupy(s,alert,site){
   const owner=regionOwner(s,site.regionId||site.id)
   if(isRaidBase(s,site))return owner==='player'
@@ -7891,8 +8589,10 @@ const raidLocalUnits=(s,site)=>{
   }
   const record=s.mapRegions[site.id]
   if(!record||record.enemies.length)return []
+  const base=isRaidBase(s,site)
   const local=regionLocalUnits(s,site.id)
-  return factoryIds.size?[...local,...formationRoots(s).filter(unit=>factoryIds.has(unit.id)&&!local.includes(unit))]:local
+  const localIds=new Set(local.map(unit=>unit.id))
+  return [...local,...formationRoots(s).filter(unit=>!localIds.has(unit.id)&&(factoryIds.has(unit.id)||base&&marchOrigin(s,unit.id)==='base'))]
 }
 const raidHasPresence=(s,site)=>raidLocalUnits(s,site).length>0||isRaidBase(s,site)&&baseReserveTroops(s)>0
 function normalizeRaids(s,raw){
@@ -8024,7 +8724,7 @@ function advanceEnemyOccupation(s,seconds,random=Math.random,engagedRegionId=nul
     const site=raidSite(order.siteId),regionId=site.regionId||site.id
     if(regionId===engagedRegionId)return null
     const owner=regionOwner(s,regionId)
-    if(owner==='enemy'||site.type==='village'&&site.id===s.baseVillageId){
+    if(owner==='enemy'||isRaidBase(s,site)){
       if(order.originId===engagedRegionId)return null
       returnRaidTroops(s,order.originId,order.sentUnits)
       s.enemyOccupation=null
@@ -8246,7 +8946,7 @@ function finishRaid(s,battle){
 __exp.RAID_INTERVAL=RAID_INTERVAL;__exp.RAID_RESPONSE_WINDOW=RAID_RESPONSE_WINDOW;__exp.RAID_TRAVEL_SECONDS=RAID_TRAVEL_SECONDS;__exp.RAID_ALERT_LIMIT=RAID_ALERT_LIMIT;__exp.ENEMY_OCCUPATION_INTERVAL=ENEMY_OCCUPATION_INTERVAL;__exp.freshRaids=freshRaids;__exp.raidSite=raidSite;__exp.raidOrigin=raidOrigin;__exp.raidApproaching=raidApproaching;__exp.raidOutcomeLabel=raidOutcomeLabel;__exp.raidReportStatus=raidReportStatus;__exp.raidRepelled=raidRepelled;__exp.raidMarch=raidMarch;__exp.raidInterception=raidInterception;__exp.normalizeRaids=normalizeRaids;__exp.advanceRaids=advanceRaids;__exp.advanceEnemyOccupation=advanceEnemyOccupation;__exp.raidDeployment=raidDeployment;__exp.raidDefenders=raidDefenders;__exp.assignRaidDefenders=assignRaidDefenders;__exp.makeRaidBattle=makeRaidBattle;__exp.resolveRaidAutomatically=resolveRaidAutomatically;__exp.settleRaid=settleRaid;__exp.autoDefendRaid=autoDefendRaid;__exp.finishRaid=finishRaid;
 };
 __mods["js/campaign.js"]=function(__exp,__req,__bind){
-let Battle;__bind('js/battle.js',m=>{Battle=m.Battle;});let formationRoots, formationName, FORMATION_TYPES;__bind('js/state.js',m=>{formationRoots=m.formationRoots;formationName=m.formationName;FORMATION_TYPES=m.FORMATION_TYPES;});let GRENADE, WEAPONS, weaponById;__bind('js/weapons.js',m=>{GRENADE=m.GRENADE;WEAPONS=m.WEAPONS;weaponById=m.weaponById;});let formationActivity, activityLabel;__bind('js/base.js',m=>{formationActivity=m.formationActivity;activityLabel=m.activityLabel;});let makeCovers, makeSiegeCovers, coverReduction, COVER_ZONE, RIVER_BRIDGES, FIELD_STRUCTURES;__bind('js/covers.js',m=>{makeCovers=m.makeCovers;makeSiegeCovers=m.makeSiegeCovers;coverReduction=m.coverReduction;COVER_ZONE=m.COVER_ZONE;RIVER_BRIDGES=m.RIVER_BRIDGES;FIELD_STRUCTURES=m.FIELD_STRUCTURES;});const clamp = (value, min, max) => Math.max(min, Math.min(max, value))
+let Battle;__bind('js/battle.js',m=>{Battle=m.Battle;});let formationRoots, formationName, FORMATION_TYPES;__bind('js/state.js',m=>{formationRoots=m.formationRoots;formationName=m.formationName;FORMATION_TYPES=m.FORMATION_TYPES;});let GRENADE, WEAPONS, weaponById;__bind('js/weapons.js',m=>{GRENADE=m.GRENADE;WEAPONS=m.WEAPONS;weaponById=m.weaponById;});let formationActivity, activityLabel;__bind('js/base.js',m=>{formationActivity=m.formationActivity;activityLabel=m.activityLabel;});let makeCovers, makeSiegeCovers, makeSiegeBuildings, coverReduction, COVER_ZONE, RIVER_BRIDGES, FIELD_STRUCTURES, fieldVariant, transformFieldPoint, fieldStructuresFor, riverBridgesFor;__bind('js/covers.js',m=>{makeCovers=m.makeCovers;makeSiegeCovers=m.makeSiegeCovers;makeSiegeBuildings=m.makeSiegeBuildings;coverReduction=m.coverReduction;COVER_ZONE=m.COVER_ZONE;RIVER_BRIDGES=m.RIVER_BRIDGES;FIELD_STRUCTURES=m.FIELD_STRUCTURES;fieldVariant=m.fieldVariant;transformFieldPoint=m.transformFieldPoint;fieldStructuresFor=m.fieldStructuresFor;riverBridgesFor=m.riverBridgesFor;});const clamp = (value, min, max) => Math.max(min, Math.min(max, value))
 const MELEE={id:'melee',range:34,interval:.65,damage:.42}
 function formationKindFor(unit){
   if(unit?.type){
@@ -8501,12 +9201,15 @@ function makeSiegeLayout(enemyTroops,coverSeed='city'){
     {id:'gate-south',side:'south',name:'南门',x:cx,y:bottom-wallThick/2,half:62,outerX:cx,outerY:bottom+34,innerX:cx,innerY:innerBottom-34,hp:gateMaxHp,maxHp:gateMaxHp,isGate:true,breached:false},
     {id:'gate-east',side:'east',name:'东门',x:right-wallThick/2,y:cy,half:62,outerX:right+34,outerY:cy,innerX:innerRight-34,innerY:cy,hp:gateMaxHp,maxHp:gateMaxHp,isGate:true,breached:false},
   ]
-  return {
+  const siege={
+    seed:String(coverSeed),
     left,right,top,bottom,wallThick,wallHalf:wallThick/2,wallX:left+wallThick/2,gateY:cy,gateHalfH:62,
     innerLeft,innerRight,innerTop,innerBottom,cx,cy,hasMoat:cityHasMoat(coverSeed),
-    gates,gate:gates[0],buildings:SIEGE_BUILDINGS.map(b=>({...b})),
+    gates,gate:gates[0],buildings:[],
     breached:false,breachedName:'',breachNotice:0,
   }
+  siege.buildings=makeSiegeBuildings(coverSeed,siege)
+  return siege
 }
 function isInsideCity(p,siege){
   return p.x>siege.innerLeft-4&&p.x<siege.innerRight+4&&p.y>siege.innerTop-4&&p.y<siege.innerBottom+4
@@ -8545,22 +9248,23 @@ function siegeMoatRects(siege){
     make(oL,cb+mg,cx-bh,oB),make(cx+bh,cb+mg,oR,oB),
   ]
 }
-function riverWaterRects(arena){
+function riverWaterRects(arena,bridges=RIVER_BRIDGES){
   // 河流扩大战场中央水体阻挡，仅保留北/中/南三座桥梁通行口。
   const midX=arena.x+arena.w/2,make=(y1,y2)=>({x:midX,y:(y1+y2)/2,w:116,h:y2-y1,pad:12})
-  const bounds=[arena.y,...RIVER_BRIDGES.flat(),arena.y+arena.h]
+  const bounds=[arena.y,...bridges.flat(),arena.y+arena.h]
   return bounds.filter((_,i)=>i%2===0).map((start,i)=>make(start,bounds[i*2+1]))
 }
-function battleObstacles(arena,siege,terrain,solids){
+function battleObstacles(arena,siege,terrain,solids,bridges=RIVER_BRIDGES){
   if(siege)return [...siegeWallRects(siege),...siegeMoatRects(siege),...(siege.buildings||[]).map(b=>({x:b.x,y:b.y,w:b.w,h:b.h,pad:16}))]
-  if(arena?.expanded&&terrain==='river')return [...riverWaterRects(arena),...solids]
+  if(arena?.expanded&&terrain==='river')return [...riverWaterRects(arena,bridges),...solids]
   return solids
 }
 // 点到实体时停在保护区内侧。点中心标记优先贴近来路，点击边缘可指定另一面。
 function fieldDestination(nav,sx,sy,x,y){
-  if(!nav.solids?.length||!pointBlocked(x,y,nav.obstacles))return {x,y}
+  const targets=nav.solids?.length?nav.obstacles:nav.buildingObstacles
+  if(!targets?.length||!pointBlocked(x,y,targets))return {x,y}
   const choices=[]
-  for(const b of nav.obstacles){
+  for(const b of targets){
     const dx=x-b.x,dy=y-b.y
     if(Math.abs(dx)>b.w/2+b.pad||Math.abs(dy)>b.h/2+b.pad)continue
     const center=Math.abs(dx)<=Math.min(70,b.w*.4)&&Math.abs(dy)<=Math.min(20,b.h*.35)
@@ -8671,7 +9375,7 @@ function findBattlePath(nav,sx,sy,gx,gy,siege=null){
   const {arena,obstacles,cell,cols,rows,blocked,nearWall}=nav
   let tx=clamp(gx,arena.minX,arena.maxX),ty=clamp(gy,arena.minY,arena.maxY)
   if(!obstacles.length)return [{x:tx,y:ty}]
-  if(nav.solids?.length){
+  if(nav.solids?.length||(nav.buildingObstacles?.length&&(!siege||siege.breached||isInsideCity({x:sx,y:sy},siege)))){
     const goal=fieldDestination(nav,sx,sy,tx,ty)
     tx=goal.x;ty=goal.y
   }
@@ -8750,6 +9454,7 @@ class CampaignBattle extends Battle {
     const troops = roster.reduce((sum, unit) => sum + unit.troops, 0)
     super('campaign', level, troops)
     this.terrain=terrain
+    this.coverSeed=coverSeed
     this.arena=terrain?{...EXPANDED_ARENA}:{...LEGACY_ARENA}
     this.ammoStock=ammoStock;this.ammoSpent=0;this.grenadesSpent=0
     this.garrison=!!(PATROL_ROUTES[terrain]||terrain==='city')&&!String(coverSeed).startsWith('raid:')&&Array.isArray(regionEnemies)&&regionEnemies.length>0
@@ -8798,7 +9503,7 @@ class CampaignBattle extends Battle {
           const offset=idx>=SIEGE_WALL_STATIONS.length?24:0
           const ex=st.wall==='north'||st.wall==='south'?clamp(st.x+offset,st.minPos,st.maxPos):st.x
           const ey=st.wall==='west'||st.wall==='east'?clamp(st.y+offset,st.minPos,st.maxPos):st.y
-          this.enemies.push({...spec,x:ex,y:ey,hp:spec.troops,maxHp:spec.troops,cool:.65+(i%4)*.12,onWall:true,wallSide:st.wall,wallMin:st.minPos,wallMax:st.maxPos})
+          this.enemies.push({...spec,x:ex,y:ey,hp:spec.troops,maxHp:spec.troops,cool:.65+(i%4)*.12,onWall:true,wallSide:st.wall,homeWall:st.wall,wallMin:st.minPos,wallMax:st.maxPos})
         }else{
           const idx=spec.slot!==undefined?spec.slot:streetIdx++
           const pt=SIEGE_STREET_POINTS[idx%SIEGE_STREET_POINTS.length]
@@ -8827,9 +9532,12 @@ class CampaignBattle extends Battle {
     else if(parent)points=parent.patrol.points
     else{
       const routes=PATROL_ROUTES[this.terrain]
+      const variant=this.covers[0]?.variant
+      const patrolTransform=variant?{flipX:false,flipY:variant.flipY,shiftY:variant.shiftY}:null
       const route=routes[index%routes.length],offset=Math.floor(index/routes.length)%route.length
       points=route.map((_,i)=>{
-        const [x,y]=route[(i+offset)%route.length]
+        const [bx,by]=route[(i+offset)%route.length]
+        const {x,y}=transformFieldPoint(bx,by,patrolTransform)
         return fieldDestination(this.getNav(),x,y,x,y)
       })
       Object.assign(enemy,points[0])
@@ -8838,6 +9546,120 @@ class CampaignBattle extends Battle {
   }
   rememberContact(guard,attacker){
     if(guard.patrol)guard.patrol.lastSeen={x:attacker.x,y:attacker.y,until:this.time+SEARCH_SECONDS}
+    if(this.siege&&guard.onWall){
+      const gate=this.nearestSiegeGate(attacker)
+      if(gate)this.markGateAttacked(gate,attacker)
+    }
+  }
+  markGateAttacked(gate,attacker){
+    if(!gate)return
+    gate.lastHitAt=this.time
+    gate.alertUntil=this.time+SEARCH_SECONDS
+    gate.underAttack=true
+    gate.threatPoint=attacker?{x:attacker.x,y:attacker.y}:{x:gate.outerX,y:gate.outerY}
+    if(gate.breached||!this.enemies.some(e=>e.hp>0&&e.onWall&&(e.homeWall||e.wallSide)===gate.side))gate.needsWallReinforce=true
+  }
+  nearestSiegeGate(point,gates=this.siege?.gates){
+    if(!gates?.length)return null
+    return gates.reduce((a,b)=>Math.hypot(a.x-point.x,a.y-point.y)<Math.hypot(b.x-point.x,b.y-point.y)?a:b)
+  }
+  climbWallGuard(guard,gate){
+    const s=this.siege
+    if(!s||guard.onWall||!gate||gate.breached)return
+    const half=s.wallThick/2,side=gate.side,vert=side==='west'||side==='east'
+    const minPos=vert?s.top+50:s.left+70,maxPos=vert?s.bottom-50:s.right-70
+    const wallCoord=side==='west'?s.left+half:side==='east'?s.right-half:side==='north'?s.top+half:s.bottom-half
+    const center=vert?gate.y:gate.x
+    const taken=this.enemies.filter(e=>e!==guard&&e.hp>0&&e.onWall&&e.wallSide===side).map(e=>vert?e.y:e.x)
+    let chosen=center
+    for(const delta of [0,-76,76,-152,152,-228,228,-304,304,-380,380]){
+      const cand=clamp(center+delta,minPos,maxPos)
+      if(taken.every(pos=>Math.abs(pos-cand)>=68)){chosen=cand;break}
+    }
+    guard.onWall=true
+    guard.wallSide=side
+    guard.homeWall=side
+    guard.climbedFromStreet=true
+    guard.wallMin=minPos
+    guard.wallMax=maxPos
+    guard.x=vert?wallCoord:chosen
+    guard.y=vert?chosen:wallCoord
+    guard.path=null
+    delete guard.reinforceGate
+  }
+  descendWallGuard(guard,gate){
+    const s=this.siege
+    if(!s||!guard.onWall)return
+    const inset=34
+    let nx=guard.x,ny=guard.y
+    if(guard.wallSide==='west')nx=s.innerLeft+inset
+    else if(guard.wallSide==='east')nx=s.innerRight-inset
+    else if(guard.wallSide==='north')ny=s.innerTop+inset
+    else if(guard.wallSide==='south')ny=s.innerBottom-inset
+    else if(gate){nx=gate.innerX;ny=gate.innerY}
+    guard.onWall=false
+    delete guard.wallSide;delete guard.wallMin;delete guard.wallMax;delete guard.climbedFromStreet;delete guard.reinforceGate
+    guard.x=clamp(nx,s.innerLeft+24,s.innerRight-24)
+    guard.y=clamp(ny,s.innerTop+24,s.innerBottom-24)
+    pushOutOfRects(guard,this.getNav().obstacles,16)
+    guard.x=clamp(guard.x,s.innerLeft+24,s.innerRight-24)
+    guard.y=clamp(guard.y,s.innerTop+24,s.innerBottom-24)
+    guard.path=null
+    if(guard.patrol){
+      guard.patrol.points=cityPatrol(guard,s)
+      guard.patrol.next=0
+    }
+  }
+  updateSiegeDefense(alive,sightings){
+    const s=this.siege
+    if(!s)return
+    const insidePlayers=alive.filter(u=>isInsideCity(u,s))
+    const breachedGates=s.gates.filter(g=>g.breached)
+    for(const g of s.gates)g.penetrated=false
+    if(insidePlayers.length&&breachedGates.length){
+      for(const u of insidePlayers){
+        const closest=this.nearestSiegeGate(u,breachedGates)
+        if(closest)closest.penetrated=true
+        for(const g of breachedGates)if(Math.hypot(u.x-g.x,u.y-g.y)<=480)g.penetrated=true
+      }
+      // 我方部队攻入城内后，当前已破城门城墙上的守军（含此前登墙增援部队）全部撤入城内展开巷战。
+      for(const guard of this.enemies){
+        if(guard.hp<=0||!guard.onWall)continue
+        const g=s.gates.find(gate=>gate.side===guard.wallSide)
+        if(g?.penetrated)this.descendWallGuard(guard,g)
+      }
+    }
+    for(const [,target] of sightings){
+      const g=this.nearestSiegeGate(target)
+      if(g)this.markGateAttacked(g,target)
+    }
+    for(const u of insidePlayers){
+      const g=this.nearestSiegeGate(u,breachedGates.length?breachedGates:s.gates)
+      if(g)this.markGateAttacked(g,u)
+    }
+    for(const g of s.gates){
+      g.underAttack=!!(g.alertUntil&&g.alertUntil>this.time)
+      if(!g.underAttack)g.threatPoint=null
+    }
+    // 城门未破时，已赶至该门城墙根的城内巡逻部队直接登上该门城墙增援；城门破后或我方已入城则不再登墙。
+    if(!insidePlayers.length){
+      for(const guard of this.enemies){
+        if(guard.hp<=0||guard.onWall||!guard.patrol||!guard.reinforceGate)continue
+        const g=s.gates.find(gate=>gate.side===guard.reinforceGate)
+        if(!g||!g.underAttack||g.breached){delete guard.reinforceGate;continue}
+        const nearDoor=Math.hypot(guard.x-g.innerX,guard.y-g.innerY)<=72
+        const nearWall=g.side==='west'?guard.x<=s.innerLeft+52&&Math.abs(guard.y-g.y)<=220
+          :g.side==='east'?guard.x>=s.innerRight-52&&Math.abs(guard.y-g.y)<=220
+          :g.side==='north'?guard.y<=s.innerTop+52&&Math.abs(guard.x-g.x)<=220
+          :guard.y>=s.innerBottom-52&&Math.abs(guard.x-g.x)<=220
+        if(nearDoor||nearWall)this.climbWallGuard(guard,g)
+      }
+    }
+    for(const g of s.gates){
+      const wallAlive=this.enemies.some(e=>e.hp>0&&e.onWall&&(e.wallSide===g.side||(e.homeWall===g.side&&e.patrol?.mode!=='support')))
+      g.needsWallReinforce=g.underAttack&&(!wallAlive||g.breached)
+    }
+    this.siegeInsidePlayers=insidePlayers
   }
   spotTarget(guard,alive){
     const sight=guard.onWall?GUARD_SIGHT+WALL_RANGE_BONUS:GUARD_SIGHT
@@ -8855,26 +9677,35 @@ class CampaignBattle extends Battle {
       sightings.set(guard,target)
       if(!report)report={x:target.x,y:target.y,until:this.time+SEARCH_SECONDS}
     }
+    if(this.siege)this.updateSiegeDefense(alive,sightings)
     this.inContact=!!report
     if(report)this.alarm=report
     else if(this.alarm?.until<=this.time)this.alarm=null
     return sightings
   }
-  supportPoint(guard,slot){
-    const {x,y}=this.alarm
-    if(guard.onWall){
-      const wall=this.wallRoute
-      // 从两侧沿马道靠近，行进时保持间距，避免各队抢占同一落点。
-      return wall.at(wall.project({x,y}))
-    }
+  supportPoint(guard,slot,targetGate=null){
     const s=this.siege
-    if(s&&!isInsideCity({x,y},s)){
-      // 城外遇敌，城内部队沿街道支援对应城门，不能隔墙出城。
-      const gate=s.gates.reduce((a,b)=>Math.hypot(a.x-x,a.y-y)<Math.hypot(b.x-x,b.y-y)?a:b)
-      const step=(slot%5)*70
-      return {x:gate.innerX+Math.sign(s.cx-gate.innerX)*step,y:gate.innerY+Math.sign(s.cy-gate.innerY)*step}
+    if(s){
+      if(guard.onWall){
+        const wall=this.wallRoute
+        const anchor=targetGate?.threatPoint||targetGate||this.alarm
+        return wall.at(wall.project(anchor))
+      }
+      // 城内已有我方部队时，城内巡逻队优先在城内迎击最近入城之敌（绝不登墙）。
+      const inside=this.siegeInsidePlayers||[]
+      if(inside.length){
+        const near=nearestEnemy(guard,inside)
+        if(near)return {x:near.x,y:near.y}
+      }
+      const gate=targetGate||this.nearestSiegeGate(this.alarm||guard)
+      if(gate){
+        // 城门未破时直奔该门内侧墙根登墙增援；城门已破后不再登墙，散开扼守城门内街。
+        if(!gate.breached)return {x:gate.innerX,y:gate.innerY}
+        const step=(slot%5)*70
+        return {x:gate.innerX+Math.sign(s.cx-gate.innerX)*step,y:gate.innerY+Math.sign(s.cy-gate.innerY)*step}
+      }
     }
-    if(s)return {x,y}
+    const {x,y}=this.alarm
     const angle=slot*2.4,r=64+24*(slot%3),a=this.arena
     return fieldDestination(this.getNav(),guard.x,guard.y,
       clamp(x+r*Math.cos(angle),a.minX,a.maxX),clamp(y+r*Math.sin(angle),a.minY,a.maxY))
@@ -8882,9 +9713,56 @@ class CampaignBattle extends Battle {
   guardOrders(guard,target,slot){
     const patrol=guard.patrol
     const previous=patrol.mode
+    const s=this.siege
+    let supportGate=null
     if(target){
       this.rememberContact(guard,target)
       patrol.mode='engaged'
+    }else if(s){
+      if(guard.onWall){
+        const ownSide=guard.homeWall||guard.wallSide
+        const ownGate=s.gates.find(g=>g.side===ownSide)
+        if(ownGate?.underAttack){
+          // 本门正在被攻打，绝不驰援他门，原地坚守/追击本门之敌。
+          patrol.mode='support'
+          supportGate=ownGate
+          patrol.lastSeen=null
+          guard.flankGoal=null
+        }else{
+          // 仅当被攻打的城门城墙守军阵亡或城门已破时，未遇袭的其余城墙守军才沿马道增援。
+          const wall=this.wallRoute,cur=wall.project(guard)
+          const needy=s.gates.filter(g=>g.side!==ownSide&&g.needsWallReinforce)
+            .sort((a,b)=>Math.abs(wall.distance(cur,wall.project(a)))-Math.abs(wall.distance(cur,wall.project(b))))
+          if(needy.length){
+            patrol.mode='support'
+            supportGate=needy[0]
+            patrol.lastSeen=null
+            guard.flankGoal=null
+          }else{
+            const last=patrol.lastSeen
+            if(last&&(last.until<=this.time||Math.hypot(guard.x-last.x,guard.y-last.y)<25))patrol.lastSeen=null
+            patrol.mode=patrol.lastSeen?'search':'patrol'
+            guard.flankGoal=null
+          }
+        }
+      }else{
+        // 城内所有巡逻部队（不论原属哪个城门）一律向开战城门集结：城门未破则登墙增援，城门已破则留守城内街区不登墙。
+        const attacked=s.gates.filter(g=>g.underAttack)
+        if(attacked.length||this.siegeInsidePlayers?.length){
+          patrol.mode='support'
+          supportGate=attacked.length?this.nearestSiegeGate(guard,attacked):null
+          if(supportGate&&!supportGate.breached&&!this.siegeInsidePlayers?.length)guard.reinforceGate=supportGate.side
+          else delete guard.reinforceGate
+          patrol.lastSeen=null
+          guard.flankGoal=null
+        }else{
+          delete guard.reinforceGate
+          const last=patrol.lastSeen
+          if(last&&(last.until<=this.time||Math.hypot(guard.x-last.x,guard.y-last.y)<25))patrol.lastSeen=null
+          patrol.mode=patrol.lastSeen?'search':'patrol'
+          guard.flankGoal=null
+        }
+      }
     }else if(this.inContact||(this.alarm&&previous==='support')){
       patrol.mode='support'
       patrol.lastSeen=null
@@ -8897,7 +9775,7 @@ class CampaignBattle extends Battle {
     }
     if(previous!==patrol.mode)guard.path=null
     if(target)return target
-    if(patrol.mode==='support')return this.supportPoint(guard,slot)
+    if(patrol.mode==='support')return this.supportPoint(guard,slot,supportGate)
     if(patrol.lastSeen)return patrol.lastSeen
     const point=patrol.points[patrol.next]
     if(Math.hypot(guard.x-point.x,guard.y-point.y)<12){
@@ -8920,11 +9798,14 @@ class CampaignBattle extends Battle {
   getNav(){
     if(!this.nav){
       // 行军保留部队半径，射线只按实体本身计算，河面不挡弹。
-      const solids=this.covers[0]?.field?[...this.covers.filter(p=>p.solid),...FIELD_STRUCTURES[this.terrain]]
+      const structures=this.covers[0]?.field?fieldStructuresFor(this.terrain,this.coverSeed):[]
+      const solids=this.covers[0]?.field?[...this.covers.filter(p=>p.solid),...structures]
         .map(({x,y,w,h})=>({x,y,w,h,pad:12})):[]
-      const obstacles=battleObstacles(this.arena,this.siege,this.terrain,solids)
+      const bridges=this.terrain==='river'?riverBridgesFor(this.coverSeed):RIVER_BRIDGES
+      const obstacles=battleObstacles(this.arena,this.siege,this.terrain,solids,bridges)
       const losWalls=this.siege?siegeWallRects(this.siege):[]
-      this.nav={...buildNavGrid(this.arena,obstacles,solids.length?28:40),solids,losWalls}
+      const buildingObstacles=this.siege?(this.siege.buildings||[]).map(b=>({x:b.x,y:b.y,w:b.w,h:b.h,pad:16})):[]
+      this.nav={...buildNavGrid(this.arena,obstacles,solids.length?28:40),solids,losWalls,buildingObstacles}
     }
     return this.nav
   }
@@ -8982,10 +9863,10 @@ class CampaignBattle extends Battle {
       isDetachment:true,onWall:false,flankSide,flankDone:false
     }
     if(siege&&enemy.onWall){
-      // 城墙守军优先分兵填补空缺的城墙敌台，或派驻城门内街设伏。
-      const openStation=SIEGE_WALL_STATIONS.find(st=>!this.enemies.some(e=>e.hp>0&&e.onWall&&Math.hypot(e.x-st.x,e.y-st.y)<140))
+      // 城墙守军优先分兵填补尚未破门的空缺城墙敌台，不往已破城门的城墙增援；无合适敌台则派驻内街设伏。
+      const openStation=SIEGE_WALL_STATIONS.find(st=>!siege.gates.find(g=>g.side===st.wall)?.breached&&!this.enemies.some(e=>e.hp>0&&e.onWall&&Math.hypot(e.x-st.x,e.y-st.y)<140))
       if(openStation){
-        det={...det,x:openStation.x,y:openStation.y,onWall:true,wallSide:openStation.wall,wallMin:openStation.minPos,wallMax:openStation.maxPos}
+        det={...det,x:openStation.x,y:openStation.y,onWall:true,wallSide:openStation.wall,homeWall:openStation.wall,wallMin:openStation.minPos,wallMax:openStation.maxPos}
       }else{
         det={...det,x:siege.innerLeft+90,y:clamp(siege.cy+flankSide*90,siege.innerTop+40,siege.innerBottom-40)}
       }
@@ -9190,8 +10071,10 @@ class CampaignBattle extends Battle {
       return visible.length?visible:this.enemies
     }
     if(!unitIn&&siege.breached){
+      // 即使某一城门已破，城外我军仍可攻击面前尚未攻破的其他城门（如北门/南门/东门）。
       const reachable=this.enemies.filter(e=>e.onWall||!isInsideCity(e,siege)||nearBreachedGate(e,siege,360)||(unit&&nearBreachedGate(unit,siege,280)))
-      return reachable.length?reachable:[...intactGates,...this.enemies]
+      const combined=[...intactGates,...reachable]
+      return combined.length?combined:this.enemies
     }
     return this.enemies
   }
@@ -9224,10 +10107,28 @@ class CampaignBattle extends Battle {
     for(const g of gates){
       if(g.breached||g.hp>0)continue
       g.hp=0;g.breached=true
-      this.siege.breached=true;this.siege.breachedName=g.name;this.siege.breachNotice=5
+      this.siege.breached=true;this.siege.breachedName=g.name;this.siege.breachNotice=5;this.siege.breachReason='breached'
       this.invalidateNav()
       for(const [dx,dy,r] of [[0,0,85],[-18,-26,56],[16,28,60]]){
         if(this.bursts.length<32)this.bursts.push({x:g.x+dx,y:g.y+dy,life:.4,radius:r})
+      }
+    }
+  }
+  openGateFromInside(gate){
+    if(!this.siege||!gate||gate.breached)return false
+    gate.hp=0;gate.breached=true;gate.openedInside=true
+    this.siege.breached=true;this.siege.breachedName=gate.name;this.siege.breachNotice=5;this.siege.breachReason='opened'
+    this.invalidateNav()
+    return true
+  }
+  checkInsideGateOpen(){
+    const s=this.siege
+    if(!s)return
+    for(const unit of this.units){
+      if(unit.hp<=0||!isInsideCity(unit,s))continue
+      for(const g of s.gates){
+        if(g.breached)continue
+        if(Math.hypot(unit.x-g.innerX,unit.y-g.innerY)<=80)this.openGateFromInside(g)
       }
     }
   }
@@ -9255,6 +10156,7 @@ class CampaignBattle extends Battle {
       this.grenadesSpent+=count
       unit.lastThrow=this.time
       if(target.isGate){
+        this.markGateAttacked(target,unit)
         target.hp=Math.max(0,target.hp-damage*reduction)
         this.checkSiegeBreach(target)
       }else{
@@ -9308,6 +10210,7 @@ class CampaignBattle extends Battle {
     const volleyDamage=rawDamage*firingShare*damageMultiplier
     if(weapon.splash){
       if(target.isGate){
+        this.markGateAttacked(target,unit)
         target.hp=Math.max(0,target.hp-volleyDamage*this.targetFactor(unit,target,weapon))
         this.checkSiegeBreach(target)
       }
@@ -9327,7 +10230,7 @@ class CampaignBattle extends Battle {
         if(dealt>=target.hp){
           remaining-=target.hp/Math.max(1e-6,factor)
           target.hp=0
-          if(target.isGate)this.checkSiegeBreach(target)
+          if(target.isGate){this.markGateAttacked(target,unit);this.checkSiegeBreach(target)}
           drawShot(target)
           if(remaining>1e-6){
             const pool=hostile?opponents:this.siegeTargets(unit)
@@ -9336,7 +10239,7 @@ class CampaignBattle extends Battle {
         }else{
           target.hp=Math.max(0,target.hp-dealt)
           applySuppression(target)
-          if(target.isGate)this.checkSiegeBreach(target)
+          if(target.isGate){this.markGateAttacked(target,unit);this.checkSiegeBreach(target)}
           drawShot(target)
           remaining=0
         }
@@ -9400,6 +10303,7 @@ class CampaignBattle extends Battle {
       const parent=this.units.find(parent=>parent.id===unit.parentActorId)
       if(unit.hp>0&&parent&&Math.hypot(unit.x-parent.x,unit.y-parent.y)<=28)this.joinUnit(unit,parent)
     }
+    if(siege)this.checkInsideGateOpen()
     this.spawn -= dt
     if (this.pending > 0 && this.spawn <= 0 && this.enemies.length < 40) {
       const spec=this.regionEnemyQueue?this.regionEnemyQueue.shift():enemyUnitSpec(this.level,this.wave,this.enemySequence++)

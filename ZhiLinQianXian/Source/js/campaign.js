@@ -2,7 +2,7 @@ import { Battle } from './battle.js'
 import { formationRoots, formationName,FORMATION_TYPES } from './state.js'
 import { GRENADE,WEAPONS,weaponById } from './weapons.js'
 import { formationActivity,activityLabel } from './base.js'
-import { makeCovers,makeSiegeCovers,coverReduction,COVER_ZONE,RIVER_BRIDGES,FIELD_STRUCTURES } from './covers.js'
+import { makeCovers,makeSiegeCovers,makeSiegeBuildings,coverReduction,COVER_ZONE,RIVER_BRIDGES,FIELD_STRUCTURES,fieldVariant,transformFieldPoint,fieldStructuresFor,riverBridgesFor } from './covers.js'
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value))
 const MELEE={id:'melee',range:34,interval:.65,damage:.42}
@@ -261,12 +261,15 @@ function makeSiegeLayout(enemyTroops,coverSeed='city'){
     {id:'gate-south',side:'south',name:'南门',x:cx,y:bottom-wallThick/2,half:62,outerX:cx,outerY:bottom+34,innerX:cx,innerY:innerBottom-34,hp:gateMaxHp,maxHp:gateMaxHp,isGate:true,breached:false},
     {id:'gate-east',side:'east',name:'东门',x:right-wallThick/2,y:cy,half:62,outerX:right+34,outerY:cy,innerX:innerRight-34,innerY:cy,hp:gateMaxHp,maxHp:gateMaxHp,isGate:true,breached:false},
   ]
-  return {
+  const siege={
+    seed:String(coverSeed),
     left,right,top,bottom,wallThick,wallHalf:wallThick/2,wallX:left+wallThick/2,gateY:cy,gateHalfH:62,
     innerLeft,innerRight,innerTop,innerBottom,cx,cy,hasMoat:cityHasMoat(coverSeed),
-    gates,gate:gates[0],buildings:SIEGE_BUILDINGS.map(b=>({...b})),
+    gates,gate:gates[0],buildings:[],
     breached:false,breachedName:'',breachNotice:0,
   }
+  siege.buildings=makeSiegeBuildings(coverSeed,siege)
+  return siege
 }
 function isInsideCity(p,siege){
   return p.x>siege.innerLeft-4&&p.x<siege.innerRight+4&&p.y>siege.innerTop-4&&p.y<siege.innerBottom+4
@@ -305,22 +308,23 @@ function siegeMoatRects(siege){
     make(oL,cb+mg,cx-bh,oB),make(cx+bh,cb+mg,oR,oB),
   ]
 }
-function riverWaterRects(arena){
+function riverWaterRects(arena,bridges=RIVER_BRIDGES){
   // 河流扩大战场中央水体阻挡，仅保留北/中/南三座桥梁通行口。
   const midX=arena.x+arena.w/2,make=(y1,y2)=>({x:midX,y:(y1+y2)/2,w:116,h:y2-y1,pad:12})
-  const bounds=[arena.y,...RIVER_BRIDGES.flat(),arena.y+arena.h]
+  const bounds=[arena.y,...bridges.flat(),arena.y+arena.h]
   return bounds.filter((_,i)=>i%2===0).map((start,i)=>make(start,bounds[i*2+1]))
 }
-function battleObstacles(arena,siege,terrain,solids){
+function battleObstacles(arena,siege,terrain,solids,bridges=RIVER_BRIDGES){
   if(siege)return [...siegeWallRects(siege),...siegeMoatRects(siege),...(siege.buildings||[]).map(b=>({x:b.x,y:b.y,w:b.w,h:b.h,pad:16}))]
-  if(arena?.expanded&&terrain==='river')return [...riverWaterRects(arena),...solids]
+  if(arena?.expanded&&terrain==='river')return [...riverWaterRects(arena,bridges),...solids]
   return solids
 }
 // 点到实体时停在保护区内侧。点中心标记优先贴近来路，点击边缘可指定另一面。
 function fieldDestination(nav,sx,sy,x,y){
-  if(!nav.solids?.length||!pointBlocked(x,y,nav.obstacles))return {x,y}
+  const targets=nav.solids?.length?nav.obstacles:nav.buildingObstacles
+  if(!targets?.length||!pointBlocked(x,y,targets))return {x,y}
   const choices=[]
-  for(const b of nav.obstacles){
+  for(const b of targets){
     const dx=x-b.x,dy=y-b.y
     if(Math.abs(dx)>b.w/2+b.pad||Math.abs(dy)>b.h/2+b.pad)continue
     const center=Math.abs(dx)<=Math.min(70,b.w*.4)&&Math.abs(dy)<=Math.min(20,b.h*.35)
@@ -431,7 +435,7 @@ export function findBattlePath(nav,sx,sy,gx,gy,siege=null){
   const {arena,obstacles,cell,cols,rows,blocked,nearWall}=nav
   let tx=clamp(gx,arena.minX,arena.maxX),ty=clamp(gy,arena.minY,arena.maxY)
   if(!obstacles.length)return [{x:tx,y:ty}]
-  if(nav.solids?.length){
+  if(nav.solids?.length||(nav.buildingObstacles?.length&&(!siege||siege.breached||isInsideCity({x:sx,y:sy},siege)))){
     const goal=fieldDestination(nav,sx,sy,tx,ty)
     tx=goal.x;ty=goal.y
   }
@@ -511,6 +515,7 @@ export class CampaignBattle extends Battle {
     const troops = roster.reduce((sum, unit) => sum + unit.troops, 0)
     super('campaign', level, troops)
     this.terrain=terrain
+    this.coverSeed=coverSeed
     this.arena=terrain?{...EXPANDED_ARENA}:{...LEGACY_ARENA}
     this.ammoStock=ammoStock;this.ammoSpent=0;this.grenadesSpent=0
     this.garrison=!!(PATROL_ROUTES[terrain]||terrain==='city')&&!String(coverSeed).startsWith('raid:')&&Array.isArray(regionEnemies)&&regionEnemies.length>0
@@ -559,7 +564,7 @@ export class CampaignBattle extends Battle {
           const offset=idx>=SIEGE_WALL_STATIONS.length?24:0
           const ex=st.wall==='north'||st.wall==='south'?clamp(st.x+offset,st.minPos,st.maxPos):st.x
           const ey=st.wall==='west'||st.wall==='east'?clamp(st.y+offset,st.minPos,st.maxPos):st.y
-          this.enemies.push({...spec,x:ex,y:ey,hp:spec.troops,maxHp:spec.troops,cool:.65+(i%4)*.12,onWall:true,wallSide:st.wall,wallMin:st.minPos,wallMax:st.maxPos})
+          this.enemies.push({...spec,x:ex,y:ey,hp:spec.troops,maxHp:spec.troops,cool:.65+(i%4)*.12,onWall:true,wallSide:st.wall,homeWall:st.wall,wallMin:st.minPos,wallMax:st.maxPos})
         }else{
           const idx=spec.slot!==undefined?spec.slot:streetIdx++
           const pt=SIEGE_STREET_POINTS[idx%SIEGE_STREET_POINTS.length]
@@ -588,9 +593,12 @@ export class CampaignBattle extends Battle {
     else if(parent)points=parent.patrol.points
     else{
       const routes=PATROL_ROUTES[this.terrain]
+      const variant=this.covers[0]?.variant
+      const patrolTransform=variant?{flipX:false,flipY:variant.flipY,shiftY:variant.shiftY}:null
       const route=routes[index%routes.length],offset=Math.floor(index/routes.length)%route.length
       points=route.map((_,i)=>{
-        const [x,y]=route[(i+offset)%route.length]
+        const [bx,by]=route[(i+offset)%route.length]
+        const {x,y}=transformFieldPoint(bx,by,patrolTransform)
         return fieldDestination(this.getNav(),x,y,x,y)
       })
       Object.assign(enemy,points[0])
@@ -599,6 +607,120 @@ export class CampaignBattle extends Battle {
   }
   rememberContact(guard,attacker){
     if(guard.patrol)guard.patrol.lastSeen={x:attacker.x,y:attacker.y,until:this.time+SEARCH_SECONDS}
+    if(this.siege&&guard.onWall){
+      const gate=this.nearestSiegeGate(attacker)
+      if(gate)this.markGateAttacked(gate,attacker)
+    }
+  }
+  markGateAttacked(gate,attacker){
+    if(!gate)return
+    gate.lastHitAt=this.time
+    gate.alertUntil=this.time+SEARCH_SECONDS
+    gate.underAttack=true
+    gate.threatPoint=attacker?{x:attacker.x,y:attacker.y}:{x:gate.outerX,y:gate.outerY}
+    if(gate.breached||!this.enemies.some(e=>e.hp>0&&e.onWall&&(e.homeWall||e.wallSide)===gate.side))gate.needsWallReinforce=true
+  }
+  nearestSiegeGate(point,gates=this.siege?.gates){
+    if(!gates?.length)return null
+    return gates.reduce((a,b)=>Math.hypot(a.x-point.x,a.y-point.y)<Math.hypot(b.x-point.x,b.y-point.y)?a:b)
+  }
+  climbWallGuard(guard,gate){
+    const s=this.siege
+    if(!s||guard.onWall||!gate||gate.breached)return
+    const half=s.wallThick/2,side=gate.side,vert=side==='west'||side==='east'
+    const minPos=vert?s.top+50:s.left+70,maxPos=vert?s.bottom-50:s.right-70
+    const wallCoord=side==='west'?s.left+half:side==='east'?s.right-half:side==='north'?s.top+half:s.bottom-half
+    const center=vert?gate.y:gate.x
+    const taken=this.enemies.filter(e=>e!==guard&&e.hp>0&&e.onWall&&e.wallSide===side).map(e=>vert?e.y:e.x)
+    let chosen=center
+    for(const delta of [0,-76,76,-152,152,-228,228,-304,304,-380,380]){
+      const cand=clamp(center+delta,minPos,maxPos)
+      if(taken.every(pos=>Math.abs(pos-cand)>=68)){chosen=cand;break}
+    }
+    guard.onWall=true
+    guard.wallSide=side
+    guard.homeWall=side
+    guard.climbedFromStreet=true
+    guard.wallMin=minPos
+    guard.wallMax=maxPos
+    guard.x=vert?wallCoord:chosen
+    guard.y=vert?chosen:wallCoord
+    guard.path=null
+    delete guard.reinforceGate
+  }
+  descendWallGuard(guard,gate){
+    const s=this.siege
+    if(!s||!guard.onWall)return
+    const inset=34
+    let nx=guard.x,ny=guard.y
+    if(guard.wallSide==='west')nx=s.innerLeft+inset
+    else if(guard.wallSide==='east')nx=s.innerRight-inset
+    else if(guard.wallSide==='north')ny=s.innerTop+inset
+    else if(guard.wallSide==='south')ny=s.innerBottom-inset
+    else if(gate){nx=gate.innerX;ny=gate.innerY}
+    guard.onWall=false
+    delete guard.wallSide;delete guard.wallMin;delete guard.wallMax;delete guard.climbedFromStreet;delete guard.reinforceGate
+    guard.x=clamp(nx,s.innerLeft+24,s.innerRight-24)
+    guard.y=clamp(ny,s.innerTop+24,s.innerBottom-24)
+    pushOutOfRects(guard,this.getNav().obstacles,16)
+    guard.x=clamp(guard.x,s.innerLeft+24,s.innerRight-24)
+    guard.y=clamp(guard.y,s.innerTop+24,s.innerBottom-24)
+    guard.path=null
+    if(guard.patrol){
+      guard.patrol.points=cityPatrol(guard,s)
+      guard.patrol.next=0
+    }
+  }
+  updateSiegeDefense(alive,sightings){
+    const s=this.siege
+    if(!s)return
+    const insidePlayers=alive.filter(u=>isInsideCity(u,s))
+    const breachedGates=s.gates.filter(g=>g.breached)
+    for(const g of s.gates)g.penetrated=false
+    if(insidePlayers.length&&breachedGates.length){
+      for(const u of insidePlayers){
+        const closest=this.nearestSiegeGate(u,breachedGates)
+        if(closest)closest.penetrated=true
+        for(const g of breachedGates)if(Math.hypot(u.x-g.x,u.y-g.y)<=480)g.penetrated=true
+      }
+      // 我方部队攻入城内后，当前已破城门城墙上的守军（含此前登墙增援部队）全部撤入城内展开巷战。
+      for(const guard of this.enemies){
+        if(guard.hp<=0||!guard.onWall)continue
+        const g=s.gates.find(gate=>gate.side===guard.wallSide)
+        if(g?.penetrated)this.descendWallGuard(guard,g)
+      }
+    }
+    for(const [,target] of sightings){
+      const g=this.nearestSiegeGate(target)
+      if(g)this.markGateAttacked(g,target)
+    }
+    for(const u of insidePlayers){
+      const g=this.nearestSiegeGate(u,breachedGates.length?breachedGates:s.gates)
+      if(g)this.markGateAttacked(g,u)
+    }
+    for(const g of s.gates){
+      g.underAttack=!!(g.alertUntil&&g.alertUntil>this.time)
+      if(!g.underAttack)g.threatPoint=null
+    }
+    // 城门未破时，已赶至该门城墙根的城内巡逻部队直接登上该门城墙增援；城门破后或我方已入城则不再登墙。
+    if(!insidePlayers.length){
+      for(const guard of this.enemies){
+        if(guard.hp<=0||guard.onWall||!guard.patrol||!guard.reinforceGate)continue
+        const g=s.gates.find(gate=>gate.side===guard.reinforceGate)
+        if(!g||!g.underAttack||g.breached){delete guard.reinforceGate;continue}
+        const nearDoor=Math.hypot(guard.x-g.innerX,guard.y-g.innerY)<=72
+        const nearWall=g.side==='west'?guard.x<=s.innerLeft+52&&Math.abs(guard.y-g.y)<=220
+          :g.side==='east'?guard.x>=s.innerRight-52&&Math.abs(guard.y-g.y)<=220
+          :g.side==='north'?guard.y<=s.innerTop+52&&Math.abs(guard.x-g.x)<=220
+          :guard.y>=s.innerBottom-52&&Math.abs(guard.x-g.x)<=220
+        if(nearDoor||nearWall)this.climbWallGuard(guard,g)
+      }
+    }
+    for(const g of s.gates){
+      const wallAlive=this.enemies.some(e=>e.hp>0&&e.onWall&&(e.wallSide===g.side||(e.homeWall===g.side&&e.patrol?.mode!=='support')))
+      g.needsWallReinforce=g.underAttack&&(!wallAlive||g.breached)
+    }
+    this.siegeInsidePlayers=insidePlayers
   }
   spotTarget(guard,alive){
     const sight=guard.onWall?GUARD_SIGHT+WALL_RANGE_BONUS:GUARD_SIGHT
@@ -616,26 +738,35 @@ export class CampaignBattle extends Battle {
       sightings.set(guard,target)
       if(!report)report={x:target.x,y:target.y,until:this.time+SEARCH_SECONDS}
     }
+    if(this.siege)this.updateSiegeDefense(alive,sightings)
     this.inContact=!!report
     if(report)this.alarm=report
     else if(this.alarm?.until<=this.time)this.alarm=null
     return sightings
   }
-  supportPoint(guard,slot){
-    const {x,y}=this.alarm
-    if(guard.onWall){
-      const wall=this.wallRoute
-      // 从两侧沿马道靠近，行进时保持间距，避免各队抢占同一落点。
-      return wall.at(wall.project({x,y}))
-    }
+  supportPoint(guard,slot,targetGate=null){
     const s=this.siege
-    if(s&&!isInsideCity({x,y},s)){
-      // 城外遇敌，城内部队沿街道支援对应城门，不能隔墙出城。
-      const gate=s.gates.reduce((a,b)=>Math.hypot(a.x-x,a.y-y)<Math.hypot(b.x-x,b.y-y)?a:b)
-      const step=(slot%5)*70
-      return {x:gate.innerX+Math.sign(s.cx-gate.innerX)*step,y:gate.innerY+Math.sign(s.cy-gate.innerY)*step}
+    if(s){
+      if(guard.onWall){
+        const wall=this.wallRoute
+        const anchor=targetGate?.threatPoint||targetGate||this.alarm
+        return wall.at(wall.project(anchor))
+      }
+      // 城内已有我方部队时，城内巡逻队优先在城内迎击最近入城之敌（绝不登墙）。
+      const inside=this.siegeInsidePlayers||[]
+      if(inside.length){
+        const near=nearestEnemy(guard,inside)
+        if(near)return {x:near.x,y:near.y}
+      }
+      const gate=targetGate||this.nearestSiegeGate(this.alarm||guard)
+      if(gate){
+        // 城门未破时直奔该门内侧墙根登墙增援；城门已破后不再登墙，散开扼守城门内街。
+        if(!gate.breached)return {x:gate.innerX,y:gate.innerY}
+        const step=(slot%5)*70
+        return {x:gate.innerX+Math.sign(s.cx-gate.innerX)*step,y:gate.innerY+Math.sign(s.cy-gate.innerY)*step}
+      }
     }
-    if(s)return {x,y}
+    const {x,y}=this.alarm
     const angle=slot*2.4,r=64+24*(slot%3),a=this.arena
     return fieldDestination(this.getNav(),guard.x,guard.y,
       clamp(x+r*Math.cos(angle),a.minX,a.maxX),clamp(y+r*Math.sin(angle),a.minY,a.maxY))
@@ -643,9 +774,56 @@ export class CampaignBattle extends Battle {
   guardOrders(guard,target,slot){
     const patrol=guard.patrol
     const previous=patrol.mode
+    const s=this.siege
+    let supportGate=null
     if(target){
       this.rememberContact(guard,target)
       patrol.mode='engaged'
+    }else if(s){
+      if(guard.onWall){
+        const ownSide=guard.homeWall||guard.wallSide
+        const ownGate=s.gates.find(g=>g.side===ownSide)
+        if(ownGate?.underAttack){
+          // 本门正在被攻打，绝不驰援他门，原地坚守/追击本门之敌。
+          patrol.mode='support'
+          supportGate=ownGate
+          patrol.lastSeen=null
+          guard.flankGoal=null
+        }else{
+          // 仅当被攻打的城门城墙守军阵亡或城门已破时，未遇袭的其余城墙守军才沿马道增援。
+          const wall=this.wallRoute,cur=wall.project(guard)
+          const needy=s.gates.filter(g=>g.side!==ownSide&&g.needsWallReinforce)
+            .sort((a,b)=>Math.abs(wall.distance(cur,wall.project(a)))-Math.abs(wall.distance(cur,wall.project(b))))
+          if(needy.length){
+            patrol.mode='support'
+            supportGate=needy[0]
+            patrol.lastSeen=null
+            guard.flankGoal=null
+          }else{
+            const last=patrol.lastSeen
+            if(last&&(last.until<=this.time||Math.hypot(guard.x-last.x,guard.y-last.y)<25))patrol.lastSeen=null
+            patrol.mode=patrol.lastSeen?'search':'patrol'
+            guard.flankGoal=null
+          }
+        }
+      }else{
+        // 城内所有巡逻部队（不论原属哪个城门）一律向开战城门集结：城门未破则登墙增援，城门已破则留守城内街区不登墙。
+        const attacked=s.gates.filter(g=>g.underAttack)
+        if(attacked.length||this.siegeInsidePlayers?.length){
+          patrol.mode='support'
+          supportGate=attacked.length?this.nearestSiegeGate(guard,attacked):null
+          if(supportGate&&!supportGate.breached&&!this.siegeInsidePlayers?.length)guard.reinforceGate=supportGate.side
+          else delete guard.reinforceGate
+          patrol.lastSeen=null
+          guard.flankGoal=null
+        }else{
+          delete guard.reinforceGate
+          const last=patrol.lastSeen
+          if(last&&(last.until<=this.time||Math.hypot(guard.x-last.x,guard.y-last.y)<25))patrol.lastSeen=null
+          patrol.mode=patrol.lastSeen?'search':'patrol'
+          guard.flankGoal=null
+        }
+      }
     }else if(this.inContact||(this.alarm&&previous==='support')){
       patrol.mode='support'
       patrol.lastSeen=null
@@ -658,7 +836,7 @@ export class CampaignBattle extends Battle {
     }
     if(previous!==patrol.mode)guard.path=null
     if(target)return target
-    if(patrol.mode==='support')return this.supportPoint(guard,slot)
+    if(patrol.mode==='support')return this.supportPoint(guard,slot,supportGate)
     if(patrol.lastSeen)return patrol.lastSeen
     const point=patrol.points[patrol.next]
     if(Math.hypot(guard.x-point.x,guard.y-point.y)<12){
@@ -681,11 +859,14 @@ export class CampaignBattle extends Battle {
   getNav(){
     if(!this.nav){
       // 行军保留部队半径，射线只按实体本身计算，河面不挡弹。
-      const solids=this.covers[0]?.field?[...this.covers.filter(p=>p.solid),...FIELD_STRUCTURES[this.terrain]]
+      const structures=this.covers[0]?.field?fieldStructuresFor(this.terrain,this.coverSeed):[]
+      const solids=this.covers[0]?.field?[...this.covers.filter(p=>p.solid),...structures]
         .map(({x,y,w,h})=>({x,y,w,h,pad:12})):[]
-      const obstacles=battleObstacles(this.arena,this.siege,this.terrain,solids)
+      const bridges=this.terrain==='river'?riverBridgesFor(this.coverSeed):RIVER_BRIDGES
+      const obstacles=battleObstacles(this.arena,this.siege,this.terrain,solids,bridges)
       const losWalls=this.siege?siegeWallRects(this.siege):[]
-      this.nav={...buildNavGrid(this.arena,obstacles,solids.length?28:40),solids,losWalls}
+      const buildingObstacles=this.siege?(this.siege.buildings||[]).map(b=>({x:b.x,y:b.y,w:b.w,h:b.h,pad:16})):[]
+      this.nav={...buildNavGrid(this.arena,obstacles,solids.length?28:40),solids,losWalls,buildingObstacles}
     }
     return this.nav
   }
@@ -743,10 +924,10 @@ export class CampaignBattle extends Battle {
       isDetachment:true,onWall:false,flankSide,flankDone:false
     }
     if(siege&&enemy.onWall){
-      // 城墙守军优先分兵填补空缺的城墙敌台，或派驻城门内街设伏。
-      const openStation=SIEGE_WALL_STATIONS.find(st=>!this.enemies.some(e=>e.hp>0&&e.onWall&&Math.hypot(e.x-st.x,e.y-st.y)<140))
+      // 城墙守军优先分兵填补尚未破门的空缺城墙敌台，不往已破城门的城墙增援；无合适敌台则派驻内街设伏。
+      const openStation=SIEGE_WALL_STATIONS.find(st=>!siege.gates.find(g=>g.side===st.wall)?.breached&&!this.enemies.some(e=>e.hp>0&&e.onWall&&Math.hypot(e.x-st.x,e.y-st.y)<140))
       if(openStation){
-        det={...det,x:openStation.x,y:openStation.y,onWall:true,wallSide:openStation.wall,wallMin:openStation.minPos,wallMax:openStation.maxPos}
+        det={...det,x:openStation.x,y:openStation.y,onWall:true,wallSide:openStation.wall,homeWall:openStation.wall,wallMin:openStation.minPos,wallMax:openStation.maxPos}
       }else{
         det={...det,x:siege.innerLeft+90,y:clamp(siege.cy+flankSide*90,siege.innerTop+40,siege.innerBottom-40)}
       }
@@ -951,8 +1132,10 @@ export class CampaignBattle extends Battle {
       return visible.length?visible:this.enemies
     }
     if(!unitIn&&siege.breached){
+      // 即使某一城门已破，城外我军仍可攻击面前尚未攻破的其他城门（如北门/南门/东门）。
       const reachable=this.enemies.filter(e=>e.onWall||!isInsideCity(e,siege)||nearBreachedGate(e,siege,360)||(unit&&nearBreachedGate(unit,siege,280)))
-      return reachable.length?reachable:[...intactGates,...this.enemies]
+      const combined=[...intactGates,...reachable]
+      return combined.length?combined:this.enemies
     }
     return this.enemies
   }
@@ -985,10 +1168,28 @@ export class CampaignBattle extends Battle {
     for(const g of gates){
       if(g.breached||g.hp>0)continue
       g.hp=0;g.breached=true
-      this.siege.breached=true;this.siege.breachedName=g.name;this.siege.breachNotice=5
+      this.siege.breached=true;this.siege.breachedName=g.name;this.siege.breachNotice=5;this.siege.breachReason='breached'
       this.invalidateNav()
       for(const [dx,dy,r] of [[0,0,85],[-18,-26,56],[16,28,60]]){
         if(this.bursts.length<32)this.bursts.push({x:g.x+dx,y:g.y+dy,life:.4,radius:r})
+      }
+    }
+  }
+  openGateFromInside(gate){
+    if(!this.siege||!gate||gate.breached)return false
+    gate.hp=0;gate.breached=true;gate.openedInside=true
+    this.siege.breached=true;this.siege.breachedName=gate.name;this.siege.breachNotice=5;this.siege.breachReason='opened'
+    this.invalidateNav()
+    return true
+  }
+  checkInsideGateOpen(){
+    const s=this.siege
+    if(!s)return
+    for(const unit of this.units){
+      if(unit.hp<=0||!isInsideCity(unit,s))continue
+      for(const g of s.gates){
+        if(g.breached)continue
+        if(Math.hypot(unit.x-g.innerX,unit.y-g.innerY)<=80)this.openGateFromInside(g)
       }
     }
   }
@@ -1016,6 +1217,7 @@ export class CampaignBattle extends Battle {
       this.grenadesSpent+=count
       unit.lastThrow=this.time
       if(target.isGate){
+        this.markGateAttacked(target,unit)
         target.hp=Math.max(0,target.hp-damage*reduction)
         this.checkSiegeBreach(target)
       }else{
@@ -1069,6 +1271,7 @@ export class CampaignBattle extends Battle {
     const volleyDamage=rawDamage*firingShare*damageMultiplier
     if(weapon.splash){
       if(target.isGate){
+        this.markGateAttacked(target,unit)
         target.hp=Math.max(0,target.hp-volleyDamage*this.targetFactor(unit,target,weapon))
         this.checkSiegeBreach(target)
       }
@@ -1088,7 +1291,7 @@ export class CampaignBattle extends Battle {
         if(dealt>=target.hp){
           remaining-=target.hp/Math.max(1e-6,factor)
           target.hp=0
-          if(target.isGate)this.checkSiegeBreach(target)
+          if(target.isGate){this.markGateAttacked(target,unit);this.checkSiegeBreach(target)}
           drawShot(target)
           if(remaining>1e-6){
             const pool=hostile?opponents:this.siegeTargets(unit)
@@ -1097,7 +1300,7 @@ export class CampaignBattle extends Battle {
         }else{
           target.hp=Math.max(0,target.hp-dealt)
           applySuppression(target)
-          if(target.isGate)this.checkSiegeBreach(target)
+          if(target.isGate){this.markGateAttacked(target,unit);this.checkSiegeBreach(target)}
           drawShot(target)
           remaining=0
         }
@@ -1161,6 +1364,7 @@ export class CampaignBattle extends Battle {
       const parent=this.units.find(parent=>parent.id===unit.parentActorId)
       if(unit.hp>0&&parent&&Math.hypot(unit.x-parent.x,unit.y-parent.y)<=28)this.joinUnit(unit,parent)
     }
+    if(siege)this.checkInsideGateOpen()
     this.spawn -= dt
     if (this.pending > 0 && this.spawn <= 0 && this.enemies.length < 40) {
       const spec=this.regionEnemyQueue?this.regionEnemyQueue.shift():enemyUnitSpec(this.level,this.wave,this.enemySequence++)

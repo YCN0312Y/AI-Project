@@ -193,6 +193,22 @@ test('驻军城池进入统一动员，招募扣除城内群众，撤军后暂�
   assert.equal(villagePopulation(s,id),27)
 })
 
+test('根据地中心位于村庄或城池时，无需额外驻军即可直接发动群众',()=>{
+  const s=freshSave();s.baseVillageId=4;s.coins=100
+  const g=game(s),labels=[]
+  g.ctx.fillText=value=>labels.push(String(value))
+  g.open('recruitment');draw(g)
+  assert(labels.includes('河湾村'))
+  assert(!labels.includes('暂无驻军村庄或城池'))
+  assert(donateAllVillages(s,'coins',20).ok)
+  assert.equal(advanceLogistics(s,10,()=>0).recruited,3)
+  // 根据地位于城池时同样可直接发动城内群众
+  const city=MAP_CITIES[0];regionRecord(s,city.id).enemies=[]
+  s.baseVillageId=city.id
+  assert(donateAllVillages(s,'coins',10).ok)
+  assert(mobilizationStatus(s,city.id)!=='未驻军')
+})
+
 test('手动开饭可以主动用主食做饭，关闭自动做饭仍可手动供餐，吃饱不重复扣粮',()=>{
   const s=freshSave();s.autoCooking=false;s.hungerDebt=3;s.millet=12
   const first=serveMealNow(s,()=>0);assert(first.ok);assert.equal(first.consumed,12);assert.equal(s.millet,0)

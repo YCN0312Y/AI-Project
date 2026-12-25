@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {freshSave,setFormation,normalizeSave,removeFormation,mergeFormations} from '../js/state.js'
 import {MAP_BASE,MAP_SITES,MAP_FIELDS,MAP_REGIONS,MAP_ROADS,MAP_REGION_ROADS,fitCamera} from '../js/world-map.js'
-import {startMarch,startGarrisonTransfer,advanceMarches,marchPosition,routeLength,normalizeMarches,MARCH_SPEED} from '../js/marching.js'
+import {startMarch,startGarrisonTransfer,advanceMarches,marchPosition,marchPositionAt,marchUnitPositions,MARCH_COLUMN_SPACING,routeLength,normalizeMarches,MARCH_SPEED} from '../js/marching.js'
 import {formationActivity,startFarming} from '../js/base.js'
 import {villageUnits,stationTroops} from '../js/villages.js'
 import {occupyRegion,regionUnits,regionOwner} from '../js/regions.js'
@@ -172,6 +172,29 @@ test('每个行军根编制复用战斗Actor绘制，抵达后不再绘制，缩
   assert(startMarch(g.save,'village',1,[1,2]).ok);g.drawMapMarches();assert.equal(actors.length,2);assert.equal(actors[0].hp,10)
   const p=marchPosition(g.save.marchingOrders[0]);fitCamera(g.mapCamera);actors.length=0;g.drawMapMarches();assert.deepEqual(marchPosition(g.save.marchingOrders[0]),p)
   g.updateMapMarches(10000);actors.length=0;g.drawMapMarches();assert.equal(actors.length,0)
+})
+
+test('多支部队按选择顺序沿道路排成单列纵队依次跟随，而非横向并行',()=>{
+  const g=game(),s=g.save
+  const target=MAP_REGIONS.find(site=>routeLength(startMarch(setup(),'region',site.id,[1]).order.route)>600)
+  const res=startMarch(s,'region',target.id,[3,1,2]);assert(res.ok)
+  const order=res.order
+  assert.deepEqual(order.unitIds,[3,1,2])
+  order.travelled=450
+  const positions=marchUnitPositions(order)
+  assert.deepEqual(positions.map(p=>p.unitId),[3,1,2])
+  assert.deepEqual({x:positions[0].x,y:positions[0].y},marchPositionAt(order.route,450))
+  assert.deepEqual({x:positions[1].x,y:positions[1].y},marchPositionAt(order.route,450-MARCH_COLUMN_SPACING))
+  assert.deepEqual({x:positions[2].x,y:positions[2].y},marchPositionAt(order.route,450-MARCH_COLUMN_SPACING*2))
+  // 绘制时按道路纵队依次压序绘制（队尾到队首），且所有位置都落在路线采样点上。
+  const drawn=[]
+  let lastTranslate=null
+  g.ctx.translate=(x,y)=>{lastTranslate={x,y}}
+  g.drawTacticalUnit=unit=>drawn.push({name:unit.name,pos:lastTranslate})
+  fitCamera(g.mapCamera);g.drawMapMarches()
+  assert.equal(drawn.length,3)
+  assert.deepEqual(drawn.map(d=>d.name),['2班','1班','3班'])
+  assert.notDeepEqual(drawn[0].pos,drawn[2].pos)
 })
 
 test('非法和跨任务行军记录不会复制人员，饥饿降低行军速度但不会禁止出发',()=>{
