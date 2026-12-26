@@ -1,3 +1,4 @@
+import {loadLegacyUnit} from './legacy-formation.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { freshSave,normalizeSave,setFormation } from '../js/state.js'
@@ -34,7 +35,7 @@ test('送粮动员和缺粮慢速报名都不再赠送乡亲物资，不额外�
 })
 
 test('代耕按人数分粮；保留报名5人和减耗，编制保留',()=>{
-  const s=freshSave();setFormation(s,'squad',7);const units=JSON.stringify(s.formations)
+  const s=freshSave();loadLegacyUnit(s,'squad',7);const units=JSON.stringify(s.formations)
   assert(startFarming(s,'help',0,'millet',[1]).ok);assert.equal(advanceFarming(s,59.9),null)
   const saved=normalizeSave(JSON.parse(JSON.stringify(s))),result=advanceFarming(saved,.1,true,()=>0)
   assert.equal(result.recruited,5);assert.equal(saved.troops,125);assert.equal(saved.recruitedTroops,5);assert.equal(saved.mobilizationDiscounts,7)

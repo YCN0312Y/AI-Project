@@ -1,3 +1,4 @@
+import {loadLegacyUnit} from './legacy-formation.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { SAVE_KEY,SAVE_EXPORT_PREFIX,SAVE_ENCRYPTED_PREFIX,GOODS,FORMATION_TYPES,freshSave,normalizeSave,validateSavePassphrase,exportSaveCode,exportSaveJson,importSaveData,formation,formationName,formationRoots,formationParent,lineageRows,splitGarrisonUnit,previewFormationMerge,mergeFormations,unmergeFormation,formationResources,autoFormationWeapons,setFormation,removeFormation,purchase,purchaseWeapon,equipWeapon,claim,settle } from '../js/state.js'
@@ -145,12 +146,12 @@ test('商城提供购买入口，仓库按实际配发显示已装备和未装�
   assert.deepEqual(g.buttons.filter(b=>b.id.startsWith('tab-')).map(b=>b.id),['tab-weapons','tab-ammo','tab-logistics','tab-dishes','tab-materials'])
   assert(!labels.includes('轻机枪'))
   assert(labels.includes('总数 120 把'));assert(labels.includes('已装备 0 把'));assert(labels.includes('未装备 120 把'))
-  assert(setFormation(g.save,'squad',7,null,{rifle:5,pistol:1}).ok)
-  for(let i=0;i<2;i++)assert(setFormation(g.save,'squad',7,null,{rifle:5}).ok)
+  assert(setFormation(g.save,'squad',10,null,{rifle:5,pistol:1}).ok)
+  for(let i=0;i<2;i++)assert(setFormation(g.save,'squad',10,null,{rifle:5}).ok)
   assert(mergeFormations(g.save,[1,2,3]).ok);draw()
   assert(labels.includes('已装备 15 把'));assert(labels.includes('未装备 105 把'))
   assert(labels.includes('总数 2 把'));assert(labels.includes('已装备 1 把'));assert(labels.includes('未装备 1 把'))
-  assert(setFormation(g.save,'squad',7,1,{rifle:5}).ok);draw()
+  assert(setFormation(g.save,'squad',10,1,{rifle:5}).ok);draw()
   assert(labels.includes('已装备 0 把'));assert(labels.includes('未装备 2 把'))
   assert.equal(g.save.weaponCounts.pistol,2);g.open('shop')
   for(const category of ['ammo','logistics']){
@@ -194,7 +195,7 @@ test('初始步枪补齐到 120 把，旧存档购买数量保留且重复加载
 })
 
 test('手动编制严格采用八种人数区间，两端可创建，越界和非整数不改变存档',()=>{
-  assert.deepEqual(FORMATION_TYPES.map(k=>[k.name,k.min,k.max]),[['班',7,12],['排',25,40],['连',100,150],['营',400,1000],['团',1000,3000],['旅',3000,6000],['师',8000,15000],['军',30000,80000]])
+  assert.deepEqual(FORMATION_TYPES.map(k=>[k.name,k.min,k.max]),[['班',10,14],['排',35,45],['连',120,150],['营',450,600],['团',1500,3000],['旅',4000,6000],['师',8000,14000],['军',15000,35000]])
   for(const kind of FORMATION_TYPES){
     const s=freshSave();s.troops=500000;s.weaponCounts.rifle=500000
     assert(setFormation(s,kind.id,kind.min).ok);assert(setFormation(s,kind.id,kind.max).ok)
@@ -206,30 +207,50 @@ test('手动编制严格采用八种人数区间，两端可创建，越界和�
   assert.deepEqual(freshSave().formations,[])
 })
 
+test('旧编制调整上限后原样保留，超编可换装不可增员，欠编可逐次补充',()=>{
+  for(const [type,troops] of [['battalion',1000],['division',15000],['army',80000]]){
+    const raw=freshSave()
+    raw.troops=troops+1
+    raw.formations=[{id:1,number:1,type,troops,weapons:{rifle:100}}]
+    const s=normalizeSave(raw)
+    assert.equal(s.formations[0].troops,troops)
+    assert.equal(setFormation(s,type,troops+1,1).ok,false)
+    assert(setFormation(s,type,troops,1,{rifle:50}).ok)
+    assert.deepEqual(normalizeSave(s).formations,s.formations)
+  }
+  const s=freshSave()
+  assert.equal(setFormation(s,'platoon',30).ok,false)
+  loadLegacyUnit(s,'platoon',30)
+  assert(setFormation(s,'platoon',31,1).ok)
+  assert.equal(normalizeSave(s).formations[0].troops,31)
+  assert(setFormation(s,'platoon',45,1).ok)
+  assert.equal(setFormation(s,'platoon',46,1).ok,false)
+})
+
 test('编制不能超额占用兵力或武器，修改不重复占用，解散释放名额',()=>{
-  const s=freshSave();assert(setFormation(s,'company',100).ok)
-  assert.equal(setFormation(s,'platoon',25).ok,false);assert.equal(s.formations.length,1)
+  const s=freshSave();assert(setFormation(s,'company',120).ok)
+  assert.equal(setFormation(s,'platoon',35).ok,false);assert.equal(s.formations.length,1)
   const id=s.formations[0].id;assert(setFormation(s,'company',120,id).ok)
   assert.equal(formation(s).assignedTroops,120);assert.equal(formation(s).availableSlots,0)
   assert.equal(setFormation(s,'company',121,id).ok,false);assert.equal(s.formations[0].troops,120)
   assert(removeFormation(s,id));assert.equal(removeFormation(s,id),false);assert.equal(formation(s).availableSlots,120)
-  s.weaponCounts.rifle=10;assert(setFormation(s,'squad',7).ok)
-  assert(setFormation(s,'squad',7).ok);assert.equal(s.formations[1].weapons.rifle,3);assert.equal(formation(s).availableSlots,106)
+  s.weaponCounts.rifle=13;assert(setFormation(s,'squad',10).ok)
+  assert(setFormation(s,'squad',10).ok);assert.equal(s.formations[1].weapons.rifle,3);assert.equal(formation(s).availableSlots,100)
   assert.equal(setFormation(s,'army',80000).ok,false);assert.equal(setFormation(s,'unknown',7).ok,false)
-  assert.equal(setFormation(s,'squad',7,999).ok,false)
+  assert.equal(setFormation(s,'squad',10,999).ok,false)
 })
 
 test('仅手动编制的兵力参与出战，多余武器和未编人员不会自动参战',()=>{
   const s=freshSave(),g=Object.create(Game.prototype);g.save=s;g.scene='lobby';g.battle=null;g.notify=()=>{}
   g.start('campaign',1,[]);assert.equal(g.scene,'lobby');assert.equal(g.battle,null)
-  assert(setFormation(s,'squad',10).ok);assert(setFormation(s,'platoon',30).ok)
-  assert.equal(formation(s).armedTroops,40);assert.equal(formation(s).unassignedTroops,80)
-  g.start('campaign',1,s.formations.map(unit=>unit.id));assert.equal(g.battle.maxHp,40);assert.equal(s.troops,120);assert.equal(s.weaponCounts.rifle,120)
-  s.weaponCounts.rifle=200;assert.equal(formation(s).armedTroops,40);assert.equal(formation(s).spareWeapons,160)
+  assert(setFormation(s,'squad',10).ok);assert(setFormation(s,'platoon',35).ok)
+  assert.equal(formation(s).armedTroops,45);assert.equal(formation(s).unassignedTroops,75)
+  g.start('campaign',1,s.formations.map(unit=>unit.id));assert.equal(g.battle.maxHp,45);assert.equal(s.troops,120);assert.equal(s.weaponCounts.rifle,120)
+  s.weaponCounts.rifle=200;assert.equal(formation(s).armedTroops,45);assert.equal(formation(s).spareWeapons,155)
 })
 
 test('载入存档拒绝非法编制和重复编号，旧存档不自动创建固定编制',()=>{
-  const s=freshSave();assert(setFormation(s,'squad',10).ok);assert(setFormation(s,'company',100).ok)
+  const s=freshSave();assert(loadLegacyUnit(s,'squad',10).ok);assert(loadLegacyUnit(s,'company',100).ok)
   assert.deepEqual(normalizeSave(JSON.parse(JSON.stringify(s))),s)
   const invalid=normalizeSave({...s,formations:[null,{id:1,type:'fake',troops:10},{id:1,type:'squad',troops:6},{id:1,type:'squad',troops:10},{id:1,type:'squad',troops:12},{id:2,type:'company',troops:120},{id:3,type:'platoon',troops:30}]})
   assert.deepEqual(invalid.formations.map(({id,type,troops})=>({id,type,troops})),[{id:1,type:'squad',troops:10},{id:3,type:'platoon',troops:30}])
@@ -246,7 +267,7 @@ test('混合配发按武器种类预留库存，修改换装和解散正确释�
     const before=JSON.stringify(s);assert.equal(setFormation(s,'squad',10,null,bad).ok,false);assert.equal(JSON.stringify(s),before)
   }
   assert(setFormation(s,'squad',10,id,{rifle:10}).ok);assert.equal(formationResources(s).weapons.machinegun,2)
-  assert(setFormation(s,'squad',7,null,{rifle:5,machinegun:2}).ok)
+  assert(setFormation(s,'squad',10,null,{rifle:5,machinegun:2}).ok)
   const restored=normalizeSave(JSON.parse(JSON.stringify(s)));assert.deepEqual(restored,s)
   assert(removeFormation(s,s.formations[1].id));assert.equal(formationResources(s).weapons.machinegun,2)
 })
@@ -264,7 +285,7 @@ test('人数超过未编人员时编辑页即时提示，分类总览不展示�
   const g=Object.create(Game.prototype),texts=[]
   g.ctx=new Proxy({fillText:value=>texts.push(String(value))},{get:(o,key)=>o[key]??(()=>{}),set:(o,key,value)=>(o[key]=value,true)})
   g.save=freshSave();g.persist=()=>{};g.notify=()=>{}
-  assert(setFormation(g.save,'company',115).ok)
+  assert(loadLegacyUnit(g.save,'company',115).ok)
   g.open('formation');g.buttons=[];g.drawModal()
   assert.equal(texts.some(v=>v.includes('区间')||v.includes('步枪×')),false)
   g.editFormation();texts.length=0;g.buttons=[];g.drawModal()
@@ -302,8 +323,8 @@ test('三支同级部队合编保留原部队和混合武器，统计、出战�
 })
 
 test('合编拒绝数量错误、重复选择、不同级别、已有上级及超过上限，失败不修改存档',()=>{
-  const s=freshSave();for(let i=0;i<3;i++)assert(setFormation(s,'squad',7).ok)
-  assert(setFormation(s,'platoon',25).ok)
+  const s=freshSave();for(let i=0;i<3;i++)assert(setFormation(s,'squad',10).ok)
+  assert(setFormation(s,'platoon',35).ok)
   for(const ids of [[1,2],[1,1,2],[1,2,999],[1,2,4]]){
     const before=JSON.stringify(s);assert.equal(mergeFormations(s,ids).ok,false);assert.equal(JSON.stringify(s),before)
   }
@@ -334,15 +355,15 @@ test('多级合编保存层级，修改下属同步更新所有祖先，不能�
   for(let i=0;i<3;i++){const result=mergeFormations(s,[i*3+1,i*3+2,i*3+3]);assert(result.ok);platoons.push(result.unit.id)}
   const company=mergeFormations(s,platoons);assert(company.ok)
   assert.equal(formation(s).assignedTroops,108);assert.equal(formationRoots(s).length,1)
-  assert(setFormation(s,'squad',7,1).ok);assert.equal(company.unit.troops,103)
-  assert.equal(s.formations.find(u=>u.id===platoons[0]).troops,31);assert.equal(company.unit.weapons.rifle,103)
-  assert(setFormation(s,'squad',7,4).ok);assert.equal(company.unit.troops,98)
+  assert(setFormation(s,'squad',10,1).ok);assert.equal(company.unit.troops,106)
+  assert.equal(s.formations.find(u=>u.id===platoons[0]).troops,34);assert.equal(company.unit.weapons.rifle,106)
+  assert(setFormation(s,'squad',10,4).ok);assert.equal(company.unit.troops,104)
   assert.equal(setFormation(s,'platoon',25,1).ok,false);assert.equal(removeFormation(s,1),false)
   assert.equal(setFormation(s,'company',110,company.unit.id).ok,false)
   assert.equal(unmergeFormation(s,platoons[0]).ok,false)
   assert.deepEqual(normalizeSave(JSON.parse(JSON.stringify(s))),s)
   assert(unmergeFormation(s,company.unit.id).ok);assert(unmergeFormation(s,platoons[0]).ok)
-  assert.equal(formation(s).assignedTroops,98);assert.equal(formationRoots(s).length,5)
+  assert.equal(formation(s).assignedTroops,104);assert.equal(formationRoots(s).length,5)
 })
 
 test('载入合编存档重建汇总，拒绝共享下属、自引用和循环，非法上级不吞掉原部队',()=>{
@@ -357,19 +378,21 @@ test('载入合编存档重建汇总，拒绝共享下属、自引用和循环�
   assert.deepEqual(normalizeSave(JSON.parse(JSON.stringify(restored))),restored)
 })
 
-test('合编界面支持跨页选择、预览、查看下属和解除，操作按钮均位于面板内',()=>{
+test('合编界面支持滚动选择、预览、查看下属和解除，操作按钮均位于面板内',()=>{
   const g=Object.create(Game.prototype)
   g.ctx=new Proxy({}, {get:(o,key)=>o[key]??(()=>{}),set:(o,key,value)=>(o[key]=value,true)})
   g.save=freshSave();g.persist=()=>{};g.notify=()=>{}
-  for(let i=0;i<5;i++)assert(setFormation(g.save,'squad',10).ok)
+  for(let i=0;i<6;i++)assert(setFormation(g.save,'squad',10).ok)
   const draw=()=>{g.buttons=[];g.drawModal();for(const b of g.buttons)assert(b.x>=270&&b.y>=130&&b.x+b.w<=1170&&b.y+b.h<=680,b.id)}
   g.open('formation');draw();g.buttons.find(b=>b.id==='formation-merge').fn();draw()
+  assert(!g.buttons.some(b=>b.id==='merge-prev'||b.id==='merge-next'))
+  assert(g.rosterScroll.max>0&&!g.buttons.some(b=>b.id==='merge-select-6'))
   g.buttons.find(b=>b.id==='merge-select-1').fn();draw();g.buttons.find(b=>b.id==='merge-select-2').fn();draw()
-  g.buttons.find(b=>b.id==='merge-next').fn();draw();g.buttons.find(b=>b.id==='merge-select-5').fn();draw()
+  g.scrollRoster(g.rosterScroll.max);draw();g.buttons.find(b=>b.id==='merge-select-6').fn();draw()
   g.buttons.find(b=>b.id==='merge-confirm').fn();assert.equal(g.modal,'formation-detail');draw()
-  assert.equal(formationRoots(g.save).length,3);assert.equal(g.buttons.filter(b=>b.id.startsWith('child-view-')).length,3)
-  g.buttons.find(b=>b.id==='children-release').fn();assert.equal(g.modal,'formation');assert.equal(formationRoots(g.save).length,5)
-  assert.equal(formation(g.save).assignedTroops,50)
+  assert.equal(formationRoots(g.save).length,4);assert.equal(g.buttons.filter(b=>b.id.startsWith('child-view-')).length,3)
+  g.buttons.find(b=>b.id==='children-release').fn();assert.equal(g.modal,'formation');assert.equal(formationRoots(g.save).length,6)
+  assert.equal(formation(g.save).assignedTroops,60)
 })
 
 test('每种编制独立从 1 编号，合编名称不沿用班的编号，原部队编号保留',()=>{
@@ -396,11 +419,11 @@ test('旧编号迁移按类型分配，重复或非法显示编号得到修复�
 
 test('各排分出的班各自从1编号，独立班另算，交替分兵和刷新都保持顺序',()=>{
   let s=freshSave()
-  assert(setFormation(s,'platoon',30).ok);assert(setFormation(s,'platoon',30).ok);assert(setFormation(s,'squad',10).ok)
+  assert(setFormation(s,'platoon',35).ok);assert(setFormation(s,'platoon',35).ok);assert(setFormation(s,'squad',10).ok)
   assert(stationTroops(s,1,[1,2]).ok)
-  for(const id of [1,2])assert(splitGarrisonUnit(s,id,'squad',7).ok)
+  for(const id of [1,2])assert(splitGarrisonUnit(s,id,'squad',10).ok)
   s=normalizeSave(s)
-  for(const id of [1,2])assert(splitGarrisonUnit(s,id,'squad',7).ok)
+  for(const id of [1,2])assert(splitGarrisonUnit(s,id,'squad',10).ok)
   assert(setFormation(s,'squad',10).ok)
   const names=['1排','2排','1班','1排-1班','2排-1班','1排-2班','2排-2班','2班']
   assert.deepEqual(s.formations.map(formationName),names)
@@ -408,7 +431,7 @@ test('各排分出的班各自从1编号，独立班另算，交替分兵和刷�
   const old=structuredClone(s);delete old.formationNumberVersion
   old.formations.filter(unit=>unit.splitParent!==undefined).forEach((unit,index)=>{unit.number=index+3})
   assert.deepEqual(normalizeSave(old),s)
-  assert(removeFormation(s,4));const replacement=splitGarrisonUnit(s,1,'squad',7).unit
+  assert(removeFormation(s,4));const replacement=splitGarrisonUnit(s,1,'squad',10).unit
   assert.equal(formationName(replacement),'1排-1班')
   const children=lineageRows(s.formations).filter(row=>row.unit.splitParent===1)
   assert.deepEqual(children.map(({unit})=>formationName(unit)),['1排-1班','1排-2班'])
@@ -416,9 +439,9 @@ test('各排分出的班各自从1编号，独立班另算，交替分兵和刷�
 
 test('旧存档重新编号时同步更新多级分队的上级称呼',()=>{
   const s=freshSave()
-  assert(setFormation(s,'company',100).ok);assert(stationTroops(s,1,[1]).ok)
-  const platoon=splitGarrisonUnit(s,1,'platoon',32).unit
-  assert(stationTroops(s,2,[platoon.id]).ok);assert(splitGarrisonUnit(s,platoon.id,'squad',7).ok)
+  assert(loadLegacyUnit(s,'company',100).ok);assert(stationTroops(s,1,[1]).ok)
+  const platoon=splitGarrisonUnit(s,1,'platoon',35).unit
+  assert(stationTroops(s,2,[platoon.id]).ok);assert(splitGarrisonUnit(s,platoon.id,'squad',10).ok)
   const old=structuredClone(s);delete old.formationNumberVersion
   old.formations[1].number=4;old.formations[2].number=8;old.formations[2].splitPrefix='1连-4排'
   assert.deepEqual(normalizeSave(old),s)
@@ -427,12 +450,12 @@ test('旧存档重新编号时同步更新多级分队的上级称呼',()=>{
 
 test('旧存档已有分队合编时保留实际下属与兵力，不允许新建同样的合编',()=>{
   const s=freshSave()
-  assert(setFormation(s,'platoon',30).ok);assert(setFormation(s,'squad',10).ok);assert(setFormation(s,'squad',10).ok)
+  assert(loadLegacyUnit(s,'platoon',30).ok);assert(loadLegacyUnit(s,'squad',10).ok);assert(loadLegacyUnit(s,'squad',10).ok)
   assert(stationTroops(s,1,[1]).ok)
-  const branch=splitGarrisonUnit(s,1,'squad',7).unit
+  const branch=splitGarrisonUnit(s,1,'squad',10).unit
   const children=[2,3,branch.id]
   assert.equal(mergeFormations(s,children).ok,false)
-  s.formations.push({id:5,number:2,type:'platoon',children,troops:27,weapons:{...branch.weapons,rifle:27}})
+  s.formations.push({id:5,number:2,type:'platoon',children,troops:30,weapons:{...branch.weapons,rifle:30}})
   const restored=normalizeSave(s)
   assert.deepEqual(formationParent(restored,branch.id).children,children)
   assert.equal(formation(restored).assignedTroops,50)
@@ -465,35 +488,35 @@ test('编制总览按类型进入，列表仅显示概要，逐层查看和路�
 })
 
 
-test('三班21人合排、三排63人合连，刷新和解除保留全部下属且不伪装成战损',()=>{
-  const s=freshSave();for(let i=0;i<9;i++)assert(setFormation(s,'squad',7).ok)
+test('三班30人合排、三排90人合连，刷新和解除保留全部下属且不伪装成战损',()=>{
+  const s=freshSave();for(let i=0;i<9;i++)assert(setFormation(s,'squad',10).ok)
   const ids=[];for(let i=0;i<3;i++)ids.push(mergeFormations(s,[i*3+1,i*3+2,i*3+3]).unit.id)
-  const company=mergeFormations(s,ids).unit;assert.equal(company.troops,63);assert.equal(company.battleDamaged,undefined)
-  assert.equal(formation(s).assignedTroops,63);assert.equal(company.weapons.rifle,63)
+  const company=mergeFormations(s,ids).unit;assert.equal(company.troops,90);assert.equal(company.battleDamaged,undefined)
+  assert.equal(formation(s).assignedTroops,90);assert.equal(company.weapons.rifle,90)
   const restored=normalizeSave(JSON.parse(JSON.stringify(s)));assert.deepEqual(restored,s)
   assert(unmergeFormation(restored,company.id).ok);assert(unmergeFormation(restored,ids[0]).ok)
-  assert.equal(formation(restored).assignedTroops,63);assert.deepEqual(normalizeSave(JSON.parse(JSON.stringify(restored))),restored)
-  const direct=freshSave();assert.equal(setFormation(direct,'platoon',21).ok,false);assert.equal(setFormation(direct,'company',63).ok,false)
+  assert.equal(formation(restored).assignedTroops,90);assert.deepEqual(normalizeSave(JSON.parse(JSON.stringify(restored))),restored)
+  const direct=freshSave();assert.equal(setFormation(direct,'platoon',30).ok,false);assert.equal(setFormation(direct,'company',90).ok,false)
 })
 
-test('总兵力1至6人允许新建班，招募后刷新和补员仍保留；零人、仅未编不足7人不放宽',()=>{
-  for(let troops=1;troops<=6;troops++){
+test('总兵力1至9人允许新建班，招募后刷新和补员仍保留；零人、仅未编不足10人不放宽',()=>{
+  for(let troops=1;troops<=9;troops++){
     const s=freshSave();s.troops=troops;assert(setFormation(s,'squad',troops).ok);assert.equal(s.formations[0].lowStrength,true)
     assert.deepEqual(normalizeSave(JSON.parse(JSON.stringify(s))),s)
     s.troops=20;const restored=normalizeSave(JSON.parse(JSON.stringify(s)));assert.deepEqual(restored,s)
-    assert(setFormation(restored,'squad',7,1).ok);assert.equal(restored.formations[0].troops,7)
+    assert(setFormation(restored,'squad',10,1).ok);assert.equal(restored.formations[0].troops,10)
     assert.deepEqual(normalizeSave(JSON.parse(JSON.stringify(restored))),restored)
   }
   const zero=freshSave();zero.troops=0;assert.equal(setFormation(zero,'squad',0).ok,false);assert.equal(setFormation(zero,'squad',1).ok,false)
-  const normal=freshSave();assert(setFormation(normal,'company',114).ok);assert.equal(setFormation(normal,'squad',6).ok,false)
-  const seven=freshSave();seven.troops=7;assert.equal(setFormation(seven,'squad',6).ok,false)
+  const normal=freshSave();normal.troops=126;assert(setFormation(normal,'company',120).ok);assert.equal(setFormation(normal,'squad',6).ok,false)
+  const ten=freshSave();ten.troops=10;assert.equal(setFormation(ten,'squad',6).ok,false)
   const armed=freshSave();armed.troops=6;armed.weaponCounts.rifle=3;assert(setFormation(armed,'squad',6).ok);assert.equal(armed.formations[0].weapons.rifle,3)
   assert.equal(normalizeSave({...freshSave(),formations:[{id:1,type:'platoon',troops:6,lowStrength:true}]}).formations.length,0)
 })
 
 test('低兵力班可分配部分人员，旧规则恢复后不能继续新建小班，既有小班不会丢失',()=>{
   const s=freshSave();s.troops=6;assert(setFormation(s,'squad',2).ok);assert(setFormation(s,'squad',4).ok)
-  assert.equal(formation(s).unassignedTroops,0);s.troops=7;assert.equal(setFormation(s,'squad',1).ok,false)
+  assert.equal(formation(s).unassignedTroops,0);s.troops=10;assert.equal(setFormation(s,'squad',1).ok,false)
   assert.deepEqual(normalizeSave(JSON.parse(JSON.stringify(s))),s)
 })
 

@@ -39,7 +39,7 @@ test('村庄管理可给驻军补员和调整配发，保存后仍驻原村',()=
   click(g,'formation-plus');draw(g);click(g,'formation-plus');draw(g);click(g,'formation-save')
   assert.equal(g.modal,'village');assert.equal(villageUnits(s,1)[0].troops,12)
   assert.equal(formation(s).unassignedTroops,free-2);assert.equal(s.troops,initialTroops)
-  assert.equal(reinforceFormation(s,1,1).ok,false)
+  assert.equal(reinforceFormation(s,1,3).ok,false)
   assert(reinforceFormation(s,1,0,{rifle:6},12,true).ok);assert.equal(s.weaponCounts.rifle,initialWeapons)
   assert.equal(setFormation(s,'squad',9,1).ok,false)
   const saved=normalizeSave(s);assert.equal(villageOfFormation(saved,1),1);assert.equal(villageUnits(saved,1)[0].weapons.rifle,6)
@@ -165,10 +165,12 @@ test('兵工厂和口粮的边界推进一致，极度饥饿时暂停生产',()=
   assert.equal(villageOfFormation(a,3),3)
 })
 
-test('地图进入村庄可滚动选择驻军与选址，关闭事务返回本村，界面按钮不越界',()=>{
-  const g=game();g.openWorldMap();g.buttons=[];g.drawWorldMap();click(g,'map-site-1');assert.equal(g.modal,'village-station');draw(g)
-  click(g,'station-unit-1');g.scrollRoster(g.rosterScroll.max);draw(g);click(g,'station-unit-5');click(g,'station-confirm')
+test('地图进入村庄先看地区情报再滚动选择驻军与选址，关闭事务返回本村，界面按钮不越界',()=>{
+  const g=game();g.openWorldMap();g.buttons=[];g.drawWorldMap();click(g,'map-site-1');assert.equal(g.modal,'region');draw(g)
+  click(g,'region-dispatch');assert.equal(g.modal,'campaign-deploy');draw(g)
+  click(g,'deployment-unit-1');g.scrollRoster(g.rosterScroll.max);draw(g);click(g,'deployment-unit-5');click(g,'deployment-confirm')
   assert.equal(g.save.garrisons[1],undefined);g.updateMapMarches(10000);g.openVillage(1);assert.deepEqual(g.save.garrisons[1],[1,5]);assert.equal(g.modal,'village');draw(g)
+  click(g,'village-station');assert.equal(g.modal,'village-station');draw(g);click(g,'close');assert.equal(g.modal,'village');draw(g)
   assert(!g.buttons.some(button=>button.id==='village-training'))
   click(g,'village-armory');assert.equal(g.save.facilityVillages.armory,1);draw(g)
   assert(g.buttons.some(b=>b.id==='facility-unit-1'));assert.equal(g.buttons.some(b=>b.id==='facility-unit-2'),false)
@@ -255,7 +257,7 @@ test('旧全局动员一次迁入柳树村，赠送物资、进度和历史累�
 
 test('从不同村庄进入同一个统一动员窗口，赠送只扣一次，暂停作用于所有村庄',()=>{
   const g=game();g.save.millet=100
-  for(let i=1;i<=6;i++){assert(setFormation(g.save,'squad',7).ok);assert(stationTroops(g.save,i,[g.save.formations.at(-1).id]).ok)}
+  for(let i=1;i<=6;i++){assert(setFormation(g.save,'squad',10).ok);assert(stationTroops(g.save,i,[g.save.formations.at(-1).id]).ok)}
   g.openWorldMap();g.buttons=[];g.drawWorldMap()
   for(const id of ['campaign','recruitment','base'])assert.equal(g.buttons.some(b=>b.id===id),false)
   for(const id of ['profile','formation','warehouse','shop','kitchen','tasks','settings'])assert(g.buttons.some(b=>b.id===id),id)

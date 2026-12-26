@@ -1,6 +1,8 @@
 import {ALL_VILLAGES,MAP_CITIES,MAP_REGIONS,OCCUPIABLE_SITES,mapRegion} from './world-map.js'
 import {CampaignBattle,combatGroups,shareCounts} from './campaign.js'
-import {formationRoots,formationName,FORMATION_TYPES,settle,syncIdleBranches,baseReserveTroops,BASE_RESERVE_ACTOR_ID} from './state.js'
+import {FORMATION_TYPES,formationRoots,formationName,settle,syncIdleBranches,baseReserveTroops,BASE_RESERVE_ACTOR_ID} from './state.js'
+import {buildEnemyUnitsByMix,buildEnemyUnitsByWeapons,enemyWeaponTierMix,rebalanceEnemyUnits} from './formation-types.js'
+export {enemyWeaponTierMix}
 import {hungerStatus,RECRUITMENT} from './logistics.js'
 import {WEAPONS} from './weapons.js'
 import {activeFormationIds,assignFormations,formationActivity} from './base.js'
@@ -24,8 +26,7 @@ const ENEMY_CITY_MIN_GARRISON=1200
 const RAID_ARRIVAL_SECONDS=RAID_RESPONSE_WINDOW-RAID_TRAVEL_SECONDS
 const MIN_RAID_INTERVAL=60
 const RAID_ENEMY_INTERVAL=.80
-const AUTO_RAID_ENEMY_INTERVAL=.42
-const RAID_ENEMY_GROUP_LIMIT=8
+const AUTO_RAID_ENEMY_INTERVAL=.46
 export const RAID_MIN_STRENGTH_RATIO=.8
 export const RAID_COALITION_RADIUS=3600
 export const RAID_COALITION_LIMIT=6
@@ -62,25 +63,17 @@ export function raidOrigins(entry){
 }
 const raidPathCache=new Map()
 function dispatchRaidTroops(s,originId,force){
-  const record=regionRecord(s,originId),sentUnits=[]
-  const shares=shareCounts(record.enemies.map(unit=>unit.troops),force)
-  record.enemies.forEach((unit,index)=>{
-    const troops=shares[index]
-    if(!troops)return
-    sentUnits.push({...unit,troops})
-    unit.troops-=troops
-  })
-  record.enemies=record.enemies.filter(unit=>unit.troops>0)
-  return sentUnits
+  const record=regionRecord(s,originId)
+  const total=record.enemies.reduce((sum,unit)=>sum+unit.troops,0)
+  const sent=Math.max(0,Math.min(total,Math.floor(force)))
+  const remain=total-sent
+  record.enemies=remain>0?buildEnemyUnitsByMix(remain):[]
+  return sent>0?buildEnemyUnitsByMix(sent):[]
 }
-function returnRaidTroops(s,originId,sentUnits){
+export function returnRaidTroops(s,originId,sentUnits){
   if(!originId||regionOwner(s,originId)==='player')return
   const record=regionRecord(s,originId)
-  for(const sent of sentUnits||[]){
-    const existing=record.enemies.find(unit=>unit.name===sent.name&&unit.type===sent.type&&unit.weapon===sent.weapon)
-    if(existing)existing.troops+=sent.troops
-    else record.enemies.push({...sent})
-  }
+  mergeEnemyUnits(record.enemies,sentUnits)
 }
 function returnAlertTroops(s,alert){
   if(Array.isArray(alert?.origins)&&alert.origins.length){
@@ -181,7 +174,7 @@ export function raidMarch(alert){
   const first=raidMarches(alert)[0]
   return first?{route:first.route,position:first.position}:null
 }
-function raidColumnInterception(s,alert,untilResponseSeconds=RAID_ARRIVAL_SECONDS,manualSiteId){
+export function raidColumnInterception(s,alert,untilResponseSeconds=RAID_ARRIVAL_SECONDS,manualSiteId){
   if(!raidApproaching(alert))return null
   const origins=raidOrigins(alert)
   let best=null
@@ -236,7 +229,15 @@ export function removeRaidReport(s,id){
   return s.raidReports.length!==before
 }
 const factoryWorkersAt=(s,villageId)=>Object.values(s.armoryTasks).filter(task=>task.villageId===villageId)
-const raidLocalUnits=(s,site)=>{
+// 只在当前这次统计中复用驻军索引。驻军记录存的是根编制 ID，分队另查原驻地。
+function baseStandbyIds(s){
+  const stationed=new Set()
+  for(const ids of Object.values(s.garrisons))for(const id of ids)stationed.add(id)
+  for(const record of Object.values(s.mapRegions))for(const id of record.garrisonIds||[])stationed.add(id)
+  return new Set(formationRoots(s).filter(unit=>!stationed.has(unit.id)&&
+    (unit.splitOrigin===undefined||marchOrigin(s,unit.id)==='base')).map(unit=>unit.id))
+}
+const raidLocalUnits=(s,site,standby=isRaidBase(s,site)?baseStandbyIds(s):null)=>{
   const factoryIds=new Set(factoryWorkersAt(s,site.id).flatMap(task=>task.unitIds))
   if(site.type==='village'){
     if(s.mapRegions[site.regionId||site.id]?.enemies.length)return []
@@ -244,14 +245,13 @@ const raidLocalUnits=(s,site)=>{
     if(!base&&!s.garrisons[site.id]?.length&&!factoryIds.size)return []
     const local=villageLocalUnits(s,site.id)
     const localIds=new Set(local.map(unit=>unit.id))
-    return [...local,...formationRoots(s).filter(unit=>!localIds.has(unit.id)&&(factoryIds.has(unit.id)||base&&marchOrigin(s,unit.id)==='base'))]
+    return [...local,...formationRoots(s).filter(unit=>!localIds.has(unit.id)&&(factoryIds.has(unit.id)||standby?.has(unit.id)))]
   }
   const record=s.mapRegions[site.id]
   if(!record||record.enemies.length)return []
-  const base=isRaidBase(s,site)
   const local=regionLocalUnits(s,site.id)
   const localIds=new Set(local.map(unit=>unit.id))
-  return [...local,...formationRoots(s).filter(unit=>!localIds.has(unit.id)&&(factoryIds.has(unit.id)||base&&marchOrigin(s,unit.id)==='base'))]
+  return [...local,...formationRoots(s).filter(unit=>!localIds.has(unit.id)&&(factoryIds.has(unit.id)||standby?.has(unit.id)))]
 }
 const raidHasPresence=(s,site)=>raidLocalUnits(s,site).length>0||isRaidBase(s,site)&&baseReserveTroops(s)>0
 export function normalizeRaids(s,raw){
@@ -263,7 +263,7 @@ export function normalizeRaids(s,raw){
   if(Number.isSafeInteger(raw?.raidSerial)&&raw.raidSerial>=0)s.raidSerial=raw.raidSerial
   const ids=new Set(),locations=new Set(),directTargets=new Set()
   for(const alert of Array.isArray(raw?.raidAlerts)?raw.raidAlerts:[]){
-    if(s.raidAlerts.length>=RAID_ALERT_LIMIT)break
+    if(s.raidAlerts.length>=RAID_ALERT_LIMIT&&!alert?.roadColumn&&!alert?.encounterId)continue
     if(!validRaid(alert)||ids.has(alert.id))continue
     ids.add(alert.id)
     s.raidSerial=Math.max(s.raidSerial,alert.id)
@@ -276,7 +276,7 @@ export function normalizeRaids(s,raw){
       for(const item of alert.origins){
         const o=mapRegion(item?.originId)
         if(!o||o.id===targetRegionId||seenOrigins.has(o.id)||!Number.isInteger(item?.force)||item.force<1){allValid=false;break}
-        const units=normalizeEnemyUnits(item.sentUnits,false)
+        const units=normalizeEnemyUnits(item.sentUnits)
         if(units.reduce((sum,unit)=>sum+unit.troops,0)!==item.force){allValid=false;break}
         seenOrigins.add(o.id);sumForce+=item.force
         validOrigins.push({originId:o.id,force:item.force,sentUnits:units})
@@ -284,13 +284,15 @@ export function normalizeRaids(s,raw){
       if(allValid&&sumForce===alert.force)normalizedOrigins=validOrigins
     }
     const origin=normalizedOrigins?mapRegion(normalizedOrigins[0].originId):savedOrigin&&savedOrigin.id!==targetRegionId?savedOrigin:resolveRaidOrigin(s,target)
-    const sentUnits=normalizedOrigins?normalizedOrigins.flatMap(item=>item.sentUnits):normalizeEnemyUnits(alert.sentUnits,false)
+    const sentUnits=normalizedOrigins?normalizedOrigins.flatMap(item=>item.sentUnits):normalizeEnemyUnits(alert.sentUnits)
     const dispatched=!!normalizedOrigins||(!!savedOrigin&&savedOrigin===origin&&sentUnits.reduce((sum,unit)=>sum+unit.troops,0)===alert.force)
     const occupation=alert.occupation===true&&dispatched
     const originalTarget=dispatched?interceptedTarget(alert):null
-    const minimum=originalTarget?1:minimumForce(target)
+    const roadColumn=alert.roadColumn===true&&dispatched
+    const held=dispatched&&Number.isSafeInteger(alert.encounterId)&&Array.isArray(raw.encounters)&&raw.encounters.some(e=>e?.id===alert.encounterId)
+    const minimum=originalTarget||roadColumn?1:minimumForce(target)
     const canOccupy=dispatched&&raidCanOccupy(s,alert,target)
-    if(!originalTarget&&directTargets.has(target.id)||alert.force<minimum||!raidHasPresence(s,target)&&!canOccupy){
+    if(!held&&(!originalTarget&&!roadColumn&&directTargets.has(target.id)||alert.force<minimum||!raidHasPresence(s,target)&&!canOccupy)){
       if(dispatched)returnAlertTroops(s,normalizedOrigins?{origins:normalizedOrigins}:{originId:origin.id,sentUnits})
       continue
     }
@@ -299,23 +301,23 @@ export function normalizeRaids(s,raw){
     if(force<minimum)continue
     locations.add(alert.siteId)
     if(!originalTarget)directTargets.add(alert.siteId)
-    s.raidAlerts.push({id:alert.id,siteId:alert.siteId,force,responseSeconds:originalTarget?Math.min(RAID_ARRIVAL_SECONDS,responseSeconds):responseSeconds,originId:origin.id,sentUnits:dispatched?sentUnits:dispatchRaidTroops(s,origin.id,force),...(normalizedOrigins?{origins:normalizedOrigins}:{}),...(occupation?{occupation:true}:{}),...(originalTarget?{interceptedTargetId:originalTarget.id}:{})})
+    s.raidAlerts.push({id:alert.id,siteId:alert.siteId,force,...(roadColumn?{roadColumn:true}:{}),responseSeconds:originalTarget?Math.min(RAID_ARRIVAL_SECONDS,responseSeconds):responseSeconds,originId:origin.id,sentUnits:dispatched?sentUnits:dispatchRaidTroops(s,origin.id,force),...(normalizedOrigins?{origins:normalizedOrigins}:{}),...(occupation?{occupation:true}:{}),...(originalTarget?{interceptedTargetId:originalTarget.id}:{})})
   }
   const order=raw?.enemyOccupation,origin=raidOrigin(order)
   if(origin&&validRaid(order)&&!ids.has(order.id)&&!locations.has(order.siteId)){
-    const target=raidSite(order.siteId),sentUnits=normalizeEnemyUnits(order.sentUnits,origin.type==='city')
+    const target=raidSite(order.siteId),sentUnits=normalizeEnemyUnits(order.sentUnits)
     if(origin.id!==(target.regionId||target.id)&&sentUnits.reduce((sum,unit)=>sum+unit.troops,0)===order.force){
       ids.add(order.id);s.raidSerial=Math.max(s.raidSerial,order.id)
-      if(order.force<minimumForce(target))returnRaidTroops(s,origin.id,sentUnits)
+      if(!order.roadColumn&&order.force<minimumForce(target))returnRaidTroops(s,origin.id,sentUnits)
       else{
         const responseSeconds=Number.isFinite(order.responseSeconds)?Math.max(RAID_ARRIVAL_SECONDS,Math.min(RAID_RESPONSE_WINDOW,order.responseSeconds)):RAID_RESPONSE_WINDOW
-        s.enemyOccupation={id:order.id,siteId:order.siteId,originId:origin.id,force:order.force,responseSeconds,sentUnits}
+        s.enemyOccupation={id:order.id,siteId:order.siteId,originId:origin.id,force:order.force,responseSeconds,sentUnits,...(order.roadColumn?{roadColumn:true}:{})}
       }
     }
   }
   const reinforce=raw?.enemyReinforcement,reinforceOrigin=raidOrigin(reinforce)
   if(reinforceOrigin&&validRaid(reinforce)&&!ids.has(reinforce.id)){
-    const target=raidSite(reinforce.siteId),sentUnits=normalizeEnemyUnits(reinforce.sentUnits,false)
+    const target=raidSite(reinforce.siteId),sentUnits=normalizeEnemyUnits(reinforce.sentUnits)
     if(reinforceOrigin.id!==(target.regionId||target.id)&&sentUnits.reduce((sum,unit)=>sum+unit.troops,0)===reinforce.force){
       ids.add(reinforce.id);s.raidSerial=Math.max(s.raidSerial,reinforce.id)
       const responseSeconds=Number.isFinite(reinforce.responseSeconds)?Math.max(RAID_ARRIVAL_SECONDS,Math.min(RAID_RESPONSE_WINDOW,reinforce.responseSeconds)):RAID_RESPONSE_WINDOW
@@ -384,7 +386,7 @@ export function advanceRaids(s,seconds,random=Math.random,manualRaidId=null,enga
   const fighting=manualRaidId?activeFormationIds(s,'battle'):[]
   const manualSiteId=s.raidAlerts.find(alert=>alert.id===manualRaidId)?.siteId
   for(const alert of [...s.raidAlerts]){
-    if(alert.id===manualRaidId)continue
+    if(alert.id===manualRaidId||alert.encounterId)continue
     const site=raidSite(alert.siteId)
     const nextResponse=Math.max(0,alert.responseSeconds-seconds)
     let interceptedWhole=false
@@ -452,6 +454,7 @@ export function advanceEnemyOccupation(s,seconds,random=Math.random,engagedRegio
   if(!Number.isFinite(seconds)||seconds<=0)return null
   s.enemyOccupationElapsed=Math.min(ENEMY_OCCUPATION_INTERVAL,s.enemyOccupationElapsed+seconds)
   const order=s.enemyOccupation
+  if(order?.encounterId)return null
   if(order){
     order.responseSeconds=Math.max(RAID_ARRIVAL_SECONDS,order.responseSeconds-seconds)
     if(raidApproaching(order))return null
@@ -498,63 +501,28 @@ function dispatchOccupation(s,origin,target){
   return {dispatched:s.enemyOccupation}
 }
 const tierMin=id=>FORMATION_TYPES.find(kind=>kind.id===id).min
-const WEAPON_UNIT_LABEL={rifle:'步兵',machinegun:'机枪',sniper:'狙击',mortar:'迫击炮',pistol:'手枪'}
-export function enemyWeaponTierMix(force){
-  if(force>=tierMin('regiment'))return [['rifle',.48],['machinegun',.24],['sniper',.16],['mortar',.12]]
-  if(force>=tierMin('battalion'))return [['rifle',.56],['machinegun',.26],['sniper',.18]]
-  if(force>=tierMin('company'))return [['rifle',.72],['machinegun',.28]]
-  return [['rifle',1]]
+function mergeEnemyUnits(targetList,incoming){
+  const total=[...(targetList||[]),...(incoming||[])].reduce((sum,unit)=>sum+Math.max(0,Math.floor(unit?.troops||0)),0)
+  const rebuilt=total>0?buildEnemyUnitsByMix(total):[]
+  targetList.splice(0,targetList.length,...rebuilt)
 }
-function formationKindFor(troops,isCity){
-  const list=isCity?cityFormations():FORMATION_TYPES
-  return [...list].reverse().find(kind=>kind.min<=troops)||list[0]
+function buildWeaponMixUnits(force){
+  // 严格按该路敌军的实际总兵力编制配装，不再借高警戒越级刷出稀有武器。
+  return buildEnemyUnitsByMix(force)
 }
-function mergeEnemyUnits(targetList,incoming,isCity){
-  for(const sent of incoming||[]){
-    if(!sent?.troops)continue
-    const existing=targetList.find(unit=>unit.weapon===sent.weapon)
-    if(existing){
-      existing.troops+=sent.troops
-      const kind=formationKindFor(existing.troops,isCity)
-      if(!isCity||cityFormations().some(item=>item.id===kind.id))existing.type=kind.id
-    }else{
-      const kind=formationKindFor(sent.troops,isCity)
-      const label=WEAPON_UNIT_LABEL[sent.weapon]||''
-      targetList.push({name:`敌${label}${kind.name}`,type:kind.id,weapon:sent.weapon,troops:sent.troops})
-    }
-  }
-  if(targetList.length>8){
-    const extras=targetList.splice(8)
-    for(const unit of extras)targetList[0].troops+=unit.troops
-  }
-}
-function buildWeaponMixUnits(force,alertLevel,isCity){
-  // 按兵力规模配备对应武器：连级(>=100)带轻机枪，营级(>=400)带狙击枪，团级(>=1000)带迫击炮；高警戒下补兵也沿用此规则。
-  const effectiveForce=alertLevel>=4?Math.max(force,tierMin('regiment')):alertLevel===3?Math.max(force,tierMin('battalion')):alertLevel===2?Math.max(force,tierMin('company')):force
-  const mix=enemyWeaponTierMix(effectiveForce)
-  const weights=mix.map(([,ratio])=>ratio)
-  const shares=shareCounts(weights,force)
-  const units=[]
-  mix.forEach(([weapon],index)=>{
-    const troops=shares[index]
-    if(!troops)return
-    const kind=formationKindFor(troops,isCity)
-    const label=weapon==='rifle'?'1':WEAPON_UNIT_LABEL[weapon]
-    units.push({name:`敌${label}${kind.name}`,type:kind.id,weapon,troops})
-  })
-  return units
-}
-function addEnemyRecruits(record,site,gain,alertLevel){
-  const isCity=site.type==='city'
-  const additions=buildWeaponMixUnits(gain,alertLevel,isCity)
-  mergeEnemyUnits(record.enemies,additions,isCity)
+function addEnemyRecruits(record,site,gain){
+  const current=record.enemies.reduce((sum,unit)=>sum+unit.troops,0)
+  const nextTotal=current+gain
+  if(nextTotal<=0)return
+  const rebuilt=buildEnemyUnitsByMix(nextTotal)
+  record.enemies.splice(0,record.enemies.length,...rebuilt)
 }
 export function advanceEnemyGrowth(s,seconds,random=Math.random,manualRaidId=null,engagedRegionId=null){
   const out={recruited:0,reinforced:null,arrived:null,intercepted:null,alert:null,changed:false}
   if(!Number.isFinite(seconds)||seconds<=0)return out
   const manualSiteId=s.raidAlerts.find(alert=>alert.id===manualRaidId)?.siteId
   const order=s.enemyReinforcement
-  if(order){
+  if(order&&!order.encounterId){
     const nextResponse=Math.max(RAID_ARRIVAL_SECONDS,order.responseSeconds-seconds)
     const hit=raidColumnInterception(s,order,nextResponse,manualSiteId)
     if(hit){
@@ -574,7 +542,7 @@ export function advanceEnemyGrowth(s,seconds,random=Math.random,manualRaidId=nul
         if(regionId!==engagedRegionId){
           const owner=regionOwner(s,regionId)
           if(owner==='enemy'){
-            mergeEnemyUnits(regionRecord(s,regionId).enemies,order.sentUnits,site.type==='city')
+            mergeEnemyUnits(regionRecord(s,regionId).enemies,order.sentUnits)
             s.enemyReinforcement=null;out.arrived=order;out.changed=true
           }else if(owner==='player'||raidLocalUnits(s,site).length){
             if(s.raidAlerts.length<RAID_ALERT_LIMIT){
@@ -623,7 +591,7 @@ export function advanceEnemyGrowth(s,seconds,random=Math.random,manualRaidId=nul
       }
       const add=Math.min(gain,Math.max(0,cap-current))
       if(add>0){
-        addEnemyRecruits(regionRecord(s,site.id),site,add,status.level)
+        addEnemyRecruits(regionRecord(s,site.id),site,add)
         out.recruited+=add;out.changed=true
       }
     }
@@ -657,7 +625,7 @@ export function advanceEnemyGrowth(s,seconds,random=Math.random,manualRaidId=nul
         if(best){
           const force=Math.min(best.deficit,best.surplus,Math.max(80,Math.round(140*status.rateMultiplier)))
           dispatchRaidTroops(s,best.city.id,force)
-          const sentUnits=buildWeaponMixUnits(force,status.level,false)
+          const sentUnits=buildWeaponMixUnits(force)
           const targetId=best.site.villageId??best.site.id
           s.enemyReinforcement={id:++s.raidSerial,siteId:targetId,originId:best.city.id,force,responseSeconds:RAID_RESPONSE_WINDOW,sentUnits,reinforcement:true}
           out.reinforced=s.enemyReinforcement;out.changed=true
@@ -669,6 +637,7 @@ export function advanceEnemyGrowth(s,seconds,random=Math.random,manualRaidId=nul
 }
 export function raidDeployment(s,id){
   const alert=s.raidAlerts.find(alert=>alert.id===id),site=raidSite(alert?.siteId)
+  if(alert?.encounterId)return {ok:false,message:'敌军已在途中被拦截'}
   if(!site)return {ok:false,message:'这条驻地警报已处理'}
   const units=raidDefenders(s,site)
   const troops=units.reduce((total,unit)=>total+unit.troops,0)
@@ -679,10 +648,11 @@ export function raidDefenders(s,site){
   const units=[]
   const allowed=defenseDuties(site)
   const base=isRaidBase(s,site)&&regionOwner(s,site.regionId||site.id)==='player'
-  for(const unit of raidLocalUnits(s,site)){
+  const standby=isRaidBase(s,site)?baseStandbyIds(s):null
+  for(const unit of raidLocalUnits(s,site,standby)){
     const activity=formationActivity(s,unit.id,true)
     if(activity&&!allowed.includes(activity))continue
-    const local=armoryUnitSite(s,unit.id)===site.id||base&&marchOrigin(s,unit.id)==='base'
+    const local=base&&standby.has(unit.id)||armoryUnitSite(s,unit.id)===site.id
     const standing=local?availableWorkforce(s,unit.id):0
     const inventory=combatGroups(unit.weapons,unit.troops)
     const groups=[]
@@ -731,52 +701,27 @@ export function raidEquipmentNames(alert){
 }
 function raidEnemyUnits(alert){
   const weights=raidWeaponWeights(alert)
-  if(raidSite(alert.siteId).type==='city'){
-    const formations=cityFormations(),regiment=formations[0]
-    if(weights.length===1){
-      const kind=[...formations].reverse().find(formation=>formation.min<=alert.force)||regiment
-      return [{name:`敌1${kind.name}`,troops:alert.force,type:kind.id,weapon:weights[0][0]}]
-    }
-    const shares=shareCounts(weights.map(([,count])=>count),alert.force)
-    return weights.map(([weapon],index)=>{
-      const troops=shares[index]
-      if(!troops)return null
-      const kind=[...formations].reverse().find(formation=>formation.min<=troops)||regiment
-      const label=weapon==='rifle'?'1':WEAPON_UNIT_LABEL[weapon]
-      return {name:`敌${label}${kind.name}`,troops,type:kind.id,weapon}
-    }).filter(Boolean)
-  }
-  const baseCount=alert.force<=40?1:alert.force<=120?Math.ceil(alert.force/60):alert.force<=600?Math.max(2,Math.ceil(alert.force/250)):Math.max(2,Math.ceil(alert.force/500))
-  const count=Math.min(RAID_ENEMY_GROUP_LIMIT,alert.force>=tierMin('company')?Math.max(baseCount,weights.length):baseCount>1?Math.max(baseCount,weights.length):1)
-  const totalWeight=weights.reduce((sum,[,value])=>sum+value,0)
-  const shares=weights.length===1?Array.from({length:count},(_,i)=>Math.floor(alert.force/count)+(i<alert.force%count?1:0)):null
-  if(weights.length>1&&count===weights.length){
-    const wShares=shareCounts(weights.map(([,value])=>value/totalWeight),alert.force)
-    return weights.map(([weapon],i)=>{
-      const troops=wShares[i]
-      if(!troops)return null
-      const type=FORMATION_TYPES.find(kind=>troops<=kind.max)?.id||'army'
-      return {name:`来袭敌${i+1}队`,troops,type,weapon}
-    }).filter(Boolean)
-  }
-  const groupWeapons=[]
-  if(weights.length===1){
-    for(let i=0;i<count;i++)groupWeapons.push(weights[0][0])
-  }else{
-    const slots=shareCounts(weights.map(([,value])=>value/totalWeight),count)
-    weights.forEach(([weapon],index)=>{for(let n=0;n<slots[index];n++)groupWeapons.push(weapon)})
-    while(groupWeapons.length<count)groupWeapons.push(weights[0][0])
-  }
-  return Array.from({length:count},(_,i)=>{
-    const troops=shares?shares[i]:Math.floor(alert.force/count)+(i<alert.force%count?1:0)
-    const type=FORMATION_TYPES.find(kind=>troops<=kind.max)?.id||'army'
-    return {name:`来袭敌${i+1}队`,troops,type,weapon:groupWeapons[i]||'rifle'}
-  })
+  const shares=shareCounts(weights.map(([,count])=>count),alert.force)
+  return buildEnemyUnitsByWeapons(weights.map(([weapon],index)=>[weapon,shares[index]]))
 }
 const occupationUnits=order=>raidSite(order.siteId).type==='city'?raidEnemyUnits(order):order.sentUnits
-export function makeRaidBattle(deployment,ammoStock=null){
+function raidAttackSides(alert,site){
+  const list=raidOrigins(alert)
+  if(!list.length)return ['east']
+  return list.map(({origin})=>{
+    const dx=origin.x-site.x,dy=origin.y-site.y
+    if(Math.abs(dx)>=Math.abs(dy))return dx>=0?'east':'west'
+    return dy>=0?'south':'north'
+  })
+}
+export function makeRaidBattle(deployment,ammoStock=null,weather='clear'){
   const {alert,site,units}=deployment
-  const battle=new CampaignBattle(1,units,raidEnemyUnits(alert),ammoStock,'raid:'+site.id,site?.type||null)
+  const cityDefense=site?.type==='city'?{
+    siteId:site.id,
+    defensePlan:regionRecord(ammoStock,site.id)?.defensePlan||null,
+    attackSides:raidAttackSides(alert,site),
+  }:null
+  const battle=new CampaignBattle(1,units,raidEnemyUnits(alert),ammoStock,'raid:'+site.id,site?.type||null,weather,cityDefense)
   // 来袭敌军成建制协同入场，保持正常射速，不再因兵力略少就被大幅削弱射速或逐个送死；每次来袭均携带手榴弹。
   battle.spawn=0
   battle.spawnInterval=.05
@@ -793,6 +738,7 @@ export function resolveRaidAutomatically(battle){
   for(const unit of battle.units)unit.fire.grenades=!!battle.ammoStock?.grenades
   const step=.05,limit=180/step
   const holdX=battle.arena.expanded?battle.arena.minX+battle.arena.w*.35:battle.arena.maxX
+  const playerCity=battle.siege?.defender==='player'
   for(let tick=0;tick<limit&&!battle.done;tick++){
     for(const unit of battle.units){
       if(unit.hp<=0)continue
@@ -802,9 +748,17 @@ export function resolveRaidAutomatically(battle){
         if(enemy.hp>0&&gap<distance){target=enemy;distance=gap}
       }
       // 自动应敌时进入射程才架炮，下一波目标较远时收炮前进。
-      unit.fire.mortarAmmo=unit.groups.some(g=>g.weapon?.id==='mortar'&&battle.canFire(g)&&distance<g.weapon.range)
+      unit.fire.mortarAmmo=unit.groups.some(g=>g.weapon?.id==='mortar'&&battle.canFireWeapon(g.weapon)&&distance<g.weapon.range)
       const range=battle.attackRange(unit)
-      const holdLine=battle.arena.expanded&&distance>850
+      if(playerCity&&unit.onWall){
+        // 守城自动应敌时，城墙守军优先沿城墙机动至来敌一侧射程内迎击，不盲目跳出城墙。
+        if(target&&distance>=range&&!unit.fire.mortarAmmo){
+          const snap=battle.nearestWallPoint(target.x,target.y)
+          unit.wallTarget={x:snap.x,y:snap.y,wallSide:snap.wallSide}
+        }else unit.wallTarget=null
+        continue
+      }
+      const holdLine=!playerCity&&battle.arena.expanded&&distance>850
       unit.target={x:unit.x,y:unit.y}
       if(target&&battle.getNav().solids.length&&!unit.fire.mortarAmmo&&battle.shotBlocked(unit,target,'rifle')){
         // 走向目标的可达一侧，避免在射程内隔着建筑一直等待。
@@ -833,6 +787,7 @@ function captureRaidSite(s,site,enemies,keepMarching=false){
   const baseLost=isRaidBase(s,site)
   record.enemies=enemies
   record.garrisonIds=[]
+  delete record.defensePlan
   if(baseLost)s.baseVillageId=null
   if(site.type==='village')evacuateVillage(s,site.id)
   else{

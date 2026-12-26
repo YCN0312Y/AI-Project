@@ -1,5 +1,6 @@
 import {FORMER_BASE_VILLAGE_ID,LAYOUT_VILLAGES,LAYOUT_FIELDS,LAYOUT_REGIONS,LAYOUT_CORE_ROADS,LAYOUT_TRAILS,LAYOUT_REGION_ROADS} from './map-layout.js'
 import {OUTER_REGIONS,OUTER_CITIES,OUTER_FIELDS,OUTER_ROADS} from './map-expansion.js'
+import {startingSquadTroops} from './formation-types.js'
 export {FORMER_BASE_VILLAGE_ID}
 
 // 地图坐标独立于屏幕坐标；缩放时以指针/双指中心下的地图位置为锚点。
@@ -24,12 +25,12 @@ export const MAP_TERRAIN_STYLES={
 }
 export const MAP_FLAG_COLORS={player:'#e65545',enemy:'#4c94e8'}
 const originalCities=[
-  ['nw','北关城',-1150,-560,'regiment',1200],['ne','东宁城',4320,-380,'regiment',1800],
-  ['sw','西陵城',-880,2470,'brigade',3600],['se','南川城',4120,2600,'division',9000]
+  ['nw','北关城',-1150,-560,'regiment',1500],['ne','东宁城',4320,-380,'regiment',1800],
+  ['sw','西陵城',-880,2470,'brigade',4000],['se','南川城',4120,2600,'division',9000]
 ].map(([key,name,x,y,enemyType,enemyTroops])=>({id:'region-city-'+key,name,x,y,type:'city',enemyType,enemyTroops,strategic:true,direction:({nw:'西北',ne:'东北',sw:'西南',se:'东南'})[key]}))
 const outerCities=OUTER_CITIES.map(([key,name,x,y,enemyType,enemyTroops])=>({id:'region-'+key,name,x,y,type:'city',enemyType,enemyTroops,strategic:true,direction:mapDirection(x,y)}))
 export const MAP_CITIES=[...originalCities,...outerCities]
-const makeRegion=([key,name,x,y,type,enemyTroops])=>({id:'region-'+key,name,x,y,type,enemyTroops,strategic:true,direction:mapDirection(x,y)})
+const makeRegion=([key,name,x,y,type,enemyTroops])=>({id:'region-'+key,name,x,y,type,enemyTroops:startingSquadTroops(enemyTroops),strategic:true,direction:mapDirection(x,y)})
 export const MAP_REGIONS=[...LAYOUT_REGIONS.map(makeRegion),...originalCities,...OUTER_REGIONS.map(makeRegion),...outerCities]
 export const MAP_LOCAL_VILLAGES=[...MAP_SITES,formerBaseVillage]
 export const OCCUPIABLE_SITES=[...MAP_REGIONS,...MAP_LOCAL_VILLAGES.map(site=>({...site,villageId:site.id,enemyTroops:0}))]
@@ -62,11 +63,58 @@ export const MAP_FIELDS=[
   return {id,villageId,x,y,crop,w:190,h:108,name:mapLocation(villageId).name+'田地'}
 })
 export const mapField=id=>MAP_FIELDS.find(field=>field.id===id)
-// 两端引用点位ID，控制点决定乡道的弯曲走向；布局由map-layout.js的噪波式随机生成。
+// 两端引用点位ID，控制点决定乡道的弯曲走向；自动避让途经据点与田地，并按连接类型分三级路网。
 export const MAP_TRAILS=LAYOUT_TRAILS
+function roadTier(a,b){
+  if(a.type==='city'||b.type==='city')return 'highway'
+  if(a.type==='village'||b.type==='village')return 'road'
+  return 'path'
+}
+function roadCurvePenalty(a,b,controls,from,to,nearSites,nearFields){
+  const [x1,y1,x2,y2]=controls
+  let penalty=0
+  for(let k=1;k<12;k++){
+    const t=k/12,u=1-t
+    const px=u*u*u*a.x+3*u*u*t*x1+3*u*t*t*x2+t*t*t*b.x
+    const py=u*u*u*a.y+3*u*u*t*y1+3*u*t*t*y2+t*t*t*b.y
+    for(const site of nearSites){
+      const d=Math.hypot(px-site.x,py-site.y)
+      if(d<105)penalty+=(105-d)*(105-d)*3
+    }
+    for(const field of nearFields){
+      const dx=Math.max(0,Math.abs(px-field.x)-(field.w/2+18))
+      const dy=Math.max(0,Math.abs(py-field.y)-(field.h/2+18))
+      if(dx===0&&dy===0)penalty+=6000
+      else if(dx<24&&dy<24)penalty+=(24-Math.max(dx,dy))*40
+    }
+  }
+  return penalty
+}
 function curvedRoad([from,to],i){
-  const a=mapLocation(from),b=mapLocation(to),dx=b.x-a.x,dy=b.y-a.y,length=Math.hypot(dx,dy)||1,bend=Math.min(length*.23,60+(i*53)%140)*(i%2?1:-1)
-  return {from,to,controls:[a.x+dx*.32-dy/length*bend,a.y+dy*.32+dx/length*bend,a.x+dx*.7-dy/length*bend*.8,a.y+dy*.7+dx/length*bend*.8]}
+  const a=mapLocation(from),b=mapLocation(to),dx=b.x-a.x,dy=b.y-a.y,length=Math.hypot(dx,dy)||1
+  const nx=-dy/length,ny=dx/length,sign=i%2?1:-1
+  const natural=Math.min(length*.12,38+(i*37)%58)
+  const minX=Math.min(a.x,b.x)-240,maxX=Math.max(a.x,b.x)+240,minY=Math.min(a.y,b.y)-240,maxY=Math.max(a.y,b.y)+240
+  const nearSites=OCCUPIABLE_SITES.filter(s=>s.id!==from&&s.id!==to&&s.x>=minX&&s.x<=maxX&&s.y>=minY&&s.y<=maxY)
+  const nearFields=MAP_FIELDS.filter(f=>f.x>=minX&&f.x<=maxX&&f.y>=minY&&f.y<=maxY)
+  const makeControls=(b1,b2)=>[a.x+dx*.33+nx*b1,a.y+dy*.33+ny*b1,a.x+dx*.67+nx*b2,a.y+dy*.67+ny*b2]
+  const candidates=[
+    [natural*sign,natural*.85*sign,0],
+    [natural*.65*sign,-natural*.55*sign,15],
+    [-natural*sign,-natural*.85*sign,25],
+    [0,0,60],
+    [Math.min(length*.18,125)*sign,Math.min(length*.16,115)*sign,120],
+    [-Math.min(length*.18,125)*sign,-Math.min(length*.16,115)*sign,130],
+    [Math.min(length*.24,175)*sign,Math.min(length*.22,165)*sign,260],
+    [-Math.min(length*.24,175)*sign,-Math.min(length*.22,165)*sign,270],
+  ]
+  let best=makeControls(natural*sign,natural*.85*sign),bestScore=Infinity
+  for(const [b1,b2,bias] of candidates){
+    const controls=makeControls(b1,b2)
+    const score=roadCurvePenalty(a,b,controls,from,to,nearSites,nearFields)+bias
+    if(score<bestScore){bestScore=score;best=controls}
+  }
+  return {from,to,tier:roadTier(a,b),controls:best}
 }
 export const MAP_ROADS=LAYOUT_CORE_ROADS.map(curvedRoad)
 const roadKey=(from,to)=>[from,to].sort().join('|')

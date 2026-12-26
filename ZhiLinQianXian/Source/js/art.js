@@ -67,31 +67,23 @@ export function controlRegions(c,sites,landmarks){
   c.strokeStyle='#fb9272';c.lineWidth=4;c.lineCap='round';c.stroke();c.restore()
 }
 export function regionRoads(c,roads,location,view){
-  const main=[],outskirts=[]
+  const visible=[]
   for(const road of roads){
     const from=location(road.from),to=road.end||location(road.to)
     if(view){
-      const [x1,y1,x2,y2]=road.controls,margin=10
+      const [x1,y1,x2,y2]=road.controls,margin=32
       if(Math.max(from.x,to.x,x1,x2)<view.x-margin||Math.min(from.x,to.x,x1,x2)>view.x+view.w+margin||
          Math.max(from.y,to.y,y1,y2)<view.y-margin||Math.min(from.y,to.y,y1,y2)>view.y+view.h+margin)continue
     }
-    ;(road.outskirts?outskirts:main).push({road,from,to})
+    visible.push({road,from,to})
   }
-  if(!main.length&&!outskirts.length)return
+  if(!visible.length)return
   c.save();c.lineCap='round';c.lineJoin='round'
-  // 分层批量绘制道路，避免逐段 stroke 造成大量 Canvas 状态开销。
-  for(const [color,width] of [['#18261c',14],['#856d49',10],['#c6ad78',5]]){
-    c.strokeStyle=color
-    if(main.length){
-      c.lineWidth=width;c.beginPath()
-      for(const {road,from,to} of main){c.moveTo(from.x,from.y);c.bezierCurveTo(...road.controls,to.x,to.y)}
-      c.stroke()
-    }
-    if(outskirts.length){
-      c.lineWidth=width*.7;c.beginPath()
-      for(const {road,from,to} of outskirts){c.moveTo(from.x,from.y);c.bezierCurveTo(...road.controls,to.x,to.y)}
-      c.stroke()
-    }
+  // 全部道路统一加宽、全局分层绘制，确保缩放时始终清晰醒目且路口自然融合无断痕。
+  for(const [color,width] of [['rgba(10,20,15,.48)',30],['#242d23',24],['#b49a68',18],['#e2ce98',8.5]]){
+    c.strokeStyle=color;c.lineWidth=width;c.beginPath()
+    for(const {road,from,to} of visible){c.moveTo(from.x,from.y);c.bezierCurveTo(...road.controls,to.x,to.y)}
+    c.stroke()
   }
   c.restore()
 }

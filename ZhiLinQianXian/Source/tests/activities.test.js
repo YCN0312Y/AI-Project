@@ -1,3 +1,4 @@
+import {loadLegacyUnit} from './legacy-formation.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { freshSave,normalizeSave,setFormation,formation,formationResources,reinforceFormation,mergeFormations,unmergeFormation,removeFormation,settle } from '../js/state.js'
@@ -16,7 +17,7 @@ function draw(g){g.buttons=[];g.drawModal();for(const b of g.buttons)assert(b.x>
 function click(g,id){const b=g.buttons.find(b=>b.id===id);assert(b,id);b.fn()}
 
 test('无枪和缺枪可以创建及补员，原有武器保留，可单独给缺枪人员补发',()=>{
-  const s=freshSave();s.weaponCounts={...empty};assert(setFormation(s,'squad',9,null,{}).ok)
+  const s=freshSave();s.weaponCounts={...empty};assert(loadLegacyUnit(s,'squad',9,null,{}).ok)
   assert.equal(formation(s).armedTroops,0);assert.equal(s.formations[0].troops,9)
   assert(reinforceFormation(s,1,3,{}).ok);assert.equal(s.formations[0].troops,12)
   assert.deepEqual(normalizeSave(JSON.parse(JSON.stringify(s))),s)
@@ -39,7 +40,7 @@ test('无武器编制遭遇伤亡时不凭空产生枪，部分配枪损失按�
 
 test('代耕和自耕均可派无枪合编，按全体人数产出，父子占用且存档恢复不重复扣未编人员',()=>{
   for(const type of ['help','self']){
-    const s=freshSave();s.weaponCounts={...empty};for(let i=0;i<3;i++)assert(setFormation(s,'squad',7).ok)
+    const s=freshSave();s.weaponCounts={...empty};for(let i=0;i<3;i++)assert(loadLegacyUnit(s,'squad',7).ok)
     const root=mergeFormations(s,[1,2,3]).unit;const unassigned=formation(s).unassignedTroops
     assert(startFarming(s,type,0,'rice',[root.id]).ok);assert.equal(s.farmTask.workers,21);assert.equal(formation(s).unassignedTroops,unassigned)
     assert.equal(formation(s).farmingTroops,21);assert.equal(formationActivity(s,1),'farm');assert.equal(formationActivity(s,root.id),'farm')
@@ -72,7 +73,7 @@ test('耕作与出战双向互斥，其他空闲编制仍可出战，结算后�
 })
 
 test('耕作不能用重复/下属/不存在编制冒领产出，散兵耕作仍占未编额度',()=>{
-  const s=freshSave();for(let i=0;i<3;i++)setFormation(s,'squad',7);const parent=mergeFormations(s,[1,2,3]).unit
+  const s=freshSave();for(let i=0;i<3;i++)loadLegacyUnit(s,'squad',7);const parent=mergeFormations(s,[1,2,3]).unit
   for(const ids of [[],[parent.id,parent.id],[parent.id,1],[999]]){const before=JSON.stringify(s);assert.equal(startFarming(s,'self',0,'millet',ids).ok,false);assert.equal(JSON.stringify(s),before)}
   assert(startFarming(s,'self',90,'millet').ok);assert.equal(formation(s).unassignedTroops,9)
   assert.equal(setFormation(s,'platoon',25).ok,false);assert.deepEqual(normalizeSave(JSON.parse(JSON.stringify(s))),s)
@@ -83,7 +84,7 @@ test('无枪创建与编制耕地界面可操作，显示占用并阻止上战�
   assert.deepEqual(s.formations[0].weapons,empty)
   assert(stationTroops(s,MAP_FIELDS[0].villageId,[1]).ok)
   g.openMapField(MAP_FIELDS[0].id);draw(g);click(g,'farm-unit-1');draw(g);click(g,'farm-start')
-  assert.deepEqual(farmTaskAt(s,MAP_FIELDS[0].id).unitIds,[1]);assert.equal(farmTaskAt(s,MAP_FIELDS[0].id).workers,12);draw(g)
+  assert.deepEqual(farmTaskAt(s,MAP_FIELDS[0].id).unitIds,[1]);assert.equal(farmTaskAt(s,MAP_FIELDS[0].id).workers,14);draw(g)
   g.openCampaignDeployment(1);g.toggleDeployment(1);assert.deepEqual(g.deploymentIds,[])
   g.openMapField(MAP_FIELDS[0].id);draw(g);click(g,'farm-cancel');g.updateLogistics(1);assert.equal(farmTaskAt(s,MAP_FIELDS[0].id),null)
   g.open('formation');draw(g);g.openFormationList('squad');draw(g)
@@ -91,13 +92,13 @@ test('无枪创建与编制耕地界面可操作，显示占用并阻止上战�
 
 test('战中阵亡部队的内部编号在行动结束前不被新部队复用',()=>{
   const s=freshSave();setFormation(s,'squad',10);assert(assignFormations(s,[1],'battle'))
-  s.formations=[];assert(setFormation(s,'squad',7,null,{}).ok);assert.equal(s.formations[0].id,2)
+  s.formations=[];assert(setFormation(s,'squad',10,null,{}).ok);assert.equal(s.formations[0].id,2)
   assert.equal(formationActivity(s,2),null);releaseFormations(s,'battle')
 })
 
 test('已有旅卸下593把轻机枪，士兵保留，武器释放后可给别的编制使用',()=>{
   const s=freshSave();s.troops=4000;s.weaponCounts={...empty,machinegun:593};s.equippedWeapon='machinegun'
-  assert(setFormation(s,'brigade',3000,null,{machinegun:593}).ok)
+  assert(loadLegacyUnit(s,'brigade',3000,null,{machinegun:593}).ok)
   assert(setFormation(s,'squad',10,null,{}).ok)
   assert(reinforceFormation(s,1,0,{},3000,true).ok)
   assert.equal(s.formations[0].troops,3000)
@@ -123,7 +124,7 @@ test('下属卸枪和重配同步上级，执行任务时不能卸枪，库存�
 })
 
 test('编辑已有武器可减号卸枪或全部卸下，取消不生效，补员不覆盖手动卸枪选择',()=>{
-  const s=freshSave();setFormation(s,'squad',9)
+  const s=freshSave();loadLegacyUnit(s,'squad',9)
   const g=game(s),stock={...s.weaponCounts};g.editFormation(s.formations[0]);draw(g)
   assert.equal(g.formationDraft.weapons.rifle,9);click(g,'formation-weapon-minus-rifle')
   assert.equal(g.formationDraft.weapons.rifle,8);assert.equal(s.formations[0].weapons.rifle,9)
@@ -137,10 +138,10 @@ test('编辑已有武器可减号卸枪或全部卸下，取消不生效，补�
 
 test('添加编制默认人数：未编不低于上限取上限，在上下限间取未编人数，低于下限取下限',()=>{
   const s=freshSave(),g=game(s)
-  g.editFormation();assert.equal(g.formationDraft.troops,12);assert.equal(g.formationDraft.weapons.rifle,12)
-  draw(g);click(g,'formation-type-platoon');assert.equal(g.formationDraft.troops,40);assert.equal(g.formationDraft.weapons.rifle,40)
+  g.editFormation();assert.equal(g.formationDraft.troops,14);assert.equal(g.formationDraft.weapons.rifle,14)
+  draw(g);click(g,'formation-type-platoon');assert.equal(g.formationDraft.troops,45);assert.equal(g.formationDraft.weapons.rifle,45)
   draw(g);click(g,'formation-type-company');assert.equal(g.formationDraft.troops,120);assert.equal(g.formationDraft.weapons.rifle,120)
-  draw(g);click(g,'formation-type-battalion');assert.equal(g.formationDraft.troops,400)
+  draw(g);click(g,'formation-type-battalion');assert.equal(g.formationDraft.troops,450)
   g.openFormationList('company');draw(g);click(g,'formation-list-add');assert.equal(g.formationDraft.troops,120)
   s.troops=10;g.editFormation();assert.equal(g.formationDraft.troops,10)
 })

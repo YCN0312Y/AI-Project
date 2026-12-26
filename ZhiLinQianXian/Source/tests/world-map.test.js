@@ -1,3 +1,4 @@
+import {loadLegacyUnit} from './legacy-formation.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -10,7 +11,7 @@ import {startMarch,advanceMarches,marchPosition} from '../js/marching.js'
 import {farmTaskAt,startFarming,formationActivity} from '../js/base.js'
 import {campaignDeployment} from '../js/campaign.js'
 import {regionEnemyTroops,regionOwner,occupyRegion} from '../js/regions.js'
-import {MAP_VIEW,MAP_SIZE,MAP_CORE,MAP_BOUNDS,MAP_BASE,MAP_SITES,ALL_VILLAGES,REGION_VILLAGES,MAP_REGIONS,MAP_FIELDS,MAP_ROADS,REGION_ZOOM,MIN_ZOOM,MAX_ZOOM,mapBase,mapRegion,createCamera,mapToScreen,screenToMap,zoomCamera,panCamera,fitCamera,focusCamera} from '../js/world-map.js'
+import {MAP_VIEW,MAP_SIZE,MAP_CORE,MAP_BOUNDS,MAP_BASE,MAP_SITES,ALL_VILLAGES,REGION_VILLAGES,MAP_REGIONS,MAP_FIELDS,MAP_ROADS,MAP_REGION_ROADS,OCCUPIABLE_SITES,REGION_ZOOM,MIN_ZOOM,MAX_ZOOM,mapBase,mapRegion,createCamera,mapToScreen,screenToMap,zoomCamera,panCamera,fitCamera,focusCamera} from '../js/world-map.js'
 
 const near=(a,b)=>assert(Math.abs(a-b)<1e-7,`${a} != ${b}`)
 function game(scale=1){
@@ -100,7 +101,7 @@ test('驻军变化更新合并区域，单次透明填充保持在田地、道�
   const red=events.findIndex(([kind,value])=>kind==='fill'&&value==='rgba(151,48,40,.34)')
   const originalSize=events[red][2],redSize=()=>events.findLast(([kind,value])=>kind==='fill'&&value==='rgba(151,48,40,.34)')[2]
   assert.equal(events.filter(([kind,value])=>kind==='fill'&&value==='rgba(151,48,40,.34)').length,1)
-  for(const [kind,value] of [['fill','#465431'],['stroke','#18261c'],['text','柳树村']])assert(events.findIndex(e=>e[0]===kind&&e[1]===value)>red)
+  for(const [kind,value] of [['fill','#465431'],['stroke','#242d23'],['text','柳树村']])assert(events.findIndex(e=>e[0]===kind&&e[1]===value)>red)
   assert(recallGarrison(g.save,1,1).ok);draw(g);assert.equal(redSize(),originalSize)
   assert(recallGarrison(g.save,1,2).ok);g.save=normalizeSave(structuredClone(g.save));draw(g);assert.equal(redSize(),8)
   assert.equal(Object.keys(g.save.garrisons).length,0)
@@ -269,9 +270,9 @@ test('旧址生成的禾川村保持可定位，村庄分散后全图可见且�
   }
 })
 
-test('点击村庄未驻军先调入驻军，驻军后打开管理而非战斗，关闭回地图，原战斗部署仍可返回地图',()=>{
+test('点击未驻军村庄优先显示地区情报再进入派遣，驻军后打开管理而非战斗，关闭回地图，原战斗部署仍可返回地图',()=>{
   const g=game();setFormation(g.save,'squad',10);g.open('campaign');fitCamera(g.mapCamera);draw(g)
-  click(g,'map-site-2');assert.equal(g.modal,'village-station');modal(g);click(g,'close');assert.equal(g.modal,null)
+  click(g,'map-site-2');assert.equal(g.modal,'region');modal(g);click(g,'region-dispatch');assert.equal(g.modal,'campaign-deploy');modal(g);click(g,'close');assert.equal(g.modal,'region');modal(g);click(g,'close');assert.equal(g.modal,null)
   assert(stationTroops(g.save,2,[1]).ok);draw(g);click(g,'map-site-2');assert.equal(g.modal,'village');assert.equal(g.battle,undefined);modal(g);click(g,'close')
   assert(recallGarrison(g.save,2,1).ok)
   draw(g);click(g,'map-site-base');draw(g);click(g,'map-location-action');assert.equal(g.modal,'base')
@@ -372,7 +373,7 @@ test('每个村庄一块田地，初始及全图均可点击，田地与村庄�
 test('重新布置据点后仍可浏览三倍面积，全图缩小后田地和村庄仍能准确点击',()=>{
   assert(Math.abs(MAP_SIZE.w*MAP_SIZE.h/(8000*4750)-3)<.001)
   assert.equal(MAP_BASE.x,1600);assert.equal(MAP_BASE.y,950)
-  const g=game(.6);setFormation(g.save,'squad',7);setFormation(g.save,'squad',7);stationTroops(g.save,MAP_FIELDS[3].villageId,[1]);stationTroops(g.save,MAP_SITES[2].id,[2]);const before=structuredClone(g.save);g.openWorldMap();fitCamera(g.mapCamera);draw(g)
+  const g=game(.6);setFormation(g.save,'squad',10);setFormation(g.save,'squad',10);stationTroops(g.save,MAP_FIELDS[3].villageId,[1]);stationTroops(g.save,MAP_SITES[2].id,[2]);const before=structuredClone(g.save);g.openWorldMap();fitCamera(g.mapCamera);draw(g)
   const base=mapToScreen(g.mapCamera,MAP_BASE);near(base.x,720);near(base.y,399)
   const field=MAP_FIELDS[3],p=mapToScreen(g.mapCamera,field)
   g.touch(touch(g,[p.x,p.y]));g.touchEnd(lift(g,p.x,p.y));assert.equal(g.farmFieldId,field.id);assert.equal(g.modal,'farm')
@@ -391,7 +392,7 @@ test('缩小地图时根据地、村庄标识和点击范围同步等比例缩�
 })
 
 test('点击田地派编制代耕，保存田块归属，完工后按出工人数获得粮食',()=>{
-  const g=game();setFormation(g.save,'squad',10);setFormation(g.save,'squad',7);stationTroops(g.save,MAP_FIELDS[0].villageId,[1]);const original=structuredClone(g.save),field=MAP_FIELDS[0]
+  const g=game();setFormation(g.save,'squad',10);setFormation(g.save,'squad',10);stationTroops(g.save,MAP_FIELDS[0].villageId,[1]);const original=structuredClone(g.save),field=MAP_FIELDS[0]
   g.open('campaign');fitCamera(g.mapCamera);draw(g);const p=mapToScreen(g.mapCamera,field)
   g.touch(touch(g,[p.x,p.y]));g.touchEnd(lift(g,p.x,p.y))
   assert.equal(g.modal,'farm');assert.equal(g.farmFieldId,field.id)
@@ -438,7 +439,7 @@ test('新开局可从枣林村根据地派未编人员代耕，刷新和返程�
 })
 
 test('不同村的田地可同时派兵，召回只影响当前田地，拖动不会打开窗口',()=>{
-  const g=game(.5);setFormation(g.save,'squad',10);setFormation(g.save,'squad',7);setFormation(g.save,'squad',7);stationTroops(g.save,MAP_FIELDS[0].villageId,[2]);stationTroops(g.save,MAP_FIELDS[1].villageId,[3]);g.open('campaign');draw(g)
+  const g=game(.5);setFormation(g.save,'squad',10);setFormation(g.save,'squad',10);setFormation(g.save,'squad',10);stationTroops(g.save,MAP_FIELDS[0].villageId,[2]);stationTroops(g.save,MAP_FIELDS[1].villageId,[3]);g.open('campaign');draw(g)
   const [first,second]=MAP_FIELDS,p=mapToScreen(g.mapCamera,first)
   g.touch(touch(g,[p.x,p.y]));g.touchMove(touch(g,[p.x+40,p.y+30]));g.touchEnd(lift(g,p.x+40,p.y+30))
   assert.equal(g.modal,null)
@@ -453,7 +454,7 @@ test('不同村的田地可同时派兵，召回只影响当前田地，拖动�
   assert.equal(farmTaskAt(g.save,first.id),null);assert.equal(formationActivity(g.save,2),'garrison')
   assert.equal(farmTaskAt(g.save,second.id),secondTask);assert(secondTask.elapsed>elapsed)
   g.updateLogistics(70,()=>0);assert.equal(farmTaskAt(g.save,second.id),null);assert.equal(formationActivity(g.save,3),'garrison')
-  assert.equal(g.save.mobilizationDiscounts,7);assert.equal(g.save.farmHarvested,2)
+  assert.equal(g.save.mobilizationDiscounts,10);assert.equal(g.save.farmHarvested,3)
 })
 
 test('田地绑定校验作物及代耕方式，旧任务可完成但界面不能新建自耕',()=>{
@@ -463,7 +464,7 @@ test('田地绑定校验作物及代耕方式，旧任务可完成但界面不�
   }
   const malformed=normalizeSave({...s,farmTask:{type:'help',workers:3,crop:'rice',elapsed:1,fieldId:field.id}})
   assert.equal(malformed.farmTask.fieldId,undefined);assert.equal(malformed.farmTask.workers,3)
-  const repeat=game();repeat.save.cookedRice=100;setFormation(repeat.save,'squad',7);stationTroops(repeat.save,MAP_FIELDS[3].villageId,[1]);repeat.openMapField(MAP_FIELDS[3].id);modal(repeat);click(repeat,'farm-unit-1');modal(repeat);click(repeat,'farm-start')
+  const repeat=game();repeat.save.cookedRice=100;setFormation(repeat.save,'squad',10);stationTroops(repeat.save,MAP_FIELDS[3].villageId,[1]);repeat.openMapField(MAP_FIELDS[3].id);modal(repeat);click(repeat,'farm-unit-1');modal(repeat);click(repeat,'farm-start')
   repeat.openWorldMap();repeat.openMapField(MAP_FIELDS[3].id);repeat.updateLogistics(370);modal(repeat)
   click(repeat,'farm-unit-1');modal(repeat);click(repeat,'farm-start');assert.equal(farmTaskAt(repeat.save,MAP_FIELDS[3].id).crop,'rice')
   assert(startFarming(s,'self',3,'rice').ok);const g=game();g.save=normalizeSave(structuredClone(s));g.open('farm');modal(g)
@@ -473,16 +474,16 @@ test('田地绑定校验作物及代耕方式，旧任务可完成但界面不�
 })
 
 test('根据地中心显示未派出兵力，派出、驻村分兵与撤回时同步增减',()=>{
-  const g=game();setFormation(g.save,'company',100);g.save.cookedRice=100
+  const g=game();loadLegacyUnit(g.save,'company',100);g.save.cookedRice=100
   assert.equal(baseForces(g.save).troops,120);assert.equal(baseForces(g.save).unassigned,20);assert.equal(baseForces(g.save).units.length,1)
   const labels=[];g.ctx.fillText=value=>labels.push(String(value));g.openWorldMap();draw(g)
-  assert(labels.includes('根据地中心'));assert(labels.includes('兵力 120人'));assert(labels.includes('1连 100人'));assert(labels.includes('未编 20人'))
-  assert(labels.includes('根据地中心 · 兵力 120 人'));assert(labels.includes('未派出兵力留守：1 支编制 · 未编 20 人'))
+  assert(labels.includes('根据地中心'));assert(labels.includes('兵力 120人'));assert(labels.includes('1连 100人'));assert(!labels.includes('未编 20人'));assert(labels.includes('未编人员 20 人'))
+  assert(labels.includes('根据地中心 · 兵力 120 人'));assert(labels.includes('未派出兵力留守：1 支编制'))
   labels.length=0;g.open('base');modal(g);assert(labels.includes('根据地指挥中心 · 留守兵力 120 人'))
   assert(startMarch(g.save,'village',1,[1]).ok)
   assert.equal(baseForces(g.save).troops,20);assert.equal(baseForces(g.save).units.length,0)
   advanceMarches(g.save,100);assert.equal(baseForces(g.save).troops,20)
-  const split=splitGarrisonUnit(g.save,1,'platoon',30).unit
+  const split=splitGarrisonUnit(g.save,1,'platoon',35).unit
   assert.equal(baseForces(g.save).troops,20)
   assert(stationTroops(g.save,2,[split.id]).ok);assert.equal(split.splitOrigin,undefined)
   const recall=recallGarrison(g.save,2,split.id);assert(recall.ok);assert.equal(recall.destination,1)
@@ -566,4 +567,61 @@ test('设置中重新开始需确认，保存成功后恢复初始兵力并返�
   assert.deepEqual(g.save,stored)
   assert.deepEqual(normalizeSave(stored).mapRegions,stored.mapRegions)
   draw(g);assert(!g.buttons.some(b=>['settings','map-base-confirm'].includes(b.id)))
+})
+
+test('根据地沦陷重新选址时，大地图仍保留其余我方占领据点的红色范围以便辨认',()=>{
+  const g=game()
+  assert(setFormation(g.save,'squad',10).ok)
+  assert(stationTroops(g.save,5,[1]).ok)
+  // 模拟根据地失守进入重新选择根据地中心
+  g.save.baseVillageId=null
+  g.choosingBase=true
+  g.mapSelected=null
+  g.openWorldMap()
+  let redBoundaryMoves=0,currentMoves=0
+  g.ctx.beginPath=()=>{currentMoves=0}
+  g.ctx.moveTo=()=>{currentMoves++}
+  g.ctx.stroke=()=>{if(g.ctx.strokeStyle==='#fb9272')redBoundaryMoves+=currentMoves}
+  draw(g)
+  assert(redBoundaryMoves>0,'重新选择根据地中心时仍应绘制我方已占领据点的红色边界范围')
+})
+
+test('大地图道路无斜穿交叉、无穿过途经据点或田地、全图连通且按城池/村庄/山林分级',()=>{
+  const roads=[...MAP_ROADS,...MAP_REGION_ROADS]
+  const ccw=(a,b,c)=>(c.y-a.y)*(b.x-a.x)>(b.y-a.y)*(c.x-a.x)
+  const cross=(a,b,c,d)=>ccw(a,c,d)!==ccw(b,c,d)&&ccw(a,b,c)!==ccw(a,b,d)
+  const tiers=new Set()
+  const loc=id=>OCCUPIABLE_SITES.find(s=>s.id===id)||MAP_BASE
+  for(let i=0;i<roads.length;i++){
+    const r=roads[i],a=loc(r.from),b=loc(r.to),[x1,y1,x2,y2]=r.controls
+    assert(['highway','road','path'].includes(r.tier))
+    tiers.add(r.tier)
+    for(let j=i+1;j<roads.length;j++){
+      const r2=roads[j]
+      if(r.from===r2.from||r.from===r2.to||r.to===r2.from||r.to===r2.to)continue
+      assert.equal(cross(a,b,loc(r2.from),loc(r2.to)),false,`道路 ${a.name}-${b.name} 与 ${loc(r2.from).name}-${loc(r2.to).name} 不应斜穿交叉`)
+    }
+    for(let k=1;k<16;k++){
+      const t=k/16,u=1-t
+      const px=u*u*u*a.x+3*u*u*t*x1+3*u*t*t*x2+t*t*t*b.x
+      const py=u*u*u*a.y+3*u*u*t*y1+3*u*t*t*y2+t*t*t*b.y
+      for(const s of OCCUPIABLE_SITES){
+        if(s.id===r.from||s.id===r.to)continue
+        assert(Math.hypot(px-s.x,py-s.y)>=85,`道路 ${a.name}-${b.name} 不应穿过 ${s.name}`)
+      }
+      for(const f of MAP_FIELDS){
+        assert(!(Math.abs(px-f.x)<f.w/2+8&&Math.abs(py-f.y)<f.h/2+8),`道路 ${a.name}-${b.name} 不应碾过 ${f.name}`)
+      }
+    }
+  }
+  assert.deepEqual([...tiers].sort(),['highway','path','road'])
+  // 全图所有可占领据点全部连通
+  const adj=new Map()
+  for(const r of roads){
+    if(!adj.has(r.from))adj.set(r.from,[]);if(!adj.has(r.to))adj.set(r.to,[])
+    adj.get(r.from).push(r.to);adj.get(r.to).push(r.from)
+  }
+  const seen=new Set([1]),q=[1]
+  while(q.length){const id=q.shift();for(const nb of adj.get(id)||[])if(!seen.has(nb)){seen.add(nb);q.push(nb)}}
+  assert.equal(seen.size,OCCUPIABLE_SITES.length)
 })

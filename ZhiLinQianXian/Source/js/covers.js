@@ -31,6 +31,8 @@ export const TERRAIN_COVER_TYPES={
   mountain:['boulder','rock','ridge','bush'],
   river:['reeds','boat','sandbag','rock'],
   city:['bunker','barricade','wall','sandbag','crate'],
+  plains:['ridge','rock','bush','fence','haystack'],
+  suburb:['house','wall','sandbag','barricade','bunker','tree','bush'],
 }
 const COVER_BY_ID=new Map(COVER_TYPES.map(type=>[type.id,type]))
 // 掩体全部布置在中场；x 上限 745 保证矩形与贴靠判定不伸进两侧测试/部署区。
@@ -85,6 +87,15 @@ const FIELD_POSITIONS={
     ['reeds',1910,1540,166,115],['reeds',885,610,185,106],['reeds',2510,1120,184,100],
     ['rock',990,900,174,116],['rock',2340,872,165,115],['rock',1010,1400,172,114],
     ['rock',2400,285,174,112],['rock',2700,620,152,110],['rock',770,1130,154,108]
+  ],
+  plains:[
+    ['ridge',1180,620,210,78,'土坡高地'],['rock',1920,1090,156,104,'路旁石堆'],
+    ['haystack',1340,1160,166,108,'田埂草垛'],['fence',2180,610,182,52,'道口木栅']
+  ],
+  suburb:[
+    ['house',1120,520,248,168,'城外客栈'],['house',2280,1180,242,166,'关厢民居'],
+    ['barricade',1440,1060,174,56,'废弃路障'],['sandbag',2020,620,174,74,'旧沙袋阵'],
+    ['wall',1640,560,178,48,'城郊残壁']
   ]
 }
 // 共用桥面边界，避免画面和寻路各用一套坐标。
@@ -94,7 +105,9 @@ export const FIELD_STRUCTURES={
   village:[{x:1700,y:804,w:124,h:168}],
   forest:[[1510,668],[1820,647],[1740,966]].map(([x,y])=>({x,y,w:138,h:84})),
   river:[[1190,690],[1230,545],[2034,1220],[2210,1130]].map(([x,y])=>({x,y,w:122,h:82})),
-  mountain:[{x:1690,y:748,w:125,h:78}]
+  mountain:[{x:1690,y:748,w:125,h:78}],
+  plains:[],
+  suburb:[]
 }
 const randRange=(r,min,max)=>min+r()*(max-min)
 const randInt=(r,min,max)=>Math.round(randRange(r,min,max))
@@ -106,23 +119,122 @@ const shuffle=(r,arr)=>{
 }
 const layoutCache=new Map()
 
-// 真正的全场景程序化随机据点生成器：连建筑/院落、农田、道路、村心老井/林间空地/山脊/河湾与三桥都随据点种子整体打乱重组，绝不千篇一律。
+// 精确采样与 atlas.js track() 相同的二次贝塞尔平滑道路中心线，供所有地形的建筑、掩体、农田与背景树木统一避让。
+export function sampleTrackPoints(points,stepLen=28){
+  if(!points||points.length<2)return points||[]
+  const out=[points[0]]
+  let [cx,cy]=points[0]
+  const pushSeg=(ax,ay,bx,by)=>{
+    const len=Math.hypot(bx-ax,by-ay),steps=Math.max(1,Math.ceil(len/stepLen))
+    for(let k=1;k<=steps;k++)out.push([ax+(bx-ax)*k/steps,ay+(by-ay)*k/steps])
+  }
+  const pushQuad=(x0,y0,qx,qy,x2,y2)=>{
+    const approx=Math.hypot(qx-x0,qy-y0)+Math.hypot(x2-qx,y2-qy)
+    const steps=Math.max(2,Math.ceil(approx/stepLen))
+    for(let k=1;k<=steps;k++){
+      const t=k/steps,u=1-t
+      out.push([u*u*x0+2*u*t*qx+t*t*x2,u*u*y0+2*u*t*qy+t*t*y2])
+    }
+  }
+  for(let i=1;i<points.length-1;i++){
+    const [x,y]=points[i],[a,b]=points[i+1],mx=(x+a)/2,my=(y+b)/2
+    pushQuad(cx,cy,x,y,mx,my)
+    cx=mx;cy=my
+  }
+  const last=points[points.length-1]
+  pushSeg(cx,cy,last[0],last[1])
+  return out
+}
+export function buildRoadSamples(roads){
+  return (roads||[]).map(road=>({w:road.w,pts:sampleTrackPoints(road.pts,28)}))
+}
+export function boxHitsRoadSamples(x1,y1,x2,y2,roadSamples,extra=14){
+  for(const road of roadSamples){
+    const r=road.w*.68+extra,r2=r*r
+    for(const [rx,ry] of road.pts){
+      const dx=rx<x1?x1-rx:rx>x2?rx-x2:0
+      const dy=ry<y1?y1-ry:ry>y2?ry-y2:0
+      if(dx*dx+dy*dy<r2)return true
+    }
+  }
+  return false
+}
+export function rectHitsRoadSamples(x,y,w,h,roadSamples,extra=16){
+  return boxHitsRoadSamples(x-w/2,y-h/2,x+w/2,y+h/2,roadSamples,extra)
+}
+export function pointInPaddy(px,py,paddy,pad=16){
+  const [x,y,w,h,angle]=paddy
+  const dx=px-x,dy=py-y,ca=Math.cos(-angle),sa=Math.sin(-angle)
+  const lx=dx*ca-dy*sa,ly=dx*sa+dy*ca
+  return lx>=-pad&&lx<=w+pad&&ly>=-pad&&ly<=h+pad
+}
+function paddyCorners(paddy){
+  const [x,y,w,h,angle]=paddy,ca=Math.cos(angle),sa=Math.sin(angle)
+  return [[x,y],[x+w*ca,y+w*sa],[x-h*sa,y+h*ca],[x+w*ca-h*sa,y+w*sa+h*ca]]
+}
+export function boxHitsPaddy(x1,y1,x2,y2,paddy,pad=16){
+  const mx=(x1+x2)/2,my=(y1+y2)/2
+  const probes=[[x1,y1],[x2,y1],[x1,y2],[x2,y2],[mx,my],[mx,y1],[mx,y2],[x1,my],[x2,my]]
+  for(const [px,py] of probes)if(pointInPaddy(px,py,paddy,pad))return true
+  for(const [cx,cy] of paddyCorners(paddy)){
+    if(cx>=x1-pad&&cx<=x2+pad&&cy>=y1-pad&&cy<=y2+pad)return true
+  }
+  return false
+}
+function paddyHitsRoadSamples(paddy,roadSamples,extra=16){
+  for(const road of roadSamples){
+    const pad=road.w*.68+extra
+    for(const [rx,ry] of road.pts)if(pointInPaddy(rx,ry,paddy,pad))return true
+  }
+  return false
+}
+function paddiesOverlap(a,b,pad=24){
+  for(const [cx,cy] of paddyCorners(a))if(pointInPaddy(cx,cy,b,pad))return true
+  for(const [cx,cy] of paddyCorners(b))if(pointInPaddy(cx,cy,a,pad))return true
+  const ca=paddyCorners(a),cb=paddyCorners(b)
+  const amx=(ca[0][0]+ca[3][0])/2,amy=(ca[0][1]+ca[3][1])/2
+  const bmx=(cb[0][0]+cb[3][0])/2,bmy=(cb[0][1]+cb[3][1])/2
+  return pointInPaddy(amx,amy,b,pad)||pointInPaddy(bmx,bmy,a,pad)
+}
+function rectHitsEllipse(x,y,w,h,ex,ey,rx,ry){
+  const nx=Math.max(x-w/2,Math.min(ex,x+w/2))
+  const ny=Math.max(y-h/2,Math.min(ey,y+h/2))
+  const dx=(nx-ex)/rx,dy=(ny-ey)/ry
+  return dx*dx+dy*dy<1
+}
+
+// 真正的全场景程序化随机据点生成器：先生成道路/河道与核心地貌，再放置建筑、掩体、农田与背景林石，严格零重叠。
 export function fieldLayoutFor(terrain,seed='field'){
   const key=`${terrain}:${seed}`
   if(layoutCache.has(key))return layoutCache.get(key)
-  const r=seeded(key+':proc-v2')
+  const r=seeded(key+':proc-v3')
   const flipX=r()>.5,flipY=r()>.5
   const variant={seed:String(seed),flipX,flipY,shiftY:0,noiseOffset:Math.floor(r()*10000)}
   let layout
 
   if(terrain==='village'){
-    // 1) 随机村心井台广场位置（不再固定在正中央）
-    const wellX=randInt(r,1240,2160),wellY=randInt(r,540,1160)
+    // 1) 先生成村心老井广场与蜿蜒村道，确保后续全部房屋、掩体、农田与树丛严格避开道路与广场
+    const wellX=randInt(r,1320,2080),wellY=randInt(r,560,1140)
     const structures=[{x:wellX,y:wellY,w:124,h:168}]
+    const entryY=randInt(r,580,1120),exitY=randInt(r,580,1120)
+    const northLoop=wellY>850
+    const sideY1=northLoop?randInt(r,300,520):randInt(r,1180,1400)
+    const sideY2=northLoop?randInt(r,280,500):randInt(r,1200,1420)
+    const roads=[
+      {w:84,pts:[[-40,entryY],[440,randInt(r,680,1020)],[Math.round((440+wellX)/2),randInt(r,wellY-130,wellY+130)],[wellX,wellY+36],[Math.round((wellX+2940)/2),randInt(r,wellY-130,wellY+130)],[2960,randInt(r,680,1020)],[3450,exitY]]},
+      {w:48,pts:[[randInt(r,1200,2200),-40],[wellX+randInt(r,-120,120),Math.max(250,wellY-330)],[wellX,wellY+36],[wellX+randInt(r,-140,140),Math.min(1450,wellY+330)],[randInt(r,1200,2200),1740]]},
+      {w:40,pts:[[340,randInt(r,720,980)],[randInt(r,780,1180),sideY1],[randInt(r,1460,1980),sideY2],[randInt(r,2280,2760),sideY1],[3100,randInt(r,700,1000)]]},
+    ]
+    const roadSamples=buildRoadSamples(roads)
     const placed=[]
+    const hitsWell=(x,y,w,h,extra=18)=>
+      rectHitsEllipse(x,y,w,h,wellX,wellY+38,200+extra,154+extra)||
+      (Math.abs(x-wellX)<(w+124)/2+extra+20&&Math.abs(y-wellY)<(h+168)/2+extra+20)
     const overlaps=(x,y,w,h,pad=20,extra=16)=>{
-      if(x-w/2<620||x+w/2>2780||y-h/2<165||y+h/2>1535)return true
-      if(structures.some(s=>Math.abs(x-s.x)<(w+s.w)/2+pad+extra+14&&Math.abs(y-s.y)<(h+s.h)/2+pad+extra+14))return true
+      const edge=dense?100:160
+      if(x-w/2<600||x+w/2>2800||y-h/2<edge||y+h/2>1700-edge)return true
+      if(hitsWell(x,y,w,h,pad+extra))return true
+      if(rectHitsRoadSamples(x,y,w,h,roadSamples,16))return true
       return placed.some(q=>Math.abs(x-q.x)<(w+q.w)/2+pad+q.pad+extra&&Math.abs(y-q.y)<(h+q.h)/2+pad+q.pad+extra)
     }
     const addCover=(type,name,label,x,y,w,h)=>{
@@ -130,98 +242,130 @@ export function fieldLayoutFor(terrain,seed='field'){
       placed.push({id:'cover-'+(placed.length+1),type,name,label,field:true,variant,solid:type!=='bush'&&type!=='reeds',
         x,y,w,h,pad:20,reduction:spec.reduction})
     }
-    // 2) 选择一种村庄聚落格局（横向街村 / 斜向带状村 / 东西双聚落 / 环心散落村），彻底打乱全部房屋排布！
+    // 同一局使用固定村庄等级，不随实时人口、驻军或攻守方改变。
+    const size=String(seed).match(/^village:(small|medium|large):/)?.[1]
+    const houseCount=size==='small'?randInt(r,6,10):size==='medium'?randInt(r,12,20):size==='large'?randInt(r,22,35):12
+    const dense=size==='large'
     const pattern=Math.floor(r()*4)
     const sampleHouseZone=()=>{
-      if(pattern===0)return [randInt(r,760,2640),randInt(r,260,1440)]
+      if(pattern===0)return [randInt(r,720,2680),randInt(r,240,1460)]
       if(pattern===1){
-        const t=r(),x=Math.round(780+t*1840),baseY=flipY?1320-t*940:380+t*940
-        return [x,Math.max(250,Math.min(1450,Math.round(baseY+(r()*2-1)*380)))]
+        const t=r(),x=Math.round(740+t*1920),baseY=flipY?1320-t*940:380+t*940
+        return [x,Math.max(240,Math.min(1460,Math.round(baseY+(r()*2-1)*380)))]
       }
       if(pattern===2){
         const east=r()>.48
-        return [east?randInt(r,1780,2640):randInt(r,740,1520),randInt(r,240,1460)]
+        return [east?randInt(r,1760,2680):randInt(r,720,1560),randInt(r,240,1460)]
       }
-      const angle=r()*Math.PI*2,dist=randRange(r,260,820)
-      return [Math.max(740,Math.min(2660,Math.round(wellX+Math.cos(angle)*dist))),
-        Math.max(240,Math.min(1460,Math.round(wellY+Math.sin(angle)*dist*.72)))]
+      const angle=r()*Math.PI*2,dist=randRange(r,280,860)
+      return [Math.max(720,Math.min(2680,Math.round(wellX+Math.cos(angle)*dist))),
+        Math.max(240,Math.min(1460,Math.round(wellY+Math.sin(angle)*dist*.74)))]
     }
-    // 5 座有名大院（祠堂、粮仓、东大院、西厢院、南院）全部随机散落排布
     const namedHouses=shuffle(r,[
-      ['祠堂',360,226],['粮仓',312,212],['东大院',296,204],['西厢院',296,204],['南院',310,210]
-    ])
-    for(const [label,w,h] of namedHouses){
+      ['祠堂',344,218],['粮仓',304,204],['东大院',288,198],['西厢院',288,198],['南院',296,202]
+    ]).slice(0,size==='small'?2:5)
+    // 先挑选符合聚落形状的地块，再尝试全村空位。密集村落保留房屋间的通行间隙。
+    const placeHouse=(name,label,w,h)=>{
       for(let attempt=0;attempt<240;attempt++){
-        const [x,y]=attempt<160?sampleHouseZone():[randInt(r,740,2660),randInt(r,240,1460)]
-        if(overlaps(x,y,w,h,20,18))continue
-        addCover('house',label,label,x,y,w,h);break
+        const [x,y]=attempt<100?sampleHouseZone():[randInt(r,600+w/2,2800-w/2),randInt(r,100+h/2,1600-h/2)]
+        if(overlaps(x,y,w,h,20,attempt<100?14:5))continue
+        addCover('house',name,label,x,y,w,h)
+        return true
       }
+      for(let y=100+h/2;y<=1600-h/2;y+=32)for(let x=600+w/2;x<=2800-w/2;x+=32){
+        if(overlaps(x,y,w,h,20,3))continue
+        addCover('house',name,label,x,y,w,h)
+        return true
+      }
+      return false
     }
-    // 再增加 7 座普通村民瓦房/农舍，使每个村庄拥有 11~12 座房屋建筑，真实巷战感拉满！
+    for(const [label,w,h] of namedHouses)placeHouse(label,label,w,h)
     const folkNames=['民居','农舍','青瓦房','乡绅宅','村东院','村西屋','老宅','杂院']
-    for(let i=0;i<7;i++){
-      const w=randInt(r,190,238),h=randInt(r,132,162)
-      for(let attempt=0;attempt<180;attempt++){
-        const [x,y]=attempt<120?sampleHouseZone():[randInt(r,720,2680),randInt(r,230,1470)]
-        if(overlaps(x,y,w,h,20,18))continue
-        addCover('house',folkNames[i%folkNames.length],undefined,x,y,w,h);break
-      }
+    for(let i=0,remaining=houseCount-placed.length;i<remaining;i++){
+      const name=folkNames[i%folkNames.length]
+      const w=dense?randInt(r,144,178):randInt(r,184,226),h=dense?randInt(r,100,122):randInt(r,126,154)
+      if(!placeHouse(name,undefined,w,h))placeHouse(name,undefined,130,92)
     }
-    // 保证至少 2 处残墙（满足绕墙/隔墙战术需求）+ 其余次要掩体（草垛、木箱、篱笆、残墙），总计 24 处掩体
-    const requiredSec=[['wall',164,46],['wall',170,46],['haystack',164,110],['crate',110,80],['fence',176,50]]
-    const secPool=[['wall',166,46],['haystack',166,112],['crate',110,80],['fence',176,52]]
-    const secSpecs=[...requiredSec,...Array.from({length:7},()=>pickOne(r,secPool))]
+    const coverCount=placed.length+12
+    const requiredSec=[['wall',164,46],['wall',170,46],['haystack',156,106],['crate',108,78],['fence',172,50]]
+    const secPool=[['wall',164,46],['haystack',156,106],['crate',108,78],['fence',172,50]]
+    const secSpecs=[...requiredSec,...Array.from({length:12},()=>pickOne(r,secPool))]
     for(const [type,w,h] of secSpecs){
-      for(let attempt=0;attempt<200;attempt++){
-        const x=randInt(r,660,2740),y=randInt(r,200,1500)
-        if(overlaps(x,y,w,h,20,18))continue
+      if(placed.length>=coverCount)break
+      let ok=false
+      for(let attempt=0;attempt<280;attempt++){
+        const x=randInt(r,640,2760),y=randInt(r,190,1510)
+        if(overlaps(x,y,w,h,20,attempt<220?14:4))continue
         const spec=COVER_BY_ID.get(type)
-        addCover(type,spec.name,undefined,x,y,w,h);break
+        addCover(type,spec.name,undefined,x,y,w,h);ok=true;break
+      }
+      if(!ok&&placed.length<coverCount-2){
+        const spec=COVER_BY_ID.get(type)
+        for(let gx=660;gx<=2740&&!ok;gx+=55)for(let gy=200;gy<=1500&&!ok;gy+=55){
+          if(!overlaps(gx,gy,w,h,20,2)){addCover(type,spec.name,undefined,gx,gy,w,h);ok=true}
+        }
       }
     }
-    // 3) 程序化随机村道：主路穿过随机老井，再由 2~3 条随机蜿蜒村巷贯穿南北与民居群
-    const entryY=randInt(r,540,1160),exitY=randInt(r,540,1160)
-    const roads=[
-      {w:92,pts:[[-40,entryY],[460,randInt(r,660,1040)],[Math.round((460+wellX)/2),randInt(r,wellY-160,wellY+160)],[wellX,wellY+36],[Math.round((wellX+2920)/2),randInt(r,wellY-160,wellY+160)],[2940,randInt(r,660,1040)],[3450,exitY]]},
-      {w:52,pts:[[randInt(r,1100,2300),-40],[wellX+randInt(r,-140,140),Math.max(260,wellY-340)],[wellX,wellY+36],[wellX+randInt(r,-160,160),Math.min(1440,wellY+340)],[randInt(r,1100,2300),1740]]},
-      {w:44,pts:[[340,randInt(r,720,980)],[randInt(r,740,1180),randInt(r,340,680)],[randInt(r,1420,2060),randInt(r,280,640)],[randInt(r,2340,2820),randInt(r,380,760)],[3120,randInt(r,680,1000)]]},
-      {w:44,pts:[[360,randInt(r,740,1000)],[randInt(r,740,1180),randInt(r,1020,1360)],[randInt(r,1420,2060),randInt(r,1060,1420)],[randInt(r,2340,2820),randInt(r,960,1340)],[3100,randInt(r,700,1020)]]},
-    ]
-    // 4) 程序化随机农田块（彻底打乱位置、大小与倾角，铺在建筑与广场之外的所有空地！）
+    // 3) 程序化农田：严格避开村道、老井广场与所有房屋掩体（按旋转后真实轮廓判定）
     const paddies=[]
-    const paddyClear=(px,py,pw,ph)=>{
-      const cx=px+pw/2,cy=py+ph/2
-      if(Math.hypot(cx-wellX,cy-wellY)<Math.max(pw,ph)/2+210)return false
-      if(placed.some(c=>Math.abs(cx-c.x)<(pw+c.w)/2+36&&Math.abs(cy-c.y)<(ph+c.h)/2+36))return false
-      if(paddies.some(p=>Math.abs(cx-(p[0]+p[2]/2))<(pw+p[2])/2+24&&Math.abs(cy-(p[1]+p[3]/2))<(ph+p[3])/2+24))return false
+    const paddyClear=p=>{
+      if(pointInPaddy(wellX,wellY+38,p,215))return false
+      if(paddyHitsRoadSamples(p,roadSamples,20))return false
+      if(placed.some(c=>boxHitsPaddy(c.x-c.w/2,c.y-c.h/2,c.x+c.w/2,c.y+c.h/2,p,32)))return false
+      if(paddies.some(q=>paddiesOverlap(p,q,26)))return false
       return true
     }
-    for(let attempt=0;attempt<420&&paddies.length<13;attempt++){
-      const pw=randInt(r,360,640),ph=randInt(r,210,390)
-      const px=randInt(r,-60,3460-pw),py=randInt(r,-60,1760-ph)
-      if(!paddyClear(px,py,pw,ph))continue
-      paddies.push([px,py,pw,ph,Number(((r()*2-1)*.18).toFixed(3)),ph>300?3:2])
+    const fieldCount=size==='small'?16:dense?7:12
+    for(let attempt=0;attempt<560&&paddies.length<fieldCount;attempt++){
+      const pw=randInt(r,300,520),ph=randInt(r,180,320)
+      const px=randInt(r,30,3370-pw),py=randInt(r,30,1670-ph)
+      const p=[px,py,pw,ph,Number(((r()*2-1)*.16).toFixed(3)),ph>260?3:2]
+      if(!paddyClear(p))continue
+      paddies.push(p)
     }
-    // 5) 程序化随机村树丛（避开房屋与老井）
+    // 4) 村树丛中心严格避开村道、广场、农田与掩体（绘制时每棵树还会逐棵检测）
     const copses=[]
-    for(let attempt=0;attempt<220&&copses.length<16;attempt++){
+    for(let attempt=0;attempt<280&&copses.length<16;attempt++){
       const tx=randInt(r,140,3260),ty=randInt(r,120,1580)
-      if(Math.hypot(tx-wellX,ty-wellY)<200)continue
-      if(placed.some(c=>Math.abs(tx-c.x)<c.w/2+86&&Math.abs(ty-c.y)<c.h/2+86))continue
+      const rx=randInt(r,56,82),ry=randInt(r,42,62)
+      if(rectHitsEllipse(tx,ty,rx*2+80,ry*2+80,wellX,wellY+38,215,168))continue
+      if(rectHitsRoadSamples(tx,ty,rx*2+70,ry*2+70,roadSamples,18))continue
+      if(placed.some(c=>Math.abs(tx-c.x)<c.w/2+rx+56&&Math.abs(ty-c.y)<c.h/2+ry+56))continue
+      if(paddies.some(p=>boxHitsPaddy(tx-rx-48,ty-ry-48,tx+rx+48,ty+ry+48,p,20)))continue
       if(copses.some(([ox,oy])=>Math.hypot(tx-ox,ty-oy)<210))continue
-      copses.push([tx,ty,randInt(r,64,96),randInt(r,48,72),randInt(r,5,8),randInt(r,72,96)])
+      copses.push([tx,ty,rx,ry,randInt(r,5,7),randInt(r,68,86)])
     }
     layout={terrain,variant,covers:placed,structures,bridges:null,village:{wellX,wellY,roads,paddies,copses}}
   }else if(terrain==='forest'){
-    const clearX=randInt(r,1360,2040),clearY=randInt(r,580,1120)
-    const structures=[
-      {x:clearX-randInt(r,155,215),y:clearY-randInt(r,105,155),w:138,h:84},
-      {x:clearX+randInt(r,110,185),y:clearY-randInt(r,115,165),w:138,h:84},
-      {x:clearX+randInt(r,-40,95),y:clearY+randInt(r,140,195),w:138,h:84},
+    // 1) 先生成林间空地与三条林道，保证所有木屋、原木、树桩、哨塔与背景松林均不压路、不互叠
+    const clearX=randInt(r,1400,2000),clearY=randInt(r,620,1080)
+    const roads=[
+      {w:70,pts:[[-60,randInt(r,560,1120)],[540,randInt(r,640,1060)],[Math.round((540+clearX)/2),randInt(r,520,1180)],[clearX,clearY],[Math.round((clearX+2860)/2),randInt(r,520,1180)],[3500,randInt(r,560,1120)]]},
+      {w:42,pts:[[380,randInt(r,720,1040)],[randInt(r,840,1240),randInt(r,1020,1340)],[clearX,clearY],[randInt(r,2160,2600),randInt(r,360,680)],[3060,randInt(r,660,1000)]]},
+      {w:36,pts:[[randInt(r,1140,2240),20],[clearX+randInt(r,-160,160),Math.max(280,clearY-320)],[clearX,clearY],[clearX+randInt(r,-160,160),Math.min(1420,clearY+320)],[randInt(r,1140,2240),1760]]},
     ]
+    const roadSamples=buildRoadSamples(roads)
+    const hitsClearing=(x,y,w,h,extra=18)=>rectHitsEllipse(x,y,w,h,clearX,clearY,246+extra,188+extra)
+    // 2) 在林间空地外沿无路空隙中安放 3 座伐木小屋
+    const structures=[]
+    for(let i=0;i<3;i++){
+      const baseAngle=(i*2*Math.PI)/3+randRange(r,-.45,.45)
+      for(let a=0;a<220;a++){
+        const ang=baseAngle+(a===0?0:(a%2?1:-1)*Math.ceil(a/2)*.07)
+        const dist=295+(a%5)*22
+        const sx=Math.round(clearX+Math.cos(ang)*dist*1.12),sy=Math.round(clearY+Math.sin(ang)*dist*.88)
+        if(sx<660||sx>2740||sy<210||sy>1490)continue
+        if(hitsClearing(sx,sy,138,84,14))continue
+        if(rectHitsRoadSamples(sx,sy,138,84,roadSamples,20))continue
+        if(structures.some(s=>Math.abs(sx-s.x)<180&&Math.abs(sy-s.y)<130))continue
+        structures.push({x:sx,y:sy,w:138,h:84});break
+      }
+    }
     const placed=[]
-    const overlaps=(x,y,w,h,pad=20,extra=16)=>{
+    const overlaps=(x,y,w,h,pad=20,extra=18)=>{
       if(x-w/2<600||x+w/2>2820||y-h/2<160||y+h/2>1540)return true
+      if(hitsClearing(x,y,w,h,20))return true
+      if(rectHitsRoadSamples(x,y,w,h,roadSamples,18))return true
       if(structures.some(s=>Math.abs(x-s.x)<(w+s.w)/2+pad+extra+14&&Math.abs(y-s.y)<(h+s.h)/2+pad+extra+14))return true
       return placed.some(q=>Math.abs(x-q.x)<(w+q.w)/2+pad+q.pad+extra&&Math.abs(y-q.y)<(h+q.h)/2+pad+q.pad+extra)
     }
@@ -230,52 +374,96 @@ export function fieldLayoutFor(terrain,seed='field'){
       placed.push({id:'cover-'+(placed.length+1),type,name,label,field:true,variant,solid:type!=='bush'&&type!=='reeds',
         x,y,w,h,pad:20,reduction:spec.reduction})
     }
-    // 核心地标：伐木场紧靠林间空地，其余三大林地标全图随机排布
+    // 3) 核心地标：伐木场贴近林间空地外沿（绝不压路或压空地），其余三大地标随机排布
     const forestLandmarks=[
-      ['log','伐木场',248,104,clearX,clearY],
-      ['tree','西林哨',212,174,randInt(r,780,1450),randInt(r,280,1420)],
-      ['tree','东林哨',212,174,randInt(r,1950,2640),randInt(r,280,1420)],
-      ['tree','古树林',252,190,randInt(r,1050,2350),randInt(r,280,1420)],
+      ['log','伐木场',244,102,clearX,clearY,true],
+      ['tree','西林哨',208,172,randInt(r,780,1420),randInt(r,260,1440),false],
+      ['tree','东林哨',208,172,randInt(r,1980,2640),randInt(r,260,1440),false],
+      ['tree','古树林',242,184,randInt(r,1020,2380),randInt(r,260,1440),false],
     ]
-    for(const [type,label,w,h,gx,gy] of forestLandmarks){
+    for(const [type,label,w,h,gx,gy,nearClear] of forestLandmarks){
       let ok=false
-      for(let a=0;a<200;a++){
-        const x=a===0?gx:a<80?Math.max(700,Math.min(2700,gx+randInt(r,-260,260))):randInt(r,720,2680)
-        const y=a===0?gy:a<80?Math.max(250,Math.min(1450,gy+randInt(r,-220,220))):randInt(r,250,1450)
-        if(overlaps(x,y,w,h,20,18))continue
+      for(let a=0;a<320;a++){
+        let x,y
+        if(nearClear&&a<160){
+          const ang=r()*Math.PI*2,dist=randRange(r,310,560)
+          x=Math.max(700,Math.min(2700,Math.round(clearX+Math.cos(ang)*dist)))
+          y=Math.max(240,Math.min(1460,Math.round(clearY+Math.sin(ang)*dist*.82)))
+        }else if(a<120){
+          x=Math.max(700,Math.min(2700,gx+randInt(r,-260,260)))
+          y=Math.max(240,Math.min(1460,gy+randInt(r,-220,220)))
+        }else{
+          x=randInt(r,700,2700);y=randInt(r,240,1460)
+        }
+        if(overlaps(x,y,w,h,20,a<240?18:8))continue
         addCover(type,label,label,x,y,w,h);ok=true;break
       }
-      if(!ok)addCover(type,label,label,gx,gy,w,h)
-    }
-    const pool=[['tree',202,168],['log',190,88],['stump',126,100],['bush',178,104]]
-    const required=[['log',192,88],['tree',200,168],['stump',126,100],['bush',178,104]]
-    for(const [type,w,h] of [...required,...Array.from({length:14},()=>pickOne(r,pool))]){
-      for(let a=0;a<200;a++){
-        const x=randInt(r,640,2760),y=randInt(r,200,1500)
-        if(overlaps(x,y,w,h,20,16))continue
-        const spec=COVER_BY_ID.get(type)
-        addCover(type,spec.name,undefined,x,y,w,h);break
+      if(!ok){
+        for(let sx=720;sx<=2680&&!ok;sx+=55)for(let sy=240;sy<=1460&&!ok;sy+=55){
+          if(!overlaps(sx,sy,w,h,20,6)){addCover(type,label,label,sx,sy,w,h);ok=true}
+        }
       }
     }
-    const roads=[
-      {w:75,pts:[[-60,randInt(r,520,1160)],[560,randInt(r,620,1080)],[Math.round((560+clearX)/2),randInt(r,480,1220)],[clearX,clearY],[Math.round((clearX+2840)/2),randInt(r,480,1220)],[3500,randInt(r,520,1160)]]},
-      {w:44,pts:[[390,randInt(r,680,1040)],[randInt(r,840,1260),randInt(r,960,1340)],[clearX,clearY],[randInt(r,2140,2600),randInt(r,380,740)],[3060,randInt(r,660,1040)]]},
-      {w:36,pts:[[randInt(r,1080,2240),20],[clearX+randInt(r,-180,180),Math.max(280,clearY-320)],[clearX,clearY],[clearX+randInt(r,-180,180),Math.min(1420,clearY+320)],[randInt(r,1080,2240),1760]]},
-    ]
+    const pool=[['tree',192,160],['log',184,84],['stump',122,96],['bush',170,98]]
+    const required=[['log',186,84],['tree',192,160],['stump',122,96],['bush',170,98]]
+    const extras=[...required,...Array.from({length:18},()=>pickOne(r,pool))]
+    for(const [type,w,h] of extras){
+      if(placed.length>=23)break
+      let ok=false
+      for(let a=0;a<280;a++){
+        const x=randInt(r,640,2760),y=randInt(r,200,1500)
+        if(overlaps(x,y,w,h,20,a<220?14:4))continue
+        const spec=COVER_BY_ID.get(type)
+        addCover(type,spec.name,undefined,x,y,w,h);ok=true;break
+      }
+      if(!ok&&placed.length<22){
+        const spec=COVER_BY_ID.get(type)
+        for(let gx=660;gx<=2740&&!ok;gx+=55)for(let gy=200;gy<=1500&&!ok;gy+=55){
+          if(!overlaps(gx,gy,w,h,20,2)){addCover(type,spec.name,undefined,gx,gy,w,h);ok=true}
+        }
+      }
+    }
+    // 4) 背景林带（绘制时每棵松树还会逐棵剔除压到道路、空地、木屋与任何掩体的个体）
     const groves=[]
-    for(let a=0;a<160&&groves.length<12;a++){
-      const gx=randInt(r,240,3160),gy=randInt(r,260,1440)
-      if(Math.hypot(gx-clearX,gy-clearY)<340)continue
+    for(let a=0;a<200&&groves.length<12;a++){
+      const gx=randInt(r,220,3180),gy=randInt(r,240,1460)
+      if(Math.hypot(gx-clearX,gy-clearY)<360)continue
       if(groves.some(([ox,oy])=>Math.hypot(gx-ox,gy-oy)<380))continue
-      groves.push([gx,gy,randInt(r,190,420),randInt(r,130,220)])
+      groves.push([gx,gy,randInt(r,180,360),randInt(r,120,200)])
     }
     layout={terrain,variant,covers:placed,structures,bridges:null,forest:{clearX,clearY,roads,groves}}
   }else if(terrain==='mountain'){
-    const passX=randInt(r,1380,2020),passY=randInt(r,600,1100)
-    const structures=[{x:passX,y:passY-60,w:125,h:78}]
+    // 1) 先生成山口与三条迂回山道，确保山口哨卡、石垒、巨岩与背景山石绝不压路或互叠
+    const passX=randInt(r,1400,2000),passY=randInt(r,620,1080)
+    const roads=[
+      {w:78,pts:[[-50,randInt(r,660,1040)],[440,randInt(r,720,1040)],[Math.round((440+passX)/2),randInt(r,640,1060)],[passX,passY],[Math.round((passX+2920)/2),randInt(r,640,1060)],[3470,randInt(r,640,1060)]]},
+      {w:38,pts:[[425,randInt(r,760,1020)],[randInt(r,820,1220),randInt(r,380,640)],[passX,Math.max(280,passY-340)],[randInt(r,2220,2660),randInt(r,380,660)],[3020,randInt(r,720,980)]]},
+      {w:40,pts:[[415,randInt(r,780,1040)],[randInt(r,820,1220),randInt(r,1060,1320)],[passX,Math.min(1420,passY+340)],[randInt(r,2220,2660),randInt(r,1040,1320)],[3040,randInt(r,720,980)]]},
+    ]
+    const roadSamples=buildRoadSamples(roads)
+    // 山口哨卡紧靠山口主路一侧安放，且哨卡石垒与上方哨亭屋顶均不压路
+    let cpX=passX,cpY=passY-140,cpOk=false
+    for(const dy of [-135,155,-165,185,-195,215]){
+      for(const dx of [0,-80,80,-160,160]){
+        const tx=Math.max(760,Math.min(2640,passX+dx)),ty=Math.max(300,Math.min(1440,passY+dy))
+        if(rectHitsRoadSamples(tx,ty,252,91,roadSamples,16))continue
+        if(rectHitsRoadSamples(tx,ty-60,125,78,roadSamples,16))continue
+        cpX=tx;cpY=ty;cpOk=true;break
+      }
+      if(cpOk)break
+    }
+    if(!cpOk){
+      for(let sx=900;sx<=2500&&!cpOk;sx+=60)for(let sy=300;sy<=1420&&!cpOk;sy+=60){
+        if(!rectHitsRoadSamples(sx,sy,252,91,roadSamples,14)&&!rectHitsRoadSamples(sx,sy-60,125,78,roadSamples,14)){
+          cpX=sx;cpY=sy;cpOk=true
+        }
+      }
+    }
+    const structures=[{x:cpX,y:cpY-60,w:125,h:78}]
     const placed=[]
     const overlaps=(x,y,w,h,pad=20,extra=16)=>{
       if(x-w/2<600||x+w/2>2820||y-h/2<160||y+h/2>1540)return true
+      if(rectHitsRoadSamples(x,y,w,h,roadSamples,16))return true
       if(structures.some(s=>Math.abs(x-s.x)<(w+s.w)/2+pad+extra+14&&Math.abs(y-s.y)<(h+s.h)/2+pad+extra+14))return true
       return placed.some(q=>Math.abs(x-q.x)<(w+q.w)/2+pad+q.pad+extra&&Math.abs(y-q.y)<(h+q.h)/2+pad+q.pad+extra)
     }
@@ -284,58 +472,89 @@ export function fieldLayoutFor(terrain,seed='field'){
       placed.push({id:'cover-'+(placed.length+1),type,name,label,field:true,variant,solid:type!=='bush'&&type!=='reeds',
         x,y,w,h,pad:20,reduction:spec.reduction})
     }
-    // 山口哨卡固定与哨亭屋顶绑定，其余地标全图随机排布
-    addCover('ridge','山口哨卡','山口哨卡',passX,passY,252,91)
+    addCover('ridge','山口哨卡','山口哨卡',cpX,cpY,252,91)
     const mtnLandmarks=[
-      ['boulder','鹰嘴岩',286,174],['boulder','断崖',304,192],
-      ['ridge','北坡石垒',202,80],['ridge','南坡石垒',208,80],
+      ['boulder','鹰嘴岩',274,168],['boulder','断崖',288,182],
+      ['ridge','北坡石垒',198,78],['ridge','南坡石垒',202,78],
     ]
     for(const [type,label,w,h] of mtnLandmarks){
-      for(let a=0;a<220;a++){
-        const x=randInt(r,740,2640),y=label.startsWith('北')?randInt(r,260,640):label.startsWith('南')?randInt(r,1060,1440):randInt(r,280,1420)
-        if(overlaps(x,y,w,h,20,18))continue
-        addCover(type,label,label,x,y,w,h);break
+      let ok=false
+      for(let a=0;a<280;a++){
+        const x=randInt(r,720,2660),y=label.startsWith('北')?randInt(r,240,620):label.startsWith('南')?randInt(r,1080,1460):randInt(r,260,1440)
+        if(overlaps(x,y,w,h,20,a<220?16:8))continue
+        addCover(type,label,label,x,y,w,h);ok=true;break
+      }
+      if(!ok){
+        for(let sx=720;sx<=2680&&!ok;sx+=55)for(let sy=240;sy<=1460&&!ok;sy+=55){
+          if(!overlaps(sx,sy,w,h,20,6)){addCover(type,label,label,sx,sy,w,h);ok=true}
+        }
       }
     }
-    const pool=[['boulder',232,158],['ridge',192,78],['rock',148,98],['bush',166,94]]
-    const required=[['boulder',236,158],['ridge',190,78],['rock',148,98],['bush',166,94]]
-    for(const [type,w,h] of [...required,...Array.from({length:13},()=>pickOne(r,pool))]){
-      for(let a=0;a<200;a++){
+    const pool=[['boulder',216,146],['ridge',184,74],['rock',142,94],['bush',158,90]]
+    const required=[['boulder',218,148],['ridge',184,74],['rock',142,94],['bush',158,90]]
+    for(const [type,w,h] of [...required,...Array.from({length:18},()=>pickOne(r,pool))]){
+      if(placed.length>=23)break
+      let ok=false
+      for(let a=0;a<280;a++){
         const x=randInt(r,640,2760),y=randInt(r,200,1500)
-        if(overlaps(x,y,w,h,20,16))continue
+        if(overlaps(x,y,w,h,20,a<220?14:4))continue
         const spec=COVER_BY_ID.get(type)
-        addCover(type,spec.name,undefined,x,y,w,h);break
+        addCover(type,spec.name,undefined,x,y,w,h);ok=true;break
+      }
+      if(!ok&&placed.length<22){
+        const spec=COVER_BY_ID.get(type)
+        for(let gx=660;gx<=2740&&!ok;gx+=55)for(let gy=200;gy<=1500&&!ok;gy+=55){
+          if(!overlaps(gx,gy,w,h,20,2)){addCover(type,spec.name,undefined,gx,gy,w,h);ok=true}
+        }
       }
     }
     const ridges=[
-      [randInt(r,280,620),randInt(r,80,260),randInt(r,540,740),randInt(r,340,460)],
-      [randInt(r,1420,1980),randInt(r,10,120),randInt(r,620,820),randInt(r,260,360)],
-      [randInt(r,2680,3080),randInt(r,60,240),randInt(r,580,760),randInt(r,340,440)],
-      [randInt(r,280,620),randInt(r,1460,1680),randInt(r,540,740),randInt(r,320,440)],
-      [randInt(r,1400,2020),randInt(r,1580,1740),randInt(r,640,820),randInt(r,280,380)],
-      [randInt(r,2700,3080),randInt(r,1460,1660),randInt(r,620,840),randInt(r,300,400)],
+      [randInt(r,280,620),randInt(r,80,240),randInt(r,520,700),randInt(r,320,420)],
+      [randInt(r,1420,1980),randInt(r,10,110),randInt(r,600,780),randInt(r,240,340)],
+      [randInt(r,2680,3080),randInt(r,60,220),randInt(r,560,720),randInt(r,320,410)],
+      [randInt(r,280,620),randInt(r,1480,1680),randInt(r,520,700),randInt(r,300,410)],
+      [randInt(r,1400,2020),randInt(r,1600,1740),randInt(r,600,780),randInt(r,260,350)],
+      [randInt(r,2700,3080),randInt(r,1480,1660),randInt(r,580,780),randInt(r,280,380)],
     ]
-    const roads=[
-      {w:82,pts:[[-50,randInt(r,640,1060)],[440,randInt(r,720,1040)],[Math.round((440+passX)/2),randInt(r,620,1080)],[passX,passY],[Math.round((passX+2920)/2),randInt(r,620,1080)],[3470,randInt(r,620,1080)]]},
-      {w:38,pts:[[425,randInt(r,760,1020)],[randInt(r,820,1220),randInt(r,380,660)],[passX,Math.max(300,passY-320)],[randInt(r,2220,2660),randInt(r,380,680)],[3020,randInt(r,720,980)]]},
-      {w:40,pts:[[415,randInt(r,780,1040)],[randInt(r,820,1220),randInt(r,1040,1320)],[passX,Math.min(1400,passY+320)],[randInt(r,2220,2660),randInt(r,1020,1320)],[3040,randInt(r,720,980)]]},
-    ]
-    layout={terrain,variant,covers:placed,structures,bridges:null,mountain:{passX,passY,ridges,roads}}
-  }else{
-    // river: 随机三桥纵坐标（保证北/中/南三桥间距充足）、河岸屋舍与两岸掩体完全打乱
-    const b1=randInt(r,260,460),b2=randInt(r,740,940),b3=randInt(r,1220,1420)
+    layout={terrain,variant,covers:placed,structures,bridges:null,mountain:{passX,passY,cpX,cpY,ridges,roads}}
+  }else if(terrain==='river'){
+    // river: 1) 先生成三桥与东西两岸道路，保证屋舍、工事、农田与岸边林地均严格避开河道、桥头与道路
+    const b1=randInt(r,270,440),b2=randInt(r,760,920),b3=randInt(r,1240,1400)
     const bridges=[[b1,b1+104],[b2,b2+108],[b3,b3+104]]
-    const structures=[
-      {x:randInt(r,1140,1320),y:randInt(r,480,720),w:122,h:82},
-      {x:randInt(r,1140,1340),y:randInt(r,980,1240),w:122,h:82},
-      {x:randInt(r,2020,2240),y:randInt(r,460,720),w:122,h:82},
-      {x:randInt(r,2020,2260),y:randInt(r,980,1240),w:122,h:82},
+    const [m1,m2,m3]=bridges.map(([t,b])=>(t+b)/2)
+    const roads=[]
+    for(const d of [-1,1]){
+      const bank=points=>points.map(([x,y])=>[1700+d*x,y])
+      roads.push(
+        {w:50,pts:bank([[1240,m2],[820,m1],[520,m1],[0,m1]])},
+        {w:54,pts:bank([[1160,m2],[820,m3],[540,m3],[0,m3]])},
+        {w:42,pts:bank([[430,-40],[380,m1],[510,m2],[350,m3],[520+d*180,1750]])},
+        {w:80,pts:bank([[1760,m2+(d<0?-60:60)],[1240,m2],[860,m2],[540,m2],[0,m2]])}
+      )
+    }
+    const roadSamples=buildRoadSamples(roads)
+    const hitsWater=(x,y,w,h,extra=16)=>
+      Math.abs(x-1700)<w/2+205+extra||
+      (Math.abs(x-1700)<w/2+275+extra&&bridges.some(([bt,bb])=>y+h/2+extra+18>bt&&y-h/2-extra-18<bb))
+    const structures=[]
+    const hutZones=[
+      [1050,1420,440,740],[1050,1420,980,1280],
+      [1980,2350,440,740],[1980,2350,980,1280],
     ]
+    for(const [x1,x2,y1,y2] of hutZones){
+      for(let a=0;a<240;a++){
+        const sx=randInt(r,x1,x2),sy=randInt(r,y1,y2)
+        if(hitsWater(sx,sy,122,82,16))continue
+        if(rectHitsRoadSamples(sx,sy,122,82,roadSamples,18))continue
+        if(structures.some(s=>Math.abs(sx-s.x)<180&&Math.abs(sy-s.y)<130))continue
+        structures.push({x:sx,y:sy,w:122,h:82});break
+      }
+    }
     const placed=[]
     const overlaps=(x,y,w,h,pad=20,extra=16)=>{
       if(x-w/2<600||x+w/2>2820||y-h/2<160||y+h/2>1540)return true
-      if(Math.abs(x-1700)<w/2+145)return true
-      if(Math.abs(x-1700)<w/2+265&&bridges.some(([bt,bb])=>y+h/2+pad+10>bt&&y-h/2-pad-10<bb))return true
+      if(hitsWater(x,y,w,h,pad))return true
+      if(rectHitsRoadSamples(x,y,w,h,roadSamples,16))return true
       if(structures.some(s=>Math.abs(x-s.x)<(w+s.w)/2+pad+extra+14&&Math.abs(y-s.y)<(h+s.h)/2+pad+extra+14))return true
       return placed.some(q=>Math.abs(x-q.x)<(w+q.w)/2+pad+q.pad+extra&&Math.abs(y-q.y)<(h+q.h)/2+pad+q.pad+extra)
     }
@@ -345,32 +564,215 @@ export function fieldLayoutFor(terrain,seed='field'){
         x,y,w,h,pad:20,reduction:spec.reduction})
     }
     const riverLandmarks=[
-      ['sandbag','北桥西哨',166,78,1360,Math.max(240,b1-40)],
-      ['sandbag','石桥东哨',172,76,2040,Math.min(1440,b2+180)],
-      ['boat','旧渡口',204,84,1360,Math.round((b1+b2)/2)+50],
-      ['boat','渔埠',196,86,2040,Math.round((b2+b3)/2)+50],
+      ['sandbag','北桥西哨',164,76,1280,Math.max(240,b1-40),true],
+      ['sandbag','石桥东哨',168,76,2120,Math.min(1440,b2+180),false],
+      ['boat','旧渡口',196,82,1280,Math.round((b1+b2)/2)+50,true],
+      ['boat','渔埠',192,84,2120,Math.round((b2+b3)/2)+50,false],
     ]
-    for(const [type,label,w,h,gx,gy] of riverLandmarks){
-      for(let a=0;a<200;a++){
-        const x=a<80?Math.max(700,Math.min(2700,gx+randInt(r,-190,190))):gx<1700?randInt(r,720,1450):randInt(r,1950,2680)
-        const y=a<80?Math.max(220,Math.min(1480,gy+randInt(r,-170,170))):randInt(r,220,1480)
-        if(overlaps(x,y,w,h,20,18))continue
-        addCover(type,label,label,x,y,w,h);break
+    for(const [type,label,w,h,gx,gy,westSide] of riverLandmarks){
+      let ok=false
+      for(let a=0;a<280;a++){
+        const x=a<100?Math.max(680,Math.min(2720,gx+randInt(r,-220,220))):westSide?randInt(r,680,1410):randInt(r,1990,2720)
+        const y=a<100?Math.max(210,Math.min(1490,gy+randInt(r,-190,190))):randInt(r,210,1490)
+        if(overlaps(x,y,w,h,20,a<220?16:6))continue
+        addCover(type,label,label,x,y,w,h);ok=true;break
+      }
+      if(!ok){
+        const lo=westSide?680:1990,hi=westSide?1410:2720
+        for(let sx=lo;sx<=hi&&!ok;sx+=50)for(let sy=210;sy<=1490&&!ok;sy+=50){
+          if(!overlaps(sx,sy,w,h,20,4)){addCover(type,label,label,sx,sy,w,h);ok=true}
+        }
       }
     }
-    const pool=[['sandbag',170,76],['boat',178,82],['reeds',168,110],['rock',164,112]]
-    const required=[['sandbag',170,76],['boat',178,82],['reeds',168,110],['rock',164,112]]
-    for(const [type,w,h] of [...required,...Array.from({length:14},()=>pickOne(r,pool))]){
-      for(let a=0;a<220;a++){
+    const pool=[['sandbag',156,72],['boat',168,78],['reeds',154,100],['rock',148,100]]
+    const required=[['sandbag',156,72],['boat',168,78],['reeds',154,100],['rock',148,100]]
+    for(const [type,w,h] of [...required,...Array.from({length:20},()=>pickOne(r,pool))]){
+      if(placed.length>=23)break
+      let ok=false
+      for(let a=0;a<300;a++){
         const west=a%2===0
-        const x=west?randInt(r,650,1450):randInt(r,1950,2750),y=randInt(r,200,1500)
-        if(overlaps(x,y,w,h,20,16))continue
+        const x=west?randInt(r,620,1420):randInt(r,1980,2780),y=randInt(r,185,1515)
+        if(overlaps(x,y,w,h,20,a<220?12:4))continue
         const spec=COVER_BY_ID.get(type)
-        addCover(type,spec.name,undefined,x,y,w,h);break
+        addCover(type,spec.name,undefined,x,y,w,h);ok=true;break
       }
+      if(!ok&&placed.length<22){
+        const spec=COVER_BY_ID.get(type)
+        for(const [lo,hi] of [[620,1420],[1980,2780]]){
+          for(let gx=lo;gx<=hi&&!ok;gx+=45)for(let gy=185;gy<=1515&&!ok;gy+=45){
+            if(!overlaps(gx,gy,w,h,20,2)){addCover(type,spec.name,undefined,gx,gy,w,h);ok=true}
+          }
+        }
+      }
+    }
+    // 2) 河岸农田与林地同样严格避开河道、桥梁、岸路、屋舍与全部掩体
+    const paddies=[]
+    for(let attempt=0;attempt<360&&paddies.length<6;attempt++){
+      const west=attempt%2===0
+      const pw=randInt(r,300,480),ph=randInt(r,190,300)
+      const px=west?randInt(r,30,1360-pw):randInt(r,2040,3370-pw),py=randInt(r,40,1660-ph)
+      const p=[px,py,pw,ph,Number(((r()*2-1)*.12).toFixed(3)),2]
+      if(paddyHitsRoadSamples(p,roadSamples,20))continue
+      if(placed.some(c=>boxHitsPaddy(c.x-c.w/2,c.y-c.h/2,c.x+c.w/2,c.y+c.h/2,p,32)))continue
+      if(structures.some(s=>boxHitsPaddy(s.x-s.w/2,s.y-s.h/2,s.x+s.w/2,s.y+s.h/2,p,32)))continue
+      if(paddies.some(q=>paddiesOverlap(p,q,26)))continue
+      paddies.push(p)
+    }
+    const woods=[]
+    for(let attempt=0;attempt<280&&woods.length<12;attempt++){
+      const west=attempt%2===0
+      const wx=west?randInt(r,140,1380):randInt(r,2020,3260),wy=randInt(r,130,1570)
+      const rx=randInt(r,120,180),ry=randInt(r,75,110)
+      if(hitsWater(wx,wy,rx*2+50,ry*2+50,16))continue
+      if(woods.some(([ox,oy])=>Math.hypot(wx-ox,wy-oy)<280))continue
+      woods.push([wx,wy,rx,ry])
     }
     const phase=r()*Math.PI*2
-    layout={terrain,variant,covers:placed,structures,bridges,river:{phase,bridges}}
+    layout={terrain,variant,covers:placed,structures,bridges,river:{phase,bridges,roads,paddies,woods}}
+  }else if(terrain==='plains'){
+    // 平原遭遇战：东西向乡间主道 + 纵横岔路 + 缓土坡 + 散落石块、草丛、木栅、粮垛，全部严格避开路面且零重叠。
+    const mainY=randInt(r,780,920),crossX=randInt(r,1480,1920)
+    const roads=[
+      {w:92,pts:[[-40,mainY+randInt(r,-70,70)],[760,mainY+randInt(r,-80,80)],[crossX,mainY],[2640,mainY+randInt(r,-80,80)],[3450,mainY+randInt(r,-70,70)]]},
+      {w:56,pts:[[crossX+randInt(r,-140,140),-40],[crossX+randInt(r,-70,70),460],[crossX,mainY],[crossX+randInt(r,-70,70),1240],[crossX+randInt(r,-140,140),1740]]},
+    ]
+    const roadSamples=buildRoadSamples(roads)
+    const mounds=[]
+    for(let a=0;a<220&&mounds.length<5;a++){
+      const mx=randInt(r,520,2880),my=randInt(r,220,1480),rx=randInt(r,150,230),ry=randInt(r,85,135)
+      if(boxHitsRoadSamples(mx-rx*.7,my-ry*.7,mx+rx*.7,my+ry*.7,roadSamples,14))continue
+      if(mounds.some(([ox,oy,orx,ory])=>Math.hypot(mx-ox,my-oy)<(rx+orx)*.85))continue
+      mounds.push([mx,my,rx,ry])
+    }
+    const placed=[]
+    const overlaps=(x,y,w,h,pad=20,extra=16)=>{
+      if(x-w/2<540||x+w/2>2860||y-h/2<160||y+h/2>1540)return true
+      if(rectHitsRoadSamples(x,y,w,h,roadSamples,18))return true
+      return placed.some(q=>Math.abs(x-q.x)<(w+q.w)/2+pad+q.pad+extra&&Math.abs(y-q.y)<(h+q.h)/2+pad+q.pad+extra)
+    }
+    const addCover=(type,name,label,x,y,w,h)=>{
+      const spec=COVER_BY_ID.get(type)
+      placed.push({id:'cover-'+(placed.length+1),type,name,label,field:true,variant,solid:type!=='bush'&&type!=='reeds',
+        x,y,w,h,pad:20,reduction:spec.reduction})
+    }
+    const landmarks=[
+      ['ridge','土坡高地',204,76],['rock','路旁石堆',156,104],
+      ['haystack','田埂草垛',166,108],['fence','道口木栅',178,50],
+    ]
+    for(const [type,label,w,h] of landmarks){
+      let ok=false
+      for(let a=0;a<260;a++){
+        const x=randInt(r,680,2720),y=randInt(r,220,1480)
+        if(overlaps(x,y,w,h,20,a<180?16:6))continue
+        addCover(type,label,label,x,y,w,h);ok=true;break
+      }
+      if(!ok){
+        for(let gx=680;gx<=2720&&!ok;gx+=55)for(let gy=220;gy<=1480&&!ok;gy+=55){
+          if(!overlaps(gx,gy,w,h,20,4)){addCover(type,label,label,gx,gy,w,h);ok=true}
+        }
+      }
+    }
+    const pool=[['ridge',184,72],['rock',146,98],['bush',166,98],['fence',172,48],['haystack',156,102]]
+    const required=[['ridge',184,72],['rock',146,98],['bush',166,98],['fence',172,48],['haystack',156,102]]
+    for(const [type,w,h] of [...required,...Array.from({length:18},()=>pickOne(r,pool))]){
+      if(placed.length>=22)break
+      let ok=false
+      for(let a=0;a<280;a++){
+        const x=randInt(r,580,2820),y=randInt(r,185,1515)
+        if(overlaps(x,y,w,h,20,a<200?14:4))continue
+        const spec=COVER_BY_ID.get(type)
+        addCover(type,spec.name,undefined,x,y,w,h);ok=true;break
+      }
+      if(!ok&&placed.length<20){
+        const spec=COVER_BY_ID.get(type)
+        for(let gx=600;gx<=2800&&!ok;gx+=50)for(let gy=190;gy<=1510&&!ok;gy+=50){
+          if(!overlaps(gx,gy,w,h,20,2)){addCover(type,spec.name,undefined,gx,gy,w,h);ok=true}
+        }
+      }
+    }
+    const paddies=[]
+    for(let a=0;a<420&&paddies.length<7;a++){
+      const pw=randInt(r,290,460),ph=randInt(r,175,280)
+      const px=randInt(r,40,3360-pw),py=randInt(r,40,1660-ph)
+      const p=[px,py,pw,ph,Number(((r()*2-1)*.12).toFixed(3)),2]
+      if(paddyHitsRoadSamples(p,roadSamples,20))continue
+      if(placed.some(c=>boxHitsPaddy(c.x-c.w/2,c.y-c.h/2,c.x+c.w/2,c.y+c.h/2,p,30)))continue
+      if(paddies.some(q=>paddiesOverlap(p,q,26)))continue
+      paddies.push(p)
+    }
+    const copses=[]
+    for(let a=0;a<220&&copses.length<9;a++){
+      const cx=randInt(r,180,3220),cy=randInt(r,140,1560),rx=randInt(r,110,165),ry=randInt(r,72,108)
+      if(copses.some(([ox,oy])=>Math.hypot(cx-ox,cy-oy)<280))continue
+      copses.push([cx,cy,rx,ry,randInt(r,7,12),randInt(r,54,76)])
+    }
+    layout={terrain,variant,covers:placed,structures:[],plains:{roads,mounds,paddies,copses}}
+  }else if(terrain==='suburb'){
+    // 城郊遭遇战：宽阔官道 + 城外民居 + 废弃工事（路障/沙袋/残壁/碉堡）+ 护城河外围水渠，严格避开路面与水渠且零重叠。
+    const moatSide=r()>.5?'north':'south'
+    const moatMinY=moatSide==='north'?0:1555,moatMaxY=moatSide==='north'?145:1700
+    const mainY=randInt(r,790,910),crossX=randInt(r,1500,1900)
+    const roads=[
+      {w:106,pts:[[-40,mainY+randInt(r,-40,40)],[920,mainY+randInt(r,-50,50)],[crossX,mainY],[2480,mainY+randInt(r,-50,50)],[3450,mainY+randInt(r,-40,40)]]},
+      {w:64,pts:[[crossX+randInt(r,-90,90),-40],[crossX+randInt(r,-45,45),450],[crossX,mainY],[crossX+randInt(r,-45,45),1250],[crossX+randInt(r,-90,90),1740]]},
+    ]
+    const roadSamples=buildRoadSamples(roads)
+    const hitsMoat=(y,h,extra=16)=>y+h/2+extra>moatMinY&&y-h/2-extra<moatMaxY
+    const placed=[]
+    const overlaps=(x,y,w,h,pad=20,extra=16)=>{
+      if(x-w/2<540||x+w/2>2860||y-h/2<165||y+h/2>1535)return true
+      if(hitsMoat(y,h,pad+extra))return true
+      if(rectHitsRoadSamples(x,y,w,h,roadSamples,20))return true
+      return placed.some(q=>Math.abs(x-q.x)<(w+q.w)/2+pad+q.pad+extra&&Math.abs(y-q.y)<(h+q.h)/2+pad+q.pad+extra)
+    }
+    const addCover=(type,name,label,x,y,w,h)=>{
+      const spec=COVER_BY_ID.get(type)
+      placed.push({id:'cover-'+(placed.length+1),type,name,label,field:true,variant,solid:type!=='bush'&&type!=='reeds',
+        x,y,w,h,pad:20,reduction:spec.reduction})
+    }
+    const landmarks=[
+      ['house','城外客栈',238,162],['house','关厢民居',224,154],['house','骡马店',218,148],
+      ['bunker','废弃碉堡',124,78],['barricade','废弃路障',166,54],['sandbag','旧沙袋阵',168,74],['wall','城郊残壁',174,46],
+    ]
+    for(const [type,label,w,h] of landmarks){
+      let ok=false
+      for(let a=0;a<280;a++){
+        const x=randInt(r,640,2760),y=randInt(r,220,1480)
+        if(overlaps(x,y,w,h,20,a<200?16:5))continue
+        addCover(type,label,label,x,y,w,h);ok=true;break
+      }
+      if(!ok){
+        for(let gx=640;gx<=2760&&!ok;gx+=55)for(let gy=220;gy<=1480&&!ok;gy+=55){
+          if(!overlaps(gx,gy,w,h,20,4)){addCover(type,label,label,gx,gy,w,h);ok=true}
+        }
+      }
+    }
+    const pool=[['house',196,134],['wall',168,46],['sandbag',160,72],['barricade',158,52],['tree',178,146],['bush',158,94]]
+    const required=[['house',196,134],['wall',168,46],['sandbag',160,72],['barricade',158,52],['tree',178,146],['bush',158,94]]
+    for(const [type,w,h] of [...required,...Array.from({length:16},()=>pickOne(r,pool))]){
+      if(placed.length>=22)break
+      let ok=false
+      for(let a=0;a<280;a++){
+        const x=randInt(r,580,2820),y=randInt(r,200,1500)
+        if(overlaps(x,y,w,h,20,a<200?14:4))continue
+        const spec=COVER_BY_ID.get(type)
+        addCover(type,type==='house'?'城郊民宅':spec.name,undefined,x,y,w,h);ok=true;break
+      }
+      if(!ok&&placed.length<20){
+        const spec=COVER_BY_ID.get(type)
+        for(let gx=600;gx<=2800&&!ok;gx+=50)for(let gy=200;gy<=1500&&!ok;gy+=50){
+          if(!overlaps(gx,gy,w,h,20,2)){addCover(type,type==='house'?'城郊民宅':spec.name,undefined,gx,gy,w,h);ok=true}
+        }
+      }
+    }
+    const copses=[]
+    for(let a=0;a<200&&copses.length<8;a++){
+      const cx=randInt(r,180,3220),cy=randInt(r,200,1500),rx=randInt(r,110,165),ry=randInt(r,72,106)
+      if(hitsMoat(cy,ry*2,20))continue
+      if(copses.some(([ox,oy])=>Math.hypot(cx-ox,cy-oy)<290))continue
+      copses.push([cx,cy,rx,ry,randInt(r,8,13),randInt(r,58,82)])
+    }
+    layout={terrain,variant,covers:placed,structures:[],suburb:{roads,moatSide,crossX,copses}}
   }
 
   if(layoutCache.size>120)layoutCache.clear()
@@ -544,7 +946,7 @@ export function makeSiegeCovers(seed='city',siege,buildings=[]){
   ]
   const hitsBuilding=(x,y,w=0,h=0)=>buildings.some(b=>Math.abs(x-b.x)<b.w/2+w/2+16&&Math.abs(y-b.y)<b.h/2+h/2+16)
   for(const [type,name,x,y,w,h,reduction,existingArt,labelHasShield] of baseFixtures){
-    if(hitsBuilding(x,y))continue
+    if(name!=='鼓楼广场'&&hitsBuilding(x,y,w,h))continue
     covers.push({id:`cover-${covers.length+1}`,type,name,existingArt,labelHasShield,x,y,w,h,pad:20,reduction})
   }
   const outerBlocked=(x,y,w,h)=>{

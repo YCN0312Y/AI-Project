@@ -111,7 +111,7 @@ test('根据地移除四项事务入口，田地继续从地图点击派人代�
   assert(MODES.some(m=>m.id==='base'));assert.equal(MODES.some(m=>m.id==='training'),false)
   g.buttons=[];g.drawLobby();click('map-base');draw()
   for(const id of ['base-training','base-farm','base-base-armory','base-base-medical'])assert.equal(g.buttons.some(b=>b.id===id),false)
-  setFormation(g.save,'squad',7);stationTroops(g.save,1,[1])
+  setFormation(g.save,'squad',10);stationTroops(g.save,1,[1])
   click('base-map');assert.equal(g.scene,'world-map');fitCamera(g.mapCamera);g.buttons=[];g.drawWorldMap();click('map-field-field-1');draw()
   assert.equal(g.buttons.some(b=>b.id==='farm-self'||b.id==='farm-source-reserve'),false);click('farm-unit-1');draw();click('farm-start')
   assert.equal(farmTaskAt(g.save,'field-1').type,'help');assert.equal(farmTaskAt(g.save,'field-1').fieldId,'field-1');draw();click('farm-cancel');g.updateLogistics(1);assert.equal(farmTaskAt(g.save,'field-1'),null)

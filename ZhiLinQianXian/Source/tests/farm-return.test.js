@@ -9,18 +9,18 @@ import {MAP_FIELDS,mapLocation} from '../js/world-map.js'
 import {farmTravelPosition,farmRouteLength,FARM_TRAVEL_SPEED} from '../js/farm-travel.js'
 const field=MAP_FIELDS.find(f=>f.villageId===1)
 function setup(){const s=freshSave();s.cookedRice=100;setFormation(s,'platoon',40);stationTroops(s,1,[1]);return s}
-const begin=s=>startFarming(s,'help',0,field.crop,[1],field.id,[{unitId:1,troops:7,type:'squad'}])
+const begin=s=>startFarming(s,'help',0,field.crop,[1],field.id,[{unitId:1,troops:10,type:'squad'}])
 const step=(s,seconds)=>advanceEconomy(s,seconds,()=>0)
 
 test('本村分队从村出发，到田后才耕作，完工返回村并恢复原上级全部可派人数',()=>{
   const s=setup(),parent=structuredClone(s.formations[0]),guns=structuredClone(s.weaponCounts);assert(begin(s).ok)
-  assert.equal(farmTaskAt(s,field.id).phase,'outbound');assert.deepEqual(farmTravelPosition(farmTaskAt(s,field.id)),{x:mapLocation(1).x,y:mapLocation(1).y});assert.equal(availableWorkforce(s,1),33)
+  assert.equal(farmTaskAt(s,field.id).phase,'outbound');assert.deepEqual(farmTravelPosition(farmTaskAt(s,field.id)),{x:mapLocation(1).x,y:mapLocation(1).y});assert.equal(availableWorkforce(s,1),30)
   const travel=farmRouteLength(farmTaskAt(s,field.id))/FARM_TRAVEL_SPEED;step(s,travel);assert.equal(farmTaskAt(s,field.id).phase,'working');assert.equal(farmTaskAt(s,field.id).elapsed,0)
-  step(s,FARM.duration);assert.equal(farmTaskAt(s,field.id).phase,'returning');assert.equal(s.helpedHarvests,7);assert.equal(availableWorkforce(s,1),33)
-  assert.equal(recallGarrison(s,1,1).ok,false);step(s,travel/2);assert.equal(availableWorkforce(s,1),33)
+  step(s,FARM.duration);assert.equal(farmTaskAt(s,field.id).phase,'returning');assert.equal(s.helpedHarvests,10);assert.equal(availableWorkforce(s,1),30)
+  assert.equal(recallGarrison(s,1,1).ok,false);step(s,travel/2);assert.equal(availableWorkforce(s,1),30)
   step(s,travel/2+.001);assert.equal(farmTaskAt(s,field.id),null);assert.equal(availableWorkforce(s,1),40);assert.equal(formationActivity(s,1),'garrison');assert.equal(villageOfFormation(s,1),1)
   assert.deepEqual(s.formations,[parent]);assert.deepEqual(s.weaponCounts,guns);assert.equal(s.troops,121)
-  step(s,100);assert.equal(s.helpedHarvests,7)
+  step(s,100);assert.equal(s.helpedHarvests,10)
 })
 
 test('30人代耕随机分到三种粮食，总共9份，返村刷新不重复发放',()=>{
@@ -41,13 +41,13 @@ test('往返和耕作阶段刷新保留归属与进度，返村只合入一次�
   let s=setup();begin(s);step(s,1);s=normalizeSave(s);assert.equal(farmTaskAt(s,field.id).phase,'outbound')
   step(s,3);assert.equal(farmTaskAt(s,field.id).phase,'working');assert.deepEqual(normalizeSave(s),s)
   step(s,59);assert.equal(farmTaskAt(s,field.id).phase,'returning');const before=structuredClone(s),loaded=normalizeSave(s);assert.deepEqual(loaded,before)
-  step(loaded,10);assert.equal(farmTaskAt(loaded,field.id),null);assert.equal(loaded.helpedHarvests,7);assert.equal(loaded.formations.length,1);assert.equal(loaded.formations[0].troops,40)
+  step(loaded,10);assert.equal(farmTaskAt(loaded,field.id),null);assert.equal(loaded.helpedHarvests,10);assert.equal(loaded.formations.length,1);assert.equal(loaded.formations[0].troops,40)
 })
 
 test('途中和田间召回沿原路返村，途中人数不能提前另派，无完工奖励',()=>{
   for(const seconds of [0,1,10]){
     const s=setup();begin(s);step(s,seconds);const p=farmTravelPosition(farmTaskAt(s,field.id));assert(cancelFarming(s,field.id));assert.equal(farmTaskAt(s,field.id).phase,'returning');assert.deepEqual(farmTravelPosition(farmTaskAt(s,field.id)),p)
-    assert.equal(availableWorkforce(s,1),33);assert.equal(cancelFarming(s,field.id),false);assert.deepEqual(normalizeSave(s),s)
+    assert.equal(availableWorkforce(s,1),30);assert.equal(cancelFarming(s,field.id),false);assert.deepEqual(normalizeSave(s),s)
     step(s,10);assert.equal(farmTaskAt(s,field.id),null);assert.equal(s.helpedHarvests,0);assert.equal(availableWorkforce(s,1),40)
   }
 })
@@ -75,9 +75,9 @@ test('多块田独立结算收成、休耕和返村，单村撤离只结束本�
   const evacuated=normalizeSave(s);evacuateVillage(evacuated,1)
   assert.equal(farmTaskAt(evacuated,field.id),null);assert.equal(formationActivity(evacuated,2),'farm')
   const result=step(loaded,80)
-  assert.deepEqual(result.harvests.map(harvest=>[harvest.fieldId,harvest.amount]).sort(),[[field.id,2],[second.id,3]].sort())
+  assert.deepEqual(result.harvests.map(harvest=>[harvest.fieldId,harvest.amount]).sort(),[[field.id,3],[second.id,3]].sort())
   assert.deepEqual(result.returnedFarms.map(task=>task.villageId).sort(),[1,2])
-  assert.equal(loaded.farmHarvested,5);assert(loaded.fieldCooldowns[field.id]>0);assert(loaded.fieldCooldowns[second.id]>0)
+  assert.equal(loaded.farmHarvested,6);assert(loaded.fieldCooldowns[field.id]>0);assert(loaded.fieldCooldowns[second.id]>0)
   assert.equal(formationActivity(loaded,1),'garrison');assert.equal(formationActivity(loaded,2),'garrison')
   assert(!step(loaded,30).harvests.length)
 })

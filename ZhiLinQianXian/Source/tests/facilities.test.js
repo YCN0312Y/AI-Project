@@ -1,3 +1,4 @@
+import {loadLegacyUnit} from './legacy-formation.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {freshSave,normalizeSave,setFormation,mergeFormations,unmergeFormation,removeFormation,reinforceFormation,splitGarrisonUnit,baseForces} from '../js/state.js'
@@ -126,7 +127,8 @@ test('在运行产线追加整编和分队超过五支，保留原进度和本�
   advanceFacilities(s,40)
   assert(startProduction(s,[2],'rifle',1,[{unitId:2,troops:5,type:'group'}]).ok)
   draw(g);click(g,'facility-add');draw(g)
-  click(g,'facility-unit-3');click(g,'facility-next');draw(g)
+  click(g,'facility-unit-3');assert(!g.buttons.some(b=>b.id==='facility-prev'||b.id==='facility-next'))
+  g.scrollRoster(g.rosterScroll.max);draw(g)
   click(g,'facility-unit-4');click(g,'facility-unit-5');click(g,'facility-unit-6');draw(g)
   assert.deepEqual(g.facilitySelected,[3,4,5,6])
   click(g,'facility-start');draw(g)
@@ -223,7 +225,7 @@ test('旧版并行弹药工单保留派驻人数、产量记录与最接近完�
 
 test('同一驻军可分派不同人员并行生产，超派被拒绝，撤一项只释放该项人员',()=>{
   const s=freshSave(),allocation=troops=>[{unitId:1,troops,type:'group'}]
-  assert(setFormation(s,'platoon',25).ok);s.materials.ore=200;s.materials.wood=200
+  assert(loadLegacyUnit(s,'platoon',25).ok);s.materials.ore=200;s.materials.wood=200
   assert(stationTroops(s,1,[1]).ok);assert(placeVillageFacility(s,'armory',1).ok)
   assert(startProduction(s,[1],'rifle',1,allocation(10)).ok)
   assert(startProduction(s,[1],'pistol',1,allocation(5)).ok)
@@ -249,7 +251,7 @@ test('工厂可派无枪编制及合编，多选按总人数生产，占用全�
 })
 
 test('工厂的非法选择和人数不足不改变存档，库存满额暂停，释放空间后继续',()=>{
-  const s=ready(1,7),before=JSON.stringify(s)
+  const s=ready(1,10),before=JSON.stringify(s)
   for(const ids of [[],[1,1],[999]])assert.equal(startProduction(s,ids,'rifle').ok,false)
   assert.equal(startProduction(s,[1],'laser').ok,false);assert.equal(JSON.stringify(s),before)
   s.troops=6;s.formations=[];setFormation(s,'squad',6,null,{})
@@ -285,7 +287,7 @@ test('工厂、耕作和出战互斥，其他空闲部队仍能工作',()=>{
 
 test('金币赠送、生产派驻和召回界面可操作，按钮不超出面板，旧战斗按钮消失',()=>{
   const s=ready(),g=game(s);let saves=0;g.persist=()=>{saves++}
-  assert(setFormation(s,'squad',7).ok);assert(stationTroops(s,1,[5]).ok)
+  assert(setFormation(s,'squad',10).ok);assert(stationTroops(s,1,[5]).ok)
   g.open('recruitment');draw(g);click(g,'recruit-food-coins');draw(g);click(g,'recruit-confirm')
   assert.equal(s.mobilizationCoins,20);assert.equal(s.coins,980)
   g.openWorldMap();g.open('base-armory');draw(g);click(g,'factory-product-pistol');click(g,'facility-unit-1');draw(g);click(g,'facility-start')
@@ -314,7 +316,7 @@ test('本村驻军分出的下级部队可派往本村兵工厂并从存档恢�
 test('分别结束连队两个排的生产时，各自从工厂驻地返回连队所在据点待命',()=>{
   const s=ready(0),g=game(s),site=MAP_REGIONS.find(site=>site.type==='mountain'&&!site.enemyTroops)
   assert(setFormation(s,'company',120).ok);assert(occupyRegion(s,site.id,[1]).ok)
-  const first=splitGarrisonUnit(s,1,'platoon',30).unit,second=splitGarrisonUnit(s,1,'platoon',30).unit
+  const first=splitGarrisonUnit(s,1,'platoon',35).unit,second=splitGarrisonUnit(s,1,'platoon',35).unit
   assert(stationTroops(s,2,[first.id,second.id]).ok);assert(placeVillageFacility(s,'armory',2).ok)
   assert(startProduction(s,[first.id],'rifle').ok);assert(startProduction(s,[second.id],'pistol').ok)
   advanceFacilities(s,60);const stock=structuredClone(s.weaponCounts)
@@ -323,13 +325,13 @@ test('分别结束连队两个排的生产时，各自从工厂驻地返回连�
   draw(g);click(g,'factory-product-pistol');draw(g);click(g,'facility-recall')
   assert.equal(s.garrisons[2],undefined);assert.equal(marchOrigin(s,second.id),site.id)
   assert.deepEqual(regionLocalUnits(s,site.id).map(unit=>unit.id),[1,first.id,second.id])
-  assert.equal(baseForces(s).troops,0);assert.equal(s.formations[0].troops,60)
+  assert.equal(baseForces(s).troops,0);assert.equal(s.formations[0].troops,50)
   assert.deepEqual(s.weaponCounts,stock);assert.deepEqual(normalizeSave(s),s)
 })
 
 test('连队正在转驻时，结束生产的分队先在工厂所在地待命，连队抵达后同步归队',()=>{
   let s=ready(0);assert(setFormation(s,'company',120).ok);assert(stationTroops(s,1,[1]).ok)
-  const branch=splitGarrisonUnit(s,1,'platoon',30).unit
+  const branch=splitGarrisonUnit(s,1,'platoon',35).unit
   assert(stationTroops(s,2,[branch.id]).ok);assert(placeVillageFacility(s,'armory',2).ok)
   assert(startProduction(s,[branch.id],'rifle').ok)
   assert(startGarrisonTransfer(s,1,1,3).ok)

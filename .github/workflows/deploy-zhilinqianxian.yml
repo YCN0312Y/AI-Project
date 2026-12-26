@@ -31,8 +31,12 @@ jobs:
         with:
           node-version: 24
 
-      - name: Run tests
-        run: cd ZhiLinQianXian && npm test
+      - name: Test and build ZhiLinQianXian
+        working-directory: ZhiLinQianXian
+        run: |
+          npm ci
+          npm test
+          npm run build:web
 
       - name: Build GuiXinNiang
         run: |
@@ -43,9 +47,7 @@ jobs:
       - name: Prepare static site
         run: |
           mkdir -p site
-          cp ZhiLinQianXian/Source/index.html site/
-          cp -r ZhiLinQianXian/Source/js ZhiLinQianXian/Source/preview site/
-          if [ -d ZhiLinQianXian/Source/audio ]; then cp -r ZhiLinQianXian/Source/audio site/; fi
+          cp -r ZhiLinQianXian/Builds/Website/. site/
           mkdir -p site/Cat
           cp Cat/Source/index.html site/Cat/
           cp -r Cat/Source/css Cat/Source/js Cat/Source/assets site/Cat/

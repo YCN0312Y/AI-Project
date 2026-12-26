@@ -1,15 +1,19 @@
 import { C,box,text,line,circle,icon,tank,poly,brackets,weaponArt,weaponPlate,coverArt,regionRoads } from './art.js'
 import {supplyArt,supplyPlate} from './supply-art.js'
 import { coverAt } from './covers.js'
-import {baseRegionMap,villageFields,mapFlag,siteArt,overviewPin,plate,compass,atlasMargins,mapFrame,crest,title,buttonFace,modalFrame,battleGround,siegeCovers,siegeLabels,tacticalMarker,UNIT_COLORS} from './atlas.js'
+import { battleAtmosphere,weatherBadge } from './weather-art.js'
+import { VISION_MODES,drawGuardFields,guardHeading } from './vision-art.js'
+import {baseRegionMap,villageFields,mapFlag,siteArt,overviewPin,plate,compass,atlasMargins,mapFrame,crest,title,buttonFace,modalFrame,battleGround,fieldLabels,siegeCovers,siegeLabels,tacticalMarker,UNIT_COLORS} from './atlas.js'
 import { REGION_ZOOM,MAP_BOUNDS,MAP_VIEW,MAP_LOCAL_VILLAGES,MAP_REGIONS,MAP_REGION_ROADS,REGION_KINDS,MAP_TERRAIN_STYLES,MAP_FLAG_COLORS,mapBase,mapBaseSite,mapRegion,mapVillage,MAP_ROADS,MAP_TRAILS,MAP_FIELDS,mapField,mapLocation,mapMarkerScale,createCamera,mapToScreen,screenToMap,anchorCamera,zoomCamera,panCamera,fitCamera,focusCamera,constrainCamera } from './world-map.js'
 import {regionRecord,regionUnits,regionLocalUnits,regionEnemyTroops,regionOwner,regionDispatch,occupyRegion,recallRegion,resolveRegionBattle} from './regions.js'
-import {startMarch,startGarrisonTransfer,startRetreatMarch,startRecallMarch,marchOriginInfo,previewMarchReroute,rerouteMarch,returnMarchToOrigin,advanceMarches,marchPosition,marchUnitPositions,marchTarget,marchRegionId,routeLength,MARCH_SPEED} from './marching.js'
+import {advanceEncounters,encounterBattle,encounterStrength,encounterLabels,encounterEnvironments,stepEncounter,finishEncounter,supportOptions,sendSupport,safeHaven,removeEncounterReport,clearEncounterReports} from './encounters.js'
+import {startMarch,transferUnitsAt,startGarrisonTransfer,startRetreatMarch,startRecallMarch,marchOrigin,marchOriginInfo,previewMarchReroute,rerouteMarch,returnMarchToOrigin,advanceMarches,marchPosition,marchUnitPositions,marchTarget,marchRegionId,routeLength,MARCH_SPEED} from './marching.js'
 import {farmTravelPosition,farmRouteLength,FARM_TRAVEL_SPEED} from './farm-travel.js'
-import { SAVE_KEY,MODES,GOODS,MISSIONS,FORMATION_TYPES,normalizeSave,validateSavePassphrase,exportSaveCode,exportSaveJson,importSaveData,formation,baseForces,garrisonSite,formationName as unitName,lineageRows,formationRoots,formationPool,formationParent,previewFormationMerge,mergeFormations,unmergeFormation,formationResources,autoFormationWeapons,formationMinimum,validateFormation,setFormation,removeFormation,garrisonSplitTypes,splitGarrisonUnit,purchase,purchaseWeapon,claim,settle,applyBattleLosses,applyWarehouseFoodAdjustment,applyRequestedRiceSupply } from './state.js'
-import { WEAPONS,weaponById } from './weapons.js'
+import { SAVE_KEY,MODES,GOODS,MISSIONS,FORMATION_TYPES,normalizeSave,validateSavePassphrase,exportSaveCode,exportSaveJson,importSaveData,formation,baseForces,garrisonSite,isBaseGarrison,formationName as unitName,lineageRows,formationRoots,formationPool,formationParent,previewFormationMerge,mergeFormations,unmergeFormation,formationResources,autoFormationWeapons,formationMinimum,validateFormation,setFormation,removeFormation,garrisonSplitTypes,splitGarrisonUnit,purchase,purchaseWeapon,claim,settle,applyBattleLosses,applyWarehouseFoodAdjustment,applyRequestedRiceSupply } from './state.js'
+import { WEAPONS,FIREARM_WEAPONS,firearmCount,weaponById } from './weapons.js'
+import { formationScaleLabel } from './formation-types.js'
 import { Battle } from './battle.js'
-import { CampaignBattle,campaignDeployment,combatGroups } from './campaign.js'
+import { CampaignBattle,campaignDeployment,combatGroups,BATTLE_STANCES,battleStance,pickBattleWeather,EXPANDED_ARENA,createCityDefensePreview,placeCityDefender,defaultCityDefensePositions } from './campaign.js'
 import { reinforcementCapacity,reinforcementWeapons,validateReinforcement,reinforceFormation,formationEditActivity,rejoinFormation,syncIdleBranches,formationOccupancy,BASE_RESERVE_ACTOR_ID } from './state.js'
 import { createNewGameSave,chooseStartingBase,baseRelocationError,relocateBase,missionProgress } from './state.js'
 import { FOODS,FISH,DISHES,RECRUITMENT,RATIONS,foodStock,rationStock,mealCost,recruitmentInterval,validateDonation,mobilizationStatus,donationTaste,validateCooking,cookDish,hungerStatus,recruitmentFoodCost,mobilizationRecord,mobilizationSites,migrateVillageMobilization,serveMealNow,enableAllVillageMobilization,setAllVillagesMobilizing,donateAllVillages } from './logistics.js'
@@ -77,6 +81,14 @@ const FORMATION_LIST_VIEW={x:312,y:353,w:813,h:244}
 const BATTLE_VIEW={x:0,y:116,w:1440,h:551},BATTLE_MIN_ZOOM=.65,BATTLE_MAX_ZOOM=2
 const ORPHAN_ROSTER='orphan-branches'
 const formationRosterParent=(s,unit)=>formationParent(s,unit.id)||s.formations.find(parent=>parent.id===unit.splitParent&&parent.id!==unit.id)
+function splitParentState(s,unit){
+  if(unit?.splitParent===undefined)return {hasParent:false,sameSite:false}
+  const parent=s.formations.find(item=>item.id===unit.splitParent&&item.id!==unit.id)
+  if(!parent)return {hasParent:false,sameSite:false}
+  let host=parent,up=formationParent(s,host.id)
+  while(up){host=up;up=formationParent(s,host.id)}
+  return {hasParent:true,sameSite:marchOrigin(s,unit.id)===marchOrigin(s,host.id)}
+}
 const orphanBranches=s=>formationRoots(s).filter(unit=>unit.splitParent!==undefined&&!formationRosterParent(s,unit))
 function formationRosterRows(s,units){
   const levelOf=unit=>FORMATION_TYPES.findIndex(kind=>kind.id===unit.type)
@@ -133,32 +145,18 @@ function dispatchRows(s,combat,fromGarrison=false,targetRegionId=null){
     for(const id of task.unitIds)gatheringLabels.set(id,label)
   }
   return lineageRows(formationRoots(s)).map(({unit,depth})=>{
-    const activity=formationActivity(s,unit.id),station=villageOfFormation(s,unit.id)
+    const activity=formationActivity(s,unit.id),atBase=isBaseGarrison(s,unit.id),busy=formationActivity(s,unit.id,atBase)
+    const station=villageOfFormation(s,unit.id)
     const stationed=['garrison','region'].includes(activity)
     const alreadyHere=targetRegionId!=null&&garrisonSite(s,unit.id)===targetRegionId
-    const canSplit=stationed&&!alreadyHere&&garrisonSplitTypes(s,unit).length>0
-    const ready=!activity||(fromGarrison&&stationed&&!alreadyHere)
+    const canSplit=stationed&&!alreadyHere&&!formationActivity(s,unit.id,true)&&garrisonSplitTypes(s,unit).length>0
+    const ready=!alreadyHere&&(!busy||(fromGarrison&&stationed))
     const activityStatus=activity==='gathering'?gatheringLabels.get(unit.id)||activityLabel(activity):activityLabel(activity)
-    const ranged=combat&&WEAPONS.reduce((sum,weapon)=>sum+(s[weapon.ammo]>0?unit.weapons[weapon.id]:0),0)
-    const status=alreadyHere?'已在本地驻防':activity?`${station?villageName(station)+' · ':''}${activityStatus}`:!combat?'待命 · 可调入':!ranged?(s.grenades?'待命 · 手榴弹 / 近战':'待命 · 仅近战'):ranged<unit.troops?`待命 · ${unit.troops-ranged} 人近战`:'待命 · 可出战'
+    const ranged=combat&&Math.min(unit.troops,WEAPONS.reduce((sum,weapon)=>sum+(s[weapon.ammo]>0?unit.weapons[weapon.id]:0),0))
+    const readyTag=atBase?'总部驻守':'待命'
+    const status=alreadyHere?'已在本地驻防':busy?`${station?villageName(station)+' · ':''}${activityStatus}`:!combat?`${readyTag} · 可调入`:!ranged?(s.grenades?`${readyTag} · 手榴弹 / 近战`:`${readyTag} · 仅近战`):ranged<unit.troops?`${readyTag} · ${unit.troops-ranged} 人近战`:`${readyTag} · 可出战`
     return {unit,depth,canSplit,ready,status,tier:tierOf(unit)}
   })
-}
-function lineagePages(rows,pageSize=4){
-  const pages=[]
-  let page=[]
-  for(let start=0;start<rows.length;){
-    let end=start+1
-    while(end<rows.length&&rows[end].depth>0)end++
-    if(page.length&&page.length+Math.min(end-start,pageSize)>pageSize){pages.push(page);page=[]}
-    for(let index=start;index<end;index++){
-      page.push(rows[index])
-      if(page.length===pageSize){pages.push(page);page=[]}
-    }
-    start=end
-  }
-  if(page.length||!pages.length)pages.push(page)
-  return pages
 }
 function dispatchSelection(rows,ids){
   const ready=new Map(rows.filter(row=>row.ready).map(({unit})=>[unit.id,unit.troops])),selected=ids.filter(id=>ready.has(id))
@@ -216,6 +214,7 @@ export class Game {
     const removedTraining=!!stored&&['trainingTask','villageTrainingTasks','trainingSessions','reserveTrainingXp'].some(key=>Object.hasOwn(stored,key))
     const migrated=!!stored&&migrateVillageMobilization(this.save)
     const renumbered=!!stored&&stored.formationNumberVersion!==this.save.formationNumberVersion
+    const migratedEnemyLoadout=!!stored&&stored.enemyLoadoutVersion!==this.save.enemyLoadoutVersion
     const mergedBullets=!!stored&&!Number.isFinite(stored.bullets)
     const removedMerit=!!stored&&Object.hasOwn(stored,'xp')
     const globalized=enableAllVillageMobilization(this.save)
@@ -223,7 +222,7 @@ export class Game {
     this.scene='world-map';this.mapSelected=this.choosingBase?null:'base'
     this.mapCamera=this.choosingBase?fitCamera({}):createCamera(mapBase(this.save))
     this.modal=null;this.buttons=[];this.dirty=true;this.toast=null;this.pressed=false;this.last=0;this.acc=0
-    if(!stored||adjusted||supplied||removedMedical||removedTraining||migrated||renumbered||mergedBullets||removedMerit||globalized||stored.baseVillageId!==this.save.baseVillageId)this.persist()
+    if(!stored||adjusted||supplied||removedMedical||removedTraining||migrated||renumbered||migratedEnemyLoadout||mergedBullets||removedMerit||globalized||stored.baseVillageId!==this.save.baseVillageId)this.persist()
     this.resize();wx.onWindowResize?.(()=>this.resize())
     initMusic(this.save);updateMusic(this.scene,true)
     wx.onTouchStart(e=>this.touch(e));wx.onTouchMove(e=>this.touchMove(e))
@@ -307,6 +306,7 @@ export class Game {
   get mapView(){return this.mapCamera?.view||MAP_VIEW}
   get battleView(){const view=this.mapView;return {x:view.x,y:BATTLE_VIEW.y,w:view.w,h:BATTLE_VIEW.h}}
   battleArena(){
+    if(this.scene==='city-defense')return EXPANDED_ARENA
     return this.battle?.arena||{x:0,y:BATTLE_VIEW.y,w:1440,h:BATTLE_VIEW.h,minX:75,maxX:1310,minY:175,maxY:600,expanded:false}
   }
   battleFitZoom(arena=this.battleArena()){
@@ -317,8 +317,9 @@ export class Game {
     return arena.w*cam.zoom>1442||arena.h*cam.zoom>BATTLE_VIEW.h+2
   }
   getBattleCamera(){
-    if(!this.battleCamera||this.battleCameraBattle!==this.battle){
-      this.battleCameraBattle=this.battle
+    const owner=this.scene==='city-defense'?this.cityDefense:this.battle
+    if(!this.battleCamera||this.battleCameraBattle!==owner){
+      this.battleCameraBattle=owner
       const arena=this.battleArena(),fit=this.battleFitZoom(arena)
       this.battleCamera={x:arena.x+arena.w/2,y:arena.y+arena.h/2,zoom:fit}
     }
@@ -371,9 +372,14 @@ export class Game {
       ?(wp.x>=a.x&&wp.x<=a.x+a.w&&wp.y>=a.y&&wp.y<=a.y+a.h)
       :(wp.x>=0&&wp.x<=1440&&wp.y>150&&wp.y<645)
     if(inBounds){
-      const b=this.battle,cam=this.getBattleCamera()
+      const cam=this.getBattleCamera()
       const hitScale=cam.zoom<1?Math.min(1.8,1/Math.pow(cam.zoom,.6)):1
-      if(!b.command(wp.x,wp.y,hitScale)&&b.units){
+      if(this.scene==='city-defense'){this.commandCityDefense(wp,hitScale);return}
+      const b=this.battle
+      const handled=b.command(wp.x,wp.y,hitScale)
+      if(b.lastGateToggle?.message){this.notify(b.lastGateToggle.message);b.lastGateToggle=null}
+      else if(b.lastMoveHint){this.notify(b.lastMoveHint);b.lastMoveHint=null}
+      else if(!handled&&b.units){
         if(!b.selectedUnit)this.notify('先点击一支部队，再点击地面下达移动命令')
         else if(b.mortarDeployed(b.selectedUnit))this.notify('迫击炮已架设，先点击迫击炮弹收炮再移动')
       }
@@ -395,11 +401,14 @@ export class Game {
       const p=this.point(e)
       if(!p||e.touches.length!==1||gesture.cancelled)return
       if(Math.hypot(p.x-gesture.start.x,p.y-gesture.start.y)>8/(this.scale||1))gesture.moved=true
-      if(gesture.moved)this.scrollRoster(gesture.offset+(p.y-gesture.start.y)*gesture.direction)
+      if(gesture.moved){
+        const delta=gesture.axis==='x'?(p.x-gesture.start.x):(p.y-gesture.start.y)
+        this.scrollRoster(gesture.offset+delta*gesture.direction)
+      }
       return
     }
     if(this.scene==='world-map'&&!this.modal){this.moveMapGesture(e);return}
-    if(this.scene==='battle'&&!this.modal&&this.battleGesture){this.moveBattleGesture(e);return}
+    if((this.scene==='battle'||this.scene==='city-defense')&&!this.modal&&this.battleGesture){this.moveBattleGesture(e);return}
     if(this.pressed&&this.scene==='battle'&&!this.modal&&!this.battle.units)this.command(e)
   }
   touchEnd(e){
@@ -417,13 +426,13 @@ export class Game {
     if(this.rosterGesture){
       const gesture=this.rosterGesture,p=this.point(e)
       this.rosterGesture=null
-      if(!gesture.cancelled&&!gesture.moved&&!e?.touches?.length&&p&&inside(p,gesture.view)&&this.modal===gesture.source&&Math.hypot(p.x-gesture.start.x,p.y-gesture.start.y)<=8/(this.scale||1)){
+      if(!gesture.cancelled&&!gesture.moved&&!e?.touches?.length&&p&&inside(p,gesture.view)&&this.rosterScrollActive(gesture)&&Math.hypot(p.x-gesture.start.x,p.y-gesture.start.y)<=8/(this.scale||1)){
         const button=[...this.buttons].reverse().find(button=>inside(p,button))
         if(button){button.fn();this.dirty=true}
       }
       return
     }
-    if(this.scene==='battle'&&!this.modal&&this.battleGesture){
+    if((this.scene==='battle'||this.scene==='city-defense')&&!this.modal&&this.battleGesture){
       const gesture=this.battleGesture
       if(e?.touches?.length){this.beginBattleGesture(e,true);return}
       this.battleGesture=null
@@ -491,16 +500,22 @@ export class Game {
     }
     this.dirty=true
   }
+  rosterScrollActive(state=this.rosterScroll){
+    if(!state)return false
+    return state.scene?!this.modal&&this.scene===state.scene:this.modal===state.source
+  }
   scrollRoster(offset){
     const state=this.rosterScroll
-    if(!state||this.modal!==state.source)return
+    if(!this.rosterScrollActive(state))return
     this[state.key]=Math.min(state.max,Math.max(0,offset));this.dirty=true
   }
   mouseWheel(e){
     if(this.paused)return true
     const p=this.inputPoint(e),list=this.rosterScroll
-    if(list&&this.modal===list.source&&inside(p,list.view)){
-      const delta=e.deltaY*(e.deltaMode===1?16/(this.scale||1):e.deltaMode===2?list.view.h:1/(this.scale||1))
+    if(this.rosterScrollActive(list)&&inside(p,list.view)){
+      const raw=list.axis==='x'?(Math.abs(e.deltaX||0)>Math.abs(e.deltaY||0)?e.deltaX:e.deltaY):e.deltaY
+      const span=list.axis==='x'?list.view.w:list.view.h
+      const delta=raw*(e.deltaMode===1?16/(this.scale||1):e.deltaMode===2?span:1/(this.scale||1))
       if(!Number.isFinite(delta))return false
       this.rosterGesture=null;this.scrollRoster((this[list.key]||0)+delta);return true
     }
@@ -511,7 +526,7 @@ export class Game {
       this.raidAlertScroll=Math.min(this.raidListScroll.max,Math.max(0,(this.raidAlertScroll||0)+delta))
       this.dirty=true;return true
     }
-    if(this.scene==='battle'&&!this.modal&&inside(p,this.battleView)){
+    if((this.scene==='battle'||this.scene==='city-defense')&&!this.modal&&inside(p,this.battleView)){
       const delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?BATTLE_VIEW.h:1)
       if(!Number.isFinite(delta))return false
       this.battleGesture=null;this.zoomBattleCamera(Math.exp(-Math.max(-500,Math.min(500,delta))*.0015),p);this.dirty=true;return true
@@ -531,11 +546,12 @@ export class Game {
     }
     if(this.rosterGesture){if(e.touches.length>1)this.rosterGesture.cancelled=true;return}
     const list=this.rosterScroll
-    if(list&&this.modal===list.source&&inside(p,list.view)){
+    if(this.rosterScrollActive(list)&&list.max>0&&inside(p,list.view)){
       if(e.touches.length!==1)return
-      const {view,max,thumbHeight,source,key}=list
-      const direction=p.x>=view.x+view.w-7&&max>0?max/(view.h-thumbHeight):-1
-      this.rosterGesture={start:p,offset:this[key]||0,source,view,direction,moved:false}
+      const {view,max,thumbHeight,thumbWidth,source,scene,key,axis='y'}=list
+      const onBar=axis==='x'?p.y>=view.y+view.h-8:p.x>=view.x+view.w-8
+      const direction=onBar?(axis==='x'?max/Math.max(1,view.w-thumbWidth):max/Math.max(1,view.h-thumbHeight)):-1
+      this.rosterGesture={start:p,offset:this[key]||0,source,scene,view,axis,direction,moved:false}
       return
     }
     if(this.raidScrollGesture){if(e.touches.length>1)this.raidScrollGesture.cancelled=true;return}
@@ -545,12 +561,12 @@ export class Game {
       return
     }
     if(this.scene==='world-map'&&!this.modal&&(this.mapGesture||inside(p,this.mapView))){this.beginMapGesture(e,!!this.mapGesture);return}
-    if(this.scene==='battle'&&!this.modal&&e.touches.length>1&&(this.battleGesture||inside(p,this.battleView))){this.beginBattleGesture(e,true);return}
+    if((this.scene==='battle'||this.scene==='city-defense')&&!this.modal&&e.touches.length>1&&(this.battleGesture||inside(p,this.battleView))){this.beginBattleGesture(e,true);return}
     if(e.touches.length>1)return
     const b=[...this.buttons].reverse().find(b=>inside(p,b));if(b){b.fn();this.dirty=true;return}
-    if(this.scene==='battle'&&!this.modal){
+    if((this.scene==='battle'||this.scene==='city-defense')&&!this.modal){
       if(this.battleCanPan()&&inside(p,this.battleView)){this.beginBattleGesture(e,false);return}
-      this.pressed=!this.battle.units;this.command(e);this.dirty=true
+      this.pressed=this.scene==='battle'&&!this.battle.units;this.command(e);this.dirty=true
     }
   }
   button(id,x,y,w,h,label,fn,style='dark',symbol){
@@ -574,7 +590,7 @@ export class Game {
     if(this.toast&&Date.now()>this.toast.until){this.toast=null;this.dirty=true}
     if(this.scene==='battle'&&!this.modal&&!this.paused&&!this.startScreenOpen)this.updateBattle(elapsed)
     this.acc+=elapsed
-    const frameInterval=this.scene==='battle'?(this.mobile?1/45:1/60):this.scene==='world-map'&&(this.save.marchingOrders?.length||Object.keys(this.save.fieldFarmTasks).length||!this.modal&&(this.save.raidAlerts.length||this.save.enemyOccupation||this.save.enemyReinforcement))?(this.mobile?1/24:1/30):0
+    const frameInterval=this.scene==='battle'?(this.mobile?1/45:1/60):this.scene==='world-map'&&(this.save.marchingOrders?.length||this.save.encounters?.length||Object.keys(this.save.fieldFarmTasks).length||!this.modal&&(this.save.raidAlerts.length||this.save.enemyOccupation||this.save.enemyReinforcement))?(this.mobile?1/24:1/30):0
     if(this.dirty&&this.acc>=frameInterval-.002){this.render();this.acc=0;this.dirty=false}
     requestAnimationFrame(this.tick)
   }
@@ -583,6 +599,16 @@ export class Game {
     const manualRaidId=this.scene==='battle'&&!this.battle?.done?this.battle?.raidId:null
     const result=advanceEconomy(this.save,seconds,random,manualRaidId?this.battle.raidSiteId:null)
     const engagedRegionId=this.scene==='battle'&&!this.battle?.done?this.battle?.regionId:null
+    const roads=advanceEncounters(this.save,seconds,this.scene==='battle'?this.battle?.encounterId:null,manualRaidId)
+    if(roads.started.length||roads.finished.length){
+      this.dirty=true;this.persist()
+      for(const e of roads.started){
+        if(this.modal==='raid'&&this.raidAlertId===e.id||this.modal==='march-control'&&e.orders.includes(this.marchControlOrderId))this.openEncounter(e.id)
+        if(e.orders.includes(this.marchReroute?.orderId)){this.marchReroute=null;this.modal=null}
+      }
+      if(roads.started.length)this.raidAlertScroll=0
+    }
+    if(this.modal==='road-support'||this.modal==='road-retreat'||this.modal==='encounter')this.dirty=true
     const raids=advanceRaids(this.save,seconds,random,manualRaidId,engagedRegionId)
     const raidReports=raids.due.map(id=>autoDefendRaid(this.save,id)).filter(Boolean)
     const lostBase=raidReports.find(report=>report.baseLost)
@@ -608,6 +634,8 @@ export class Game {
     const incoming=occupation?.alert||enemyGrowth.alert||raids.alert
     const allIntercepted=[...raids.intercepted,...(enemyGrowth.intercepted?[enemyGrowth.intercepted]:[])]
     if(lostBase)this.notify(`${raidSite(lostBase.siteId).name}失守 · 请选择新的根据地中心`)
+    else if(roads.started.length)this.notify(roads.started.map(e=>e.place+' · 遭遇敌军 '+number(e.force)+' 人 · 自动应战中').join('、'))
+    else if(roads.finished.length)this.notify(roads.finished.map(r=>r.place+' · '+r.outcome+' · 伤亡 '+number(r.lostTroops)+' 人').join('、'))
     else if(allIntercepted.length)this.notify(allIntercepted.map(alert=>`${raidSite(alert.siteId).name}拦下敌军 ${alert.force} 人`).join('、'))
     else if(incoming){
       const origins=raidOrigins(incoming)
@@ -633,7 +661,6 @@ export class Game {
       }else this.notify('自耕完成 · '+CROPS.find(crop=>crop.id===harvest.crop).name+' +'+harvest.amount+' 份')
     }
     else if(returnedFarms.length)this.notify('代耕分队已返回'+[...new Set(returnedFarms.map(task=>villageName(task.villageId)))].join('、')+'归队')
-    else if(result.recruited)this.notify(`乡亲报名 +${result.recruited} 人`)
     else if(result.produced.length)this.notify('生产入库 · '+result.produced.map(item=>PRODUCTS.find(p=>p.id===item.product).name+' +'+item.amount).join(' · '))
     else if(result.gathered.length){
       const label=result.gathered.every(item=>item.material===FISH.id)?'捕鱼入库':'采集入库'
@@ -649,13 +676,15 @@ export class Game {
     const prevModal=this.modal
     this.modal=name
     if(name==='settings'&&(prevModal!=='restart'||!this.settingsTab))this.settingsTab='av'
-    if(name==='village'){this.villagePage=0}
+    if(name==='village'){this.villageScroll=0}
     if(name==='village-station'){this.stationSelected=[];this.stationScroll=0;this.stationCollapsed=new Set();this.stationTier='all'}
-    if(name==='warehouse'||name==='shop'){this.inventoryTab='weapons';this.goodsPage=0;if(name==='shop'&&syncShop(this.save))this.persist()}
-    if(name==='farm'){this.farmSelected=[];this.farmPage=0;this.farmFieldId=null;this.farmReturnToMap=false}
+    if(name==='warehouse'||name==='shop'){this.inventoryTab='weapons';if(name==='shop'&&syncShop(this.save))this.persist()}
+    if(name==='farm'){this.farmSelected=[];this.farmScroll=0;this.farmFieldId=null;this.farmReturnToMap=false}
     if(name==='base-armory'){this.setFacilityStaffing();this.factoryProduct=PRODUCTS.find(p=>this.save.armoryTasks[armoryTaskKey(this.save,p.id,this.localVillage)])?.id||'rifle'}
     if(name==='formation')this.formationListType=null
-    if(name==='recruitment'){this.recruitQuantity=20;this.recruitFoodId=FOODS.find(food=>this.save[food.id]>0)?.id||FOODS[0].id}
+    if(name==='recruitment'){this.recruitScroll=0;this.recruitQuantity=20;this.recruitFoodId=FOODS.find(food=>this.save[food.id]>0)?.id||FOODS[0].id}
+    if(name==='road-support'){this.supportScroll=0}
+    if(name==='march-control'){this.marchControlScroll=0}
     if(name==='kitchen')this.kitchenBatch=10
     this.dirty=true
   }
@@ -668,7 +697,7 @@ export class Game {
       const deployment=campaignDeployment(this.save,unitIds)
       if(!deployment.ok){this.notify(deployment.message);return}
       if(!assignFormations(this.save,unitIds,'battle')){this.notify('部队正在执行其他任务，请等待归队');return}
-      this.scene='battle';this.modal=null;this.result=null;this.pressed=false;this.battleRosterPage=0
+      this.scene='battle';this.modal=null;this.result=null;this.pressed=false;this.battleRosterScroll=0
       this.battle=new CampaignBattle(level,deployment.units,null,this.save);this.syncBattleReadiness();updateMusic(this.scene);this.dirty=true;return
     }
     const f=formation(this.save)
@@ -683,7 +712,7 @@ export class Game {
   toggleDeployment(id){
     const region=mapRegion(this.deploymentRegionId),fromGarrison=!!region
     if(fromGarrison&&garrisonSite(this.save,id)===region.id){this.notify('该部队已驻防在本地');return}
-    if(formationActivity(this.save,id,fromGarrison)){this.notify('该部队正在执行任务，归队后才能派出');return}
+    if(formationActivity(this.save,id,fromGarrison||isBaseGarrison(this.save,id))){this.notify('该部队正在执行任务，归队后才能派出');return}
     const index=this.deploymentIds.indexOf(id)
     if(index>=0)this.deploymentIds.splice(index,1)
     else this.deploymentIds.push(id)
@@ -715,11 +744,11 @@ export class Game {
     const c=this.ctx,contentHeight=rows.length?(rows.length-1)*rowHeight+cardHeight:0
     const max=Math.max(0,contentHeight-view.h),scroll=Math.min(max,this[key]||0)
     const thumbHeight=max?Math.max(26,view.h*view.h/contentHeight):view.h
-    this[key]=scroll;this.rosterScroll={source,key,view,max,thumbHeight}
+    this[key]=scroll;this.rosterScroll={source,key,view,max,thumbHeight,axis:'y'}
     const first=Math.floor(scroll/rowHeight),last=Math.min(rows.length,Math.ceil((scroll+view.h)/rowHeight))
     const startButtons=this.buttons.length,right=view.x+view.w-10
     c.save();c.beginPath();c.rect(view.x,view.y,view.w,view.h);c.clip()
-    for(let index=first;index<last;index++)drawRow(rows[index],view.y+index*rowHeight-scroll,right)
+    for(let index=first;index<last;index++)drawRow(rows[index],view.y+index*rowHeight-scroll,right,index)
     c.restore()
     for(const button of this.buttons.splice(startButtons)){
       const top=Math.max(view.y,button.y),bottom=Math.min(view.y+view.h,button.y+button.h)
@@ -729,6 +758,28 @@ export class Game {
       const barX=view.x+view.w-6
       box(c,barX,view.y,5,view.h,C.line,2)
       box(c,barX,view.y+(view.h-thumbHeight)*scroll/max,5,thumbHeight,C.olive,2)
+    }
+    return max>0
+  }
+  drawHorizontalScrollRoster({source,scene,key,view,rows,colWidth,cardWidth,cardHeight},drawCard){
+    const c=this.ctx,contentWidth=rows.length?(rows.length-1)*colWidth+cardWidth:0
+    const max=Math.max(0,contentWidth-view.w),scroll=Math.min(max,this[key]||0)
+    const thumbWidth=max?Math.max(36,view.w*view.w/contentWidth):view.w
+    this[key]=scroll;this.rosterScroll={source,scene,key,view,max,thumbWidth,thumbHeight:view.h,axis:'x'}
+    const first=Math.floor(scroll/colWidth),last=Math.min(rows.length,Math.ceil((scroll+view.w)/colWidth))
+    const startButtons=this.buttons.length
+    c.save();c.beginPath();c.rect(view.x,view.y,view.w,view.h);c.clip()
+    for(let index=first;index<last;index++)drawCard(rows[index],view.x+index*colWidth-scroll,view.y,index)
+    c.restore()
+    for(const button of this.buttons.splice(startButtons)){
+      const left=Math.max(view.x,button.x),right=Math.min(view.x+view.w,button.x+button.w)
+      const top=Math.max(view.y,button.y),bottom=Math.min(view.y+view.h,button.y+button.h)
+      if(right>left&&bottom>top)this.buttons.push({...button,x:left,y:top,w:right-left,h:bottom-top})
+    }
+    if(max){
+      const barY=view.y+view.h-6
+      box(c,view.x,barY,view.w,5,C.line,2)
+      box(c,view.x+(view.w-thumbWidth)*scroll/max,barY,thumbWidth,5,C.olive,2)
     }
     return max>0
   }
@@ -762,7 +813,8 @@ export class Game {
           else collapsed.add(unit.id)
         }})
       }
-      text(c,unitName(unit),labelX+(hasChildren?20:0),y+21,depth?17:20,C.ink,700)
+      const nameX=labelX+(hasChildren?20:0)
+      text(c,unitName(unit),nameX,y+21,depth?17:20,C.ink,700,'left',570-nameX)
       text(c,`${number(unit.troops)} 人`,580,y+12,16,C.olive,600)
       drawLoadoutBadge(c,unit,580,y+31)
       text(c,status,728,y+21,14,ready?C.muted:C.gold,500)
@@ -783,6 +835,13 @@ export class Game {
     for(const key of ['damageMultiplier','intervalMultiplier','speedMultiplier'])this.battle[key]=status[key]
   }
   updateBattle(dt){
+    if(this.battle.encounterId){
+      const e=this.save.encounters.find(e=>e.id===this.battle.encounterId)
+      if(!e){this.leaveEncounter();return}
+      const report=stepEncounter(this.save,e,dt,true)
+      if(report)this.leaveEncounter(report)
+      this.dirty=true;return
+    }
     this.syncBattleReadiness()
     const ammoBefore=this.battle.ammoSpent
     this.battle.update(dt)
@@ -910,9 +969,9 @@ export class Game {
     const c=this.ctx;c.setTransform(1,0,0,1,0,0);box(c,0,0,this.canvas.width,this.canvas.height,'#18231e');c.setTransform(this.dpr*this.scale,0,0,this.dpr*this.scale,this.ox*this.dpr,this.oy*this.dpr)
     const {x,w}=this.mapView
     c.save();c.beginPath();c.rect(x,0,w,810);c.clip()
-    this.buttons=[]
-    if(this.scene==='lobby')this.drawLobby();else if(this.scene==='world-map')this.drawWorldMap();else this.drawBattle()
-    if(this.modal){this.buttons=[];box(c,x,0,w,810,'rgba(5,16,16,.73)');this.drawModal()}
+    this.buttons=[];this.rosterScroll=null
+    if(this.scene==='lobby')this.drawLobby();else if(this.scene==='world-map')this.drawWorldMap();else if(this.scene==='city-defense')this.drawCityDefense();else this.drawBattle()
+    if(this.modal){this.buttons=[];this.rosterScroll=null;box(c,x,0,w,810,'rgba(5,16,16,.73)');this.drawModal()}
     if(this.paused){
       this.buttons=[]
       box(c,x,0,w,810,'rgba(12,20,16,.86)')
@@ -954,7 +1013,7 @@ export class Game {
   }
   openVillage(id){
     if(!isVillage(id))return
-    if(!villageControlled(this.save,id)){this.openVillageStation(id,true);return}
+    if(!villageControlled(this.save,id)){this.openRegion(villageRegionId(id));return}
     this.mapSelected=id;this.villageId=id;this.localVillage=id;this.villageStationFromMap=false;this.open('village')
   }
   openVillageStation(id,fromMap=false){
@@ -975,15 +1034,14 @@ export class Game {
     const site=mapRegion(id);if(!site)return
     // 已占领的外围村庄直接进入完整的村庄管理。
     if(site.villageId&&regionOwner(this.save,id)==='player'){this.openWorldMap();this.openVillage(site.villageId);return}
-    this.openWorldMap();this.mapSelected=id;this.regionId=id;this.regionPage=0;this.modal='region';this.dirty=true
+    this.openWorldMap();this.mapSelected=id;this.regionId=id;this.regionScroll=0;this.modal='region';this.dirty=true
   }
   openRegionDeployment(id){
     if(!mapRegion(id))return
     this.regionId=id;this.mapSelected=id;this.openCampaignDeployment(1);this.deploymentRegionId=id
   }
   openRegionAction(id){
-    if(!regionEnemyTroops(this.save,id)&&(regionLocalUnits(this.save,id).length||armorySiteIds(this.save).includes(id)))this.openRegion(id)
-    else this.openRegionDeployment(id)
+    this.openRegion(id)
   }
   dispatchRegion(id,ids){
     if(this.scene==='battle'&&this.battle&&!this.battle.done){this.notify('请先结束当前战斗，再派遣新的部队');return}
@@ -991,39 +1049,84 @@ export class Game {
     if(!result.ok){this.notify(result.message);return}
     this.persist();this.openWorldMap();this.notify(result.message)
   }
-  openGarrisonTransfer(unitId,originId){
+  openTransferPicker(originId,selected=[]){
+    if(!mapRegion(originId))return
+    this.transferOriginId=originId;this.transferSelected=[...selected]
+    this.transferScroll=0;this.transferCollapsed=new Set();this.transferTier='all'
+    this.open('transfer-picker')
+  }
+  drawTransferPicker(){
+    const c=this.ctx,s=this.save,id=this.transferOriginId,origin=mapRegion(id)
+    const local=transferUnitsAt(s,id),tierOf=deploymentTiers(s)
+    const rows=lineageRows(local).map(({unit,depth})=>{
+      const activity=formationActivity(s,unit.id,true)
+      const status=activity?activityLabel(activity)+' · 暂不可转移':garrisonSite(s,unit.id)===id?(isBaseGarrison(s,unit.id)?'总部驻守':'驻防中'):'本地待命'
+      return {unit,depth,tier:tierOf(unit),status,ready:!activity}
+    })
+    const {ids,total}=dispatchSelection(rows,this.transferSelected)
+    this.transferSelected=ids
+    const available=filterDispatchRows(rows,this.transferTier).filter(r=>r.ready).map(r=>r.unit.id)
+    text(c,origin.name+' · 选择转移部队',312,275,22,C.ink,700)
+    if(available.length)this.button('transfer-all',851,258,138,38,this.transferTier==='all'?'全选可转移':'全选本级',()=>{
+      this.transferSelected=[...new Set([...ids,...available])]
+    },'active')
+    this.button('transfer-clear',1001,258,124,38,'清空选择',()=>{this.transferSelected=[]},'light')
+    this.drawDispatchList('transfer',rows,ids,total,'transfer-picker',unitId=>{
+      this.transferSelected=ids.includes(unitId)?ids.filter(k=>k!==unitId):[...ids,unitId]
+    },'可多选，分队单独勾选。执行任务中的部队留在原地。')
+    this.button('transfer-back',312,615,230,42,'返回驻地',()=>this.cancelGarrisonTransfer(),'light')
+    this.button('transfer-next',565,615,560,42,ids.length?'选择目的地 · '+ids.length+' 支 / '+number(total)+' 人':'请勾选要转移的部队',()=>{
+      if(!ids.length){this.notify('请先选择要转移的部队');return}
+      this.openGarrisonTransfer(ids,id)
+    },ids.length?'accent':'light')
+  }
+  openGarrisonTransfer(selection,originId){
     this.openWorldMap()
-    this.garrisonTransfer={unitId,originId};this.mapSelected=originId
+    this.garrisonTransfer={unitIds:Array.isArray(selection)?[...selection]:[selection],originId}
+    this.mapSelected=originId
   }
   selectGarrisonTransferTarget(id){
     id=mapVillage(id)?.regionId??id
     if(id===this.garrisonTransfer.originId||!mapRegion(id)){this.notify('请选择另一处村庄或据点');return}
-    this.garrisonTransfer.targetId=id;this.mapSelected=id;this.open('garrison-transfer')
+    this.garrisonTransfer.targetId=id;this.mapSelected=id;this.transferReviewScroll=0;this.open('garrison-transfer')
   }
   cancelGarrisonTransfer(){
-    const origin=mapRegion(this.garrisonTransfer.originId)
+    const origin=mapRegion(this.garrisonTransfer?.originId??this.transferOriginId)
     this.openWorldMap()
     if(origin.villageId)this.openVillage(origin.villageId)
     else this.openRegion(origin.id)
   }
   drawGarrisonTransfer(){
-    const c=this.ctx,s=this.save,{originId,targetId,unitId}=this.garrisonTransfer
-    const origin=mapRegion(originId),target=mapRegion(targetId),unit=regionUnits(s,originId).find(unit=>unit.id===unitId)
-    const enemies=regionEnemyTroops(s,targetId)
-    text(c,`${origin.name} → ${target.name}`,312,318,30,C.ink,700)
-    text(c,unit?`${unitName(unit)} · ${number(unit.troops)} 人`:'部队已离开原驻地',312,370,20,unit?C.olive:C.gold,600)
-    if(unit)drawLoadoutBadge(c,unit,665,370)
-    text(c,enemies?`敌军驻防 ${number(enemies)} 人 · 抵达后准备交战，胜利后驻防。`:'部队将从原驻地沿道路出发，抵达后开始驻防。',312,424,17,enemies?C.gold:C.muted)
-    this.button('transfer-reselect',312,615,220,42,'重新选地点',()=>{this.modal=null},'light')
-    this.button('transfer-confirm',827,615,298,42,'确认转移',()=>{
-      const result=startGarrisonTransfer(s,unitId,originId,targetId)
+    const c=this.ctx,s=this.save,{originId,targetId,unitIds}=this.garrisonTransfer
+    const origin=mapRegion(originId),target=mapRegion(targetId),enemies=regionEnemyTroops(s,targetId)
+    const local=transferUnitsAt(s,originId),units=unitIds.map(id=>local.find(u=>u.id===id))
+    const valid=units.every(u=>u&&!formationActivity(s,u.id,true))
+    const total=units.reduce((n,u)=>n+(u?.troops||0),0)
+    title(c,origin.name+' → '+target.name,312,281,27)
+    text(c,valid?'共 '+units.length+' 支 · '+number(total)+' 人':'名单已变化，请重选部队',1125,281,19,valid?C.olive:C.red,700,'right')
+    text(c,enemies?'敌军驻防 '+number(enemies)+' 人 · 抵达后交战，胜利后驻防。':'所选部队沿道路一同出发，抵达后开始驻防。',312,325,17,enemies?C.gold:C.muted)
+    this.drawScrollableRoster({source:'garrison-transfer',key:'transferReviewScroll',view:{x:312,y:355,w:813,h:235},rows:units,rowHeight:48,cardHeight:42},(unit,y,right,i)=>{
+      const unavailable=!unit||formationActivity(s,unit.id,true)
+      box(c,312,y,right-312,42,C.raised,2,C.line)
+      text(c,(i+1)+'.  '+(unit?unitName(unit):'已离开原驻地'),327,y+21,18,C.ink,700,'left',300)
+      if(unit){
+        text(c,number(unit.troops)+' 人',645,y+21,17,C.olive,600)
+        drawLoadoutBadge(c,unit,812,y+21)
+      }
+      text(c,unavailable?'不可转移':'可出发',right-15,y+21,15,unavailable?C.red:C.muted,600,'right')
+    })
+    this.button('transfer-edit',312,615,218,42,'重选部队',()=>this.openTransferPicker(originId,unitIds),'light')
+    this.button('transfer-reselect',545,615,220,42,'重新选地点',()=>{this.modal=null},'light')
+    this.button('transfer-confirm',780,615,345,42,'确认转移 · '+units.length+' 支',()=>{
+      const result=startGarrisonTransfer(s,unitIds,originId,targetId)
       if(!result.ok){this.notify(result.message);return}
       this.persist();this.openWorldMap();this.notify(result.message)
-    },'accent')
+    },valid?'accent':'light')
   }
   openMarchControl(orderId){
     const order=(this.save.marchingOrders||[]).find(item=>item.id===orderId)
     if(!order)return
+    if(order.encounterId||order.supportId){this.openEncounter(order.encounterId||order.supportId);return}
     this.marchControlOrderId=orderId
     this.open('march-control')
   }
@@ -1081,15 +1184,15 @@ export class Game {
       :info.alreadyReturning?`原驻地：${info.originName} · 部队已在返程途中`
       :`原驻地：${info.originName}${info.originStationed?'（返回后恢复驻防）':'（返回后待命）'}`
     text(c,originHint,312,358,15,info.fallbackToBase?C.gold:C.muted)
-    units.slice(0,3).forEach((unit,i)=>{
-      const y=386+i*50
-      box(c,312,y,813,42,C.raised,2,C.line)
+    const scrollable=this.drawScrollableRoster({source:'march-control',key:'marchControlScroll',view:{x:312,y:386,w:813,h:146},rows:units,rowHeight:48,cardHeight:42},(unit,y,right,i)=>{
+      box(c,312,y,right-312,42,C.raised,2,C.line)
       text(c,unitName(unit),328,y+21,19,C.ink,700)
       text(c,`${number(unit.troops)} 人`,548,y+21,16,C.olive,600)
       drawLoadoutBadge(c,unit,650,y+21)
-      text(c,i===0?'先头部队':'纵队跟随',1106,y+21,13,C.muted,500,'right')
+      text(c,i===0?'先头部队':'纵队跟随',right-12,y+21,13,C.muted,500,'right')
     })
-    text(c,`行军编队：共 ${units.length} 支 · 总兵力 ${number(totalTroops)} 人${units.length>3?`（另有 ${units.length-3} 支跟随中）`:''}`,312,554,15,C.muted)
+    text(c,`行军编队：共 ${units.length} 支 · 总兵力 ${number(totalTroops)} 人`,312,554,15,C.muted)
+    if(scrollable&&order.status!=='awaiting-battle')text(c,'上下滑动查看全部纵队',1125,554,13,C.muted,500,'right')
     if(order.status==='awaiting-battle'){
       this.button('march-control-attack',905,536,220,36,'查看交战时机',()=>{
         this.marchAttackRegionId=marchRegionId(order);this.open('march-attack')
@@ -1137,9 +1240,10 @@ export class Game {
     }
     if(!assignFormations(this.save,ids,'battle')){this.notify('所选部队已被占用');return false}
     const site=mapRegion(id)||mapLocation(id)
-    this.battle=new CampaignBattle(1,result.units,regionRecord(this.save,id).enemies,this.save,'region:'+id,site?.type||null)
+    const weather=pickBattleWeather('region:'+id+':'+Math.floor((this.save.elapsed||0)/180))
+    this.battle=new CampaignBattle(1,result.units,regionRecord(this.save,id).enemies,this.save,'region:'+id,site?.type||null,weather)
     this.battle.regionId=id;this.battle.regionName=site.name;this.battle.regionDeployedIds=[...ids]
-    this.scene='battle';this.modal=null;this.result=null;this.battleRosterPage=0;this.pressed=false;this.syncBattleReadiness();updateMusic(this.scene);this.dirty=true
+    this.scene='battle';this.modal=null;this.result=null;this.battleRosterScroll=0;this.pressed=false;this.syncBattleReadiness();updateMusic(this.scene);this.dirty=true
     return true
   }
   openRaid(id){
@@ -1166,29 +1270,188 @@ export class Game {
     const checkpoint=raidInterception(this.save,deployment.alert)
     if(checkpoint){this.notify(`敌军将先经过${checkpoint.name}，抵达后可在那里接管战斗`);return}
     if(!assignRaidDefenders(this.save,deployment)){this.notify('驻军状态已变化，请重新查看警报');return}
-    this.battle=makeRaidBattle(deployment,this.save)
-    this.scene='battle';this.modal=null;this.result=null;this.battleRosterPage=0;this.pressed=false;this.syncBattleReadiness()
+    this.battle=makeRaidBattle(deployment,this.save,pickBattleWeather('raid:'+deployment.alert.id+':'+deployment.site.id))
+    this.scene='battle';this.modal=null;this.result=null;this.battleRosterScroll=0;this.pressed=false;this.syncBattleReadiness()
     this.persist()
     updateMusic(this.scene)
     this.dirty=true
   }
-  drawRaidAlerts(){
-    const c=this.ctx,alerts=this.save.raidAlerts,reports=this.save.raidReports,expanded=this.raidPanelOpen!==false
-    const entries=[...alerts,...reports]
-    const threat=enemyAlertStatus(this.save)
-    const left=24,top=266,width=238,headerH=42
-    const border=alerts.length?C.red:reports.length?C.gold:C.line
-    const countLabel=alerts.length&&reports.length?`${alerts.length} / 战报${reports.length}`:alerts.length?String(alerts.length):reports.length?`战报 ${reports.length}`:'0'
-    if(!expanded){
-      this.raidPanelBounds={x:left,y:top,w:width,h:headerH}
-      this.raidListScroll=null
-      box(c,left,top,width,headerH,'#19251ef0',2,border)
-      text(c,'驻地警报',39,top+21,17,C.ink,700)
-      text(c,countLabel,left+width-34,top+21,14,alerts.length?C.red:reports.length?C.gold:C.muted,600,'right')
-      text(c,'▾',left+width-17,top+21,16,C.gold,700,'center')
-      this.buttons.push({id:'raid-alert-toggle',x:left,y:top,w:width,h:headerH,fn:()=>{this.raidPanelOpen=true}})
+  openEncounter(id,report=null){
+    const entry=report||this.save.encounters.find(e=>e.id===id)||this.save.encounterReports.find(e=>e.id===id)
+    if(!entry)return
+    this.encounterId=id;this.encounterReport=entry.outcome?entry:null
+    this.supportScroll=0;this.supportCache=null
+    this.marchReroute=null
+    focusCamera(this.mapCamera,entry)
+    this.open('encounter')
+    this.dirty=true
+  }
+  commandEncounter(e){
+    if(!this.save.encounters.includes(e)||this.scene==='battle')return
+    this.battle=encounterBattle(this.save,e)
+    this.scene='battle';this.modal=null;this.result=null;this.battleRosterScroll=0;this.pressed=false
+    this.syncBattleReadiness();this.persist();updateMusic('battle');this.dirty=true
+  }
+  leaveEncounter(report=null){
+    const id=this.battle.encounterId
+    this.battle=null;this.pressed=false;this.openWorldMap();this.persist()
+    if(!this.choosingBase&&report)this.openEncounter(id,report)
+    else if(!report)this.notify('部队已交由自动指挥')
+  }
+  drawEncounterMarkers(){
+    const c=this.ctx,v=this.mapView
+    for(const e of this.save.encounters){
+      const {x,y}=mapToScreen(this.mapCamera,e)
+      if(x<v.x-72||x>v.x+v.w+72||y<v.y-58||y>v.y+v.h+28)continue
+      const {friendly,hostile}=encounterStrength(this.save,e)
+      const pulse=encounterBattle(this.save,e).time%1
+      c.save()
+      c.globalAlpha=1-pulse;c.lineWidth=2;c.strokeStyle='#f3b959'
+      c.beginPath();c.arc(x,y,20+pulse*20,0,Math.PI*2);c.stroke();c.restore()
+      circle(c,x,y,20,C.gold);circle(c,x,y,18,'#1c2825')
+      for(const sign of [-1,1]){
+        const color=sign===1?'#ff8566':'#87c6ff'
+        line(c,x-sign*10,y+10,x+sign*10,y-10,color,3)
+        line(c,x-sign*10,y+2,x-sign*2,y+10,color,2)
+      }
+      box(c,x-70,y+21,140,26,'#101d1bf5',4,'#a88349')
+      text(c,number(friendly),x-12,y+34,14,'#ff987c',700,'right',53)
+      text(c,'对',x,y+34,12,C.gold,600,'center')
+      text(c,number(hostile),x+12,y+34,14,'#92c8ff',700,'left',53)
+      this.buttons.push({id:'map-raid-road-'+e.id,x:x-70,y:y-22,w:140,h:70,fn:()=>this.openEncounter(e.id)})
+    }
+  }
+  drawEncounter(){
+    const c=this.ctx,s=this.save,e=s.encounters.find(e=>e.id===this.encounterId)
+    const r=this.encounterReport||s.encounterReports.find(r=>r.id===this.encounterId)
+    if(!e||this.encounterReport){
+      if(r){
+        this.encounterReport=r
+        title(c,r.place+' · '+r.outcome,312,286,27)
+        text(c,(r.roadPlace||r.place)+'    ·    '+(r.mapLabel||'行军遭遇战')+(r.envName?`（${r.envName}）`:''),312,324,16,C.muted,500,'left',810)
+        text(c,'我方出战 '+number(r.deployed)+' 人    伤亡 '+number(r.lostTroops)+' 人',312,366,21,C.ink,700)
+        text(c,'来敌 '+number(r.force)+' 人    歼敌 '+number(r.kills)+' 人    余敌 '+number(r.remaining)+' 人',312,404,19,'#9dc7ff',600)
+        text(c,'金币 +'+r.coins+'   '+(capturedSuppliesLabel(r)||'本次无缴获'),312,456,18,C.gold,600,'left',810)
+        const recovered=weaponSupplyLabels(r.recoveredWeapons).join(' · ')
+        if(recovered)text(c,'打扫战场 · 回收 '+recovered,312,490,17,C.olive,600,'left',810)
+        const summary=r.outcome==='敌军撤退'
+          ?`敌军残部已撤回${r.enemyRetreatTo||'原出发据点'}，我方幸存部队继续执行原行军命令。`
+          :r.win?'幸存部队继续执行原行军命令，沿途遭遇战不改变周边据点归属。'
+          :r.retreatTo?`幸存部队正撤往${r.retreatTo}，敌军残部继续前进。`
+          :r.remaining?'敌军残部继续执行原行军任务。'
+          :'双方均已全军覆没，遭遇战结束。'
+        text(c,summary,312,544,17,C.muted,500,'left',810)
+      }else text(c,'这场遭遇战已结束。',312,342,22,C.ink)
+      this.button('road-back',312,602,240,48,'返回大地图',()=>{this.modal=null},'light')
+      if(r&&s.encounterReports.some(item=>item.id===r.id)){
+        this.button('road-report-delete',876,602,248,48,'清除此条战报',()=>{
+          removeEncounterReport(s,r.id);this.encounterReport=null;this.modal=null;this.persist();this.notify('已清除该条战报')
+        },'dark')
+      }
       return
     }
+    if(this.modal==='road-support'){this.drawSupport(e);return}
+    const b=encounterBattle(s,e)
+    const {friendly,hostile,friendlyArmed,hostileArmed,friendlyNames,hostileNames,pending}=encounterStrength(s,e)
+    const haven=safeHaven(s,e)
+    if(this.modal==='road-retreat'){
+      title(c,'撤出'+e.place+'？',312,304,26)
+      text(c,haven?'参战部队将撤往'+haven.name+'，在途援军恢复原任务。':'附近没有可供撤离的据点。',312,384,20,C.ink,600)
+      text(c,'伤亡和弹药消耗保留，敌军残部将继续行军。',312,429,18,C.muted)
+      this.button('road-cancel',312,582,384,55,'继续应战',()=>this.open('encounter'),'light')
+      if(haven)this.button('road-withdraw',720,582,404,55,'确认撤退',()=>{
+        const report=finishEncounter(s,e,true)
+        if(report){this.persist();this.openEncounter(e.id,report)}
+      },'accent')
+      return
+    }
+    const mapLabel=e.mapLabel||encounterEnvironments[e.terrain]?.mapLabel||'行军遭遇战'
+    const envName=e.envName||encounterEnvironments[e.terrain]?.envName||'野外道路'
+    title(c,mapLabel+' · '+encounterLabels[e.direction],312,276,25)
+    text(c,'自动应战中  ·  '+Math.floor(b.time)+' 秒',1125,276,16,C.gold,600,'right')
+    box(c,312,304,813,42,C.raised,3,C.line)
+    text(c,'交战位置  '+(e.roadPlace||e.place),326,325,15,C.ink,600,'left',356)
+    text(c,'战场环境  '+envName,696,325,15,C.olive,600,'left',216)
+    text(c,'当前天气  '+b.weather.name,1111,325,15,C.gold,600,'right',190)
+    const forceCard=(x,label,names,n,total,armed,extra,color)=>{
+      box(c,x,358,396,142,C.raised,3,C.line)
+      text(c,label,x+18,380,15,color,700)
+      text(c,names,x+18,408,16,C.ink,700,'left',360)
+      text(c,number(n)+' 人',x+18,443,25,C.ink,700)
+      text(c,'初始 '+number(total)+' 人',x+148,445,14,C.muted,500)
+      text(c,'配枪 '+number(armed)+' 把'+(extra?'   ·   '+extra:''),x+18,478,15,C.muted,500,'left',360)
+    }
+    forceCard(312,'我方部队',friendlyNames.join('、')||'等待后队抵达',friendly,b.maxHp,friendlyArmed,pending?`${pending}支在途`:'','#ff987c')
+    forceCard(730,'敌方部队',hostileNames.join('、')||'敌军纵队',hostile,e.force,hostileArmed,`${mapRegion(e.originId)?.name||''} → ${raidSite(e.siteId)?.name||''}`,'#92c8ff')
+    text(c,'当前状态  自动应战中    ·    已耗子弹 '+number(b.ammoSpent)+' 发    ·    '+(pending?'后队及援军 '+pending+' 支在途':'暂无在途援军'),312,526,16,C.ink,600)
+    text(c,'胜利后缴获物资并继续原行军任务，沿途交战不会改变周边据点归属。',312,556,15,C.muted)
+    this.button('road-command',312,596,204,50,'亲自指挥',()=>this.commandEncounter(e),'accent')
+    this.button('road-auto',528,596,196,50,'继续自动战斗',()=>{this.modal=null},'light')
+    this.button('road-support',736,596,190,50,'请求增援',()=>{this.supportCache=null;this.open('road-support')},'active')
+    this.button('road-retreat',938,596,187,50,'下令撤退',()=>this.open('road-retreat'),'light')
+  }
+  drawSupport(e){
+    const s=this.save,c=this.ctx,now=Date.now()
+    if(!this.supportCache||now-this.supportCache.at>1000)this.supportCache={at:now,choices:supportOptions(s,e)}
+    const choices=this.supportCache.choices
+    text(c,e.place+' · 选择一支部队增援',312,277,22,C.ink,700)
+    text(c,'按到达时间排列 · 战后返回原驻地或继续原行军任务',312,314,16,C.muted)
+    if(!choices.length)text(c,'暂无可调派的驻军或行军部队',312,388,20,C.gold)
+    const scrollable=this.drawScrollableRoster({source:'road-support',key:'supportScroll',view:{x:312,y:341,w:813,h:248},rows:choices,rowHeight:49,cardHeight:43},(o,y,right)=>{
+      box(c,312,y,right-312,43,C.raised,3,C.line)
+      text(c,o.name,326,y+22,17,C.ink,700,'left',170)
+      text(c,number(o.troops)+' 人',507,y+22,16,C.olive,700)
+      text(c,o.source,634,y+22,15,C.muted,500,'left',220)
+      text(c,'约 '+o.seconds+' 秒',right-238,y+22,16,C.gold,600)
+      this.button('aid-'+o.key,right-122,y+4,116,35,'增援',()=>{
+        if(sendSupport(s,e,o.key)){this.persist();this.notify(o.name+'正赶往'+e.place)}
+        else this.notify('部队状态已变化，请重新选择')
+        this.open('encounter');this.supportCache=null
+      },'accent')
+    })
+    this.button('road-detail',312,605,210,42,'返回战况',()=>this.open('encounter'),'light')
+    if(scrollable)text(c,'上下滑动查看更多可调部队',1125,626,14,C.muted,500,'right')
+  }
+  drawRaidAlerts(){
+    const c=this.ctx,s=this.save,expanded=this.raidPanelOpen===true
+    const liveItems=[
+      ...s.encounters.map(entry=>({kind:'encounter',entry})),
+      ...s.raidAlerts.filter(a=>!a.encounterId).map(entry=>({kind:'raid',entry})),
+      ...[s.enemyReinforcement,s.enemyOccupation].filter(o=>o&&!o.encounterId&&raidApproaching(o)).map(entry=>({kind:'enemy-move',entry})),
+      ...(s.marchingOrders||[]).filter(o=>!o.encounterId&&!o.supportId&&!o.retreat&&marchRegionId(o)&&regionEnemyTroops(s,marchRegionId(o))>0).map(entry=>({kind:'region-attack',entry})),
+    ]
+    const reports=[
+      ...s.encounterReports.map(entry=>({kind:'encounter-report',entry})),
+      ...s.raidReports.map(entry=>({kind:'raid-report',entry})),
+    ]
+    const entries=[...liveItems,...reports]
+    const urgentCount=s.encounters.length+s.raidAlerts.filter(a=>!a.encounterId).length
+    const alertsCount=liveItems.length
+    const threat=enemyAlertStatus(s)
+    const edgeX=this.mapView.x,top=266
+    const border=urgentCount?C.red:alertsCount||reports.length?C.gold:C.line
+    const countLabel=alertsCount&&reports.length?`${alertsCount} / 战报${reports.length}`:alertsCount?String(alertsCount):reports.length?`战报 ${reports.length}`:'0'
+    if(!expanded){
+      const tabW=44,tabH=alertsCount||reports.length?102:82
+      this.raidPanelBounds={x:edgeX,y:top,w:tabW,h:tabH}
+      this.raidListScroll=null
+      box(c,edgeX-2,top,tabW+2,tabH,'#19251ef2',6,border)
+      if(urgentCount)box(c,edgeX,top+5,3,tabH-10,C.red,1)
+      else if(alertsCount||reports.length)box(c,edgeX,top+5,3,tabH-10,C.gold,1)
+      const cx=edgeX+tabW/2
+      text(c,'›',cx,top+16,18,urgentCount?C.red:C.gold,700,'center')
+      text(c,'战',cx,top+39,15,C.ink,700,'center')
+      text(c,'况',cx,top+58,15,C.ink,700,'center')
+      if(alertsCount||reports.length){
+        const badgeColor=urgentCount?C.red:'#9d7933'
+        const badgeCount=alertsCount||reports.length
+        box(c,cx-14,top+73,28,19,badgeColor,4)
+        text(c,String(badgeCount),cx,top+83,12,'#fff7e2',700,'center')
+      }
+      this.buttons.push({id:'raid-alert-toggle',x:edgeX,y:top,w:tabW,h:tabH,fn:()=>{this.raidPanelOpen=true}})
+      return
+    }
+    const left=edgeX+12,width=238,headerH=42
     const rowH=62,cardH=54,listTop=top+46
     const contentH=entries.length?entries.length*rowH-4:32
     const listH=entries.length?Math.min(248,contentH):32
@@ -1199,32 +1462,82 @@ export class Game {
     const footerH=26
     const totalH=headerH+4+listH+6+clearBarH+footerH
     this.raidPanelBounds={x:left,y:top,w:width,h:totalH}
-    box(c,left,top,width,totalH,'#19251ef0',2,border)
-    // 下拉菜单头部：点击展开或收起
-    text(c,'驻地警报',39,top+21,17,C.ink,700)
-    text(c,countLabel,left+width-34,top+21,14,alerts.length?C.red:reports.length?C.gold:C.muted,600,'right')
-    text(c,'▴',left+width-17,top+21,16,C.gold,700,'center')
+    box(c,left,top,width,totalH,'#19251ef0',4,border)
+    // 顶部栏：点击收起并隐藏到左侧边缘按钮
+    text(c,'战况播报',left+14,top+21,17,C.ink,700)
+    text(c,countLabel,left+width-56,top+21,13,urgentCount?C.red:alertsCount||reports.length?C.gold:C.muted,600,'right')
+    box(c,left+width-48,top+9,40,24,'#22332b',4,C.line)
+    text(c,'‹ 藏',left+width-28,top+21,12,C.gold,700,'center')
     this.buttons.push({id:'raid-alert-toggle',x:left,y:top,w:width,h:headerH,fn:()=>{this.raidPanelOpen=false}})
-    line(c,33,top+headerH,253,top+headerH,C.line)
+    line(c,left+9,top+headerH,left+width-9,top+headerH,C.line)
     if(!entries.length){
       this.raidListScroll=null
-      text(c,'当前没有敌袭',39,listTop+16,14,C.muted)
+      text(c,'当前没有战况',left+15,listTop+16,14,C.muted)
     }else{
-      const cardW=maxScroll>0?212:220
+      const cardX=left+9,cardW=maxScroll>0?212:220
       const listView={x:left+6,y:listTop-2,w:width-12,h:listH+4}
       this.raidListScroll=maxScroll>0?{view:{x:left,y:listTop-2,w:width,h:listH+4},max:maxScroll}:null
       c.save();c.beginPath();c.rect(listView.x,listView.y,listView.w,listView.h);c.clip()
-      entries.forEach((entry,i)=>{
+      entries.forEach((item,i)=>{
         const y=listTop+i*rowH-scroll
         if(y+cardH<listView.y||y>listView.y+listView.h)return
-        const site=raidSite(entry.siteId),outcome=raidReportStatus(entry),origin=raidOrigin(entry),origins=raidOrigins(entry)
-        box(c,33,y,cardW,cardH,C.raised,2,outcome?C.line:C.red)
-        text(c,site.name,44,y+17,16,C.ink,700)
-        const label=outcome||(raidSite(entry.interceptedTargetId)?`拦截来敌 ${entry.force} 人`:origins.length>1?`${origins.length}处联军 · 来敌 ${entry.force} 人`:origin?`${origin.name} · 来敌 ${entry.force} 人`:`来敌 ${entry.force} 人`)
-        text(c,label,44,y+39,13,outcome?C.muted:C.red,600)
-        text(c,outcome?'战报 ›':raidApproaching(entry)?'行军中 ›':'交战中 ›',33+cardW-10,y+17,13,outcome?C.gold:C.olive,600,'right')
         const topY=Math.max(y,listView.y),botY=Math.min(y+cardH,listView.y+listView.h)
-        if(botY>topY)this.buttons.push({id:'raid-alert-'+entry.id,x:33,y:topY,w:cardW,h:botY-topY,fn:()=>this.openRaid(entry.id)})
+        const {kind,entry}=item
+        if(kind==='encounter'){
+          const n=encounterStrength(s,entry)
+          const lead=n.friendlyNames[0]||'我方'
+          box(c,cardX,y,cardW,cardH,'#332d20',2,C.gold)
+          text(c,'⚔ 行军遭遇战',cardX+10,y+17,15,C.gold,700,'left',140)
+          text(c,'指挥 ›',cardX+cardW-9,y+17,13,C.gold,700,'right')
+          text(c,`${lead} ${number(n.friendly)}人 VS 敌${number(n.hostile)}人`,cardX+10,y+39,12,C.ink,600,'left',cardW-18)
+          if(botY>topY)this.buttons.push({id:'raid-alert-road-'+entry.id,x:cardX,y:topY,w:cardW,h:botY-topY,fn:()=>this.openEncounter(entry.id)})
+          return
+        }
+        if(kind==='encounter-report'){
+          box(c,cardX,y,cardW,cardH,C.raised,2,C.line)
+          text(c,entry.place,cardX+10,y+17,15,C.ink,700,'left',142)
+          text(c,'战报 ›',cardX+cardW-9,y+17,13,C.gold,700,'right')
+          text(c,entry.outcome+' · 伤亡 '+number(entry.lostTroops)+' 人',cardX+10,y+39,12,C.muted,600,'left',cardW-18)
+          if(botY>topY)this.buttons.push({id:'raid-alert-road-'+entry.id,x:cardX,y:topY,w:cardW,h:botY-topY,fn:()=>this.openEncounter(entry.id,entry)})
+          return
+        }
+        if(kind==='enemy-move'){
+          const target=raidSite(entry.siteId)
+          const titleText=entry.reinforcement?`➜ 敌军增援${target.name}`:`➜ 敌军进驻${target.name}`
+          box(c,cardX,y,cardW,cardH,'#1a2b34',2,'#5e9fd6')
+          text(c,titleText,cardX+10,y+17,14,'#a8d7ff',700,'left',150)
+          text(c,'定位 ›',cardX+cardW-9,y+17,13,'#92c8ff',700,'right')
+          text(c,`发现敌军 ${number(entry.force)} 人 · ${raidOrigin(entry)?.name||'敌据点'}出发`,cardX+10,y+39,12,C.muted,600,'left',cardW-18)
+          if(botY>topY)this.buttons.push({id:'raid-alert-move-'+entry.id,x:cardX,y:topY,w:cardW,h:botY-topY,fn:()=>{
+            const pos=raidMarches(entry)[0]?.position||target
+            focusCamera(this.mapCamera,pos);this.dirty=true
+            this.notify(`${raidOrigin(entry)?.name||'敌军'}正派兵 ${number(entry.force)} 人${entry.reinforcement?'增援':'进驻'}${target.name}`)
+          }})
+          return
+        }
+        if(kind==='region-attack'){
+          const regionId=marchRegionId(entry),target=mapRegion(regionId)
+          const names=entry.unitIds.map(id=>s.formations.find(u=>u.id===id)).filter(Boolean).map(unitName)
+          const squad=names[0]?`${names[0]}${names.length>1?'等':''}`:'我方部队'
+          box(c,cardX,y,cardW,cardH,'#213127',2,C.olive)
+          text(c,`⚔ ${target.name}争夺战`,cardX+10,y+17,15,C.ink,700,'left',150)
+          text(c,'查看 ›',cardX+cardW-9,y+17,13,C.olive,700,'right')
+          text(c,`${squad}${entry.status==='awaiting-battle'?'已抵待战':'正在进攻'}`,cardX+10,y+39,12,C.muted,600,'left',cardW-18)
+          if(botY>topY)this.buttons.push({id:'raid-alert-attack-'+entry.id,x:cardX,y:topY,w:cardW,h:botY-topY,fn:()=>{
+            focusCamera(this.mapCamera,target);this.mapSelected=target.id
+            if(entry.status==='awaiting-battle')this.openRegionAction(target.id)
+            else this.openRegion(target.id)
+          }})
+          return
+        }
+        const site=raidSite(entry.siteId),outcome=kind==='raid-report'?raidReportStatus(entry):null,origin=raidOrigin(entry),origins=raidOrigins(entry)
+        box(c,cardX,y,cardW,cardH,C.raised,2,outcome?C.line:C.red)
+        text(c,outcome?site.name:`⚠ ${site.name}遭袭`,cardX+10,y+17,15,C.ink,700,'left',146)
+        const defenders=!outcome?raidDefenders(s,site).reduce((n,u)=>n+u.troops,0):0
+        const label=outcome||(raidSite(entry.interceptedTargetId)?`拦截来敌 ${entry.force} 人`:origins.length>1?`${origins.length}处联军 · 来敌 ${entry.force} 人`:defenders?`驻军 ${defenders}人 · 来敌 ${entry.force}人`:origin?`${origin.name} · 来敌 ${entry.force}人`:`来敌 ${entry.force} 人`)
+        text(c,label,cardX+10,y+39,12,outcome?C.muted:C.red,600,'left',cardW-18)
+        text(c,outcome?'战报 ›':raidApproaching(entry)?'行军中 ›':'指挥 ›',cardX+cardW-9,y+17,13,outcome?C.gold:C.olive,600,'right')
+        if(botY>topY)this.buttons.push({id:'raid-alert-'+entry.id,x:cardX,y:topY,w:cardW,h:botY-topY,fn:()=>this.openRaid(entry.id)})
       })
       c.restore()
       if(maxScroll>0){
@@ -1238,14 +1551,15 @@ export class Game {
     let footerY=listTop+listH+6
     if(reports.length){
       this.button('raid-alert-clear',left+9,footerY,width-18,30,`清除全部战报 (${reports.length})`,()=>{
-        if(clearRaidReports(this.save)){this.raidAlertScroll=0;this.persist();this.notify('已清除全部战报')}
+        const cleared=clearRaidReports(s)|clearEncounterReports(s)
+        if(cleared){this.raidAlertScroll=0;this.persist();this.notify('已清除全部战报')}
       },'dark')
       footerY+=clearBarH
     }
-    line(c,33,footerY,253,footerY,C.line)
+    line(c,left+9,footerY,left+width-9,footerY,C.line)
     const threatColor=threat.collapsed?C.olive:threat.level>=3?C.red:threat.level===2?C.gold:C.muted
     const threatText=threat.collapsed?'敌城已清 · 兵源断绝':`敌军态势 · ${threat.label}（${threat.enemyCities}城）`
-    text(c,threatText,39,footerY+14,12,threatColor,600)
+    text(c,threatText,left+15,footerY+14,12,threatColor,600)
   }
   drawRaidDetail(){
     const c=this.ctx,id=this.raidAlertId,info=raidDeployment(this.save,id)
@@ -1433,8 +1747,9 @@ export class Game {
     const c=this.ctx,view=this.mapView,picking=this.choosingBase||this.relocatingBase||this.relocatingArmory
     const interactive=!picking&&!this.garrisonTransfer&&!this.marchReroute
     for(const order of this.save.marchingOrders||[]){
+      if(order.encounterId)continue
       const positions=marchUnitPositions(order),lead=positions[0]||marchPosition(order),target=marchTarget(order,this.save)
-      const eta=Math.ceil((routeLength(order.route)-order.travelled)/(MARCH_SPEED*hungerStatus(this.save).speedMultiplier))
+      const eta=Math.ceil(((order.supportDistance??routeLength(order.route))-order.travelled)/(MARCH_SPEED*hungerStatus(this.save).speedMultiplier))
       const scale=mapMarkerScale(this.mapCamera)
       const isSelectedReroute=this.marchReroute?.orderId===order.id
       if(isSelectedReroute&&order.route?.length>=2){
@@ -1474,7 +1789,7 @@ export class Game {
       const label=mapToScreen(this.mapCamera,lead)
       c.save();c.translate(label.x,label.y);c.scale(scale,scale)
       const status=order.waitForAll?'抵达 · 等待集结':'抵达 · 等待交战'
-      const moveLabel=order.retreat?`撤退 → ${target.name} · ${eta}秒`:order.kind==='base'||order.kind==='recall'?`撤回 → ${target.name} · ${eta}秒`:`→ ${target.name} · ${eta}秒`
+      const moveLabel=order.supportId?'赶往遭遇战 · '+eta+'秒':order.retreat?`撤退 → ${target.name} · ${eta}秒`:order.kind==='base'||order.kind==='recall'?`撤回 → ${target.name} · ${eta}秒`:`→ ${target.name} · ${eta}秒`
       text(c,order.status==='awaiting-battle'?status:moveLabel,0,labelOffsetY,11,C.gold,600,'center');c.restore()
     }
     for(const task of farmTasks(this.save)){
@@ -1501,41 +1816,64 @@ export class Game {
     const options=gatheringOptions(site),tasks=Object.values(s.gatheringTasks[site.id]||{}),river=site.type==='river'
     icon(c,site.type,345,284,40,MAP_TERRAIN_STYLES[site.type].color)
     text(c,`${site.villageId?populationRule(site.villageId).name:REGION_KINDS[site.type]} · ${owner==='enemy'?'敌军控制':owner==='player'?'我方驻防':'暂无驻军'}`,385,277,23,owner==='enemy'?C.gold:C.olive,700)
-    text(c,enemy?`守军 ${enemy} 人 · ${regionRecord(s,site.id).enemies.length} 支部队`:`我方驻军 ${localUnits.length} 支 / ${localUnits.reduce((n,u)=>n+u.troops,0)} 人${standby?'（含待命 '+standby+' 支）':''}`,385,312,18,C.muted)
+    text(c,enemy?`${formationScaleLabel(enemy)}守军 · ${number(enemy)} 人 · ${regionRecord(s,site.id).enemies.length} 支部队`:`我方驻军 ${localUnits.length} 支 / ${localUnits.reduce((n,u)=>n+u.troops,0)} 人${standby?'（含待命 '+standby+' 支）':''}`,385,312,18,C.muted)
+    if(!enemy&&(localUnits.length||s.baseVillageId===site.id))this.button('region-transfer',895,256,230,39,'转移驻地',()=>this.openTransferPicker(site.id),'accent')
     if(site.type==='city')text(c,`城内人口 ${number(villagePopulation(s,site.id))} 人`,1125,312,17,C.muted,600,'right')
+    else if(site.villageId)text(c,`村民 ${number(villagePopulation(s,site.villageId))} 人`,1125,312,17,C.muted,600,'right')
     text(c,enemy?(reinforcement?`敌军 ${number(reinforcement.force)} 人正从${raidOrigin(reinforcement).name}驰援此地，可沿途截击或趁援兵未到抢先攻占。`:'选择部队进攻，击败全部守军后占领该地区。'):occupation?`敌军 ${number(occupation.force)} 人从${raidOrigin(occupation).name}出发，正前往本据点。`:river?'驻军可捕鱼，鲜鱼自动入库，可送灶房加工。':options.length>1?'可派不同驻军同时采集木头和干草，成果自动入库。':options.length?'驻军可采集矿石，成果自动入库。':'可派空闲编制进驻，占领后部队留在此处防守。',312,358,17,C.ink)
     if(!enemy&&options.length&&(localUnits.length||tasks.length))this.button('region-gather',895,337,230,39,river?(tasks.length?'查看捕鱼':'安排捕鱼'):tasks.length?`查看采集 · ${tasks.length} 项`:'安排采集',()=>{
       this.gatherMaterial=tasks[0]?.material||options[0].id;this.setFacilityStaffing();this.open('gathering')
     },'accent')
-    const roster=lineagePages(lineageRows(localUnits),3),pages=roster.length;this.regionPage=Math.min(this.regionPage||0,pages-1)
-    roster[this.regionPage].forEach(({unit,depth},i)=>{
-      const x=rosterRowX(depth),y=394+i*50,stationed=units.includes(unit),busy=formationActivity(s,unit.id,true)
-      const canSplit=stationed&&!busy&&garrisonSplitTypes(s,unit).length>0
-      const task=tasks.find(task=>task.unitIds.includes(unit.id))
-      box(c,x,y,1125-x,43,C.raised,2,C.line);text(c,unitName(unit),x+15,y+22,depth?17:20,C.ink,700)
-      text(c,`${number(unit.troops)} 人`,575,y+12,16,C.olive,600)
-      drawLoadoutBadge(c,unit,575,y+31)
-      text(c,task?gatheringAction(task.material)+'中':busy?activityLabel(busy):stationed?'驻防中':'待命中',709,y+22,14,busy?C.gold:C.muted)
-      if(stationed&&!busy)this.button('region-transfer-'+unit.id,815,y+4,96,34,'转移驻地',()=>this.openGarrisonTransfer(unit.id,site.id),'accent')
-      if(canSplit)this.button('region-split-'+unit.id,919,y+4,96,34,'分出部队',()=>this.openGarrisonSplit(unit.id,'region'),'light')
-      if(stationed)this.button('region-recall-'+unit.id,1023,y+4,96,34,'撤回总部',()=>{
-        const r=startRecallMarch(s,site.id,unit.id)
-        if(!r.ok){this.notify(r.message);return}
-        this.persist()
-        if(r.order&&!regionUnits(s,site.id).length){this.openWorldMap();focusCamera(this.mapCamera,site)}
-        this.notify(r.message)
-      },'light')
-      if(!busy&&!canSplit&&unit.splitParent!==undefined)this.button('region-rejoin-'+unit.id,stationed?919:1023,y+4,96,34,'合回上级',()=>this.combineBranch(unit),'accent')
-    })
-    if(!localUnits.length){
-      if(enemy)regionRecord(s,site.id).enemies.slice(0,3).forEach((u,i)=>text(c,`${u.name} · ${u.troops.toLocaleString()} 人 · ${weaponById(u.weapon).name}`,312,411+i*39,17,C.muted))
-      else text(c,'尚未派驻我方部队',312,423,17,C.muted)
+    if(!enemy&&site.type==='city'&&owner==='player'){
+      const hasPlan=!!Object.keys(regionRecord(s,site.id)?.defensePlan||{}).length
+      this.button('region-city-defense',895,337,230,39,hasPlan?'城防布防 · 已布防':'城防布防',()=>this.openCityDefense(site.id),'accent')
     }
+    const isCurrentBase=s.baseVillageId!=null&&(s.baseVillageId===site.id||s.baseVillageId===site.villageId)
     const cityArmory=site.type==='city'&&!enemy&&(owner==='player'||armorySiteIds(s).includes(site.id))
-    const pagerY=cityArmory?543:555
-    if(pages>1){this.button('region-prev',312,pagerY,110,29,'上一页',()=>{this.regionPage=Math.max(0,this.regionPage-1)},'light');text(c,`${this.regionPage+1}/${pages}`,465,pagerY+15,15,C.muted);this.button('region-next',520,pagerY,110,29,'下一页',()=>{this.regionPage=Math.min(pages-1,this.regionPage+1)},'light')}
+    const regionView={x:312,y:390,w:813,h:cityArmory?174:204}
+    let scrollable=false
+    if(localUnits.length){
+      const rows=lineageRows(localUnits)
+      scrollable=this.drawScrollableRoster({source:'region',key:'regionScroll',view:regionView,rows,rowHeight:50,cardHeight:43},({unit,depth},y,right)=>{
+        const x=rosterRowX(depth),stationed=units.includes(unit),busy=formationActivity(s,unit.id,true)
+        const parentState=splitParentState(s,unit)
+        const canSplit=stationed&&!busy&&garrisonSplitTypes(s,unit).length>0
+        const canRejoin=!busy&&parentState.sameSite
+        const canRecall=stationed&&!isCurrentBase&&(!parentState.hasParent||parentState.sameSite)
+        const task=tasks.find(task=>task.unitIds.includes(unit.id))
+        box(c,x,y,right-x,43,C.raised,2,C.line);text(c,unitName(unit),x+15,y+22,depth?17:20,C.ink,700,'left',550-x)
+        text(c,`${number(unit.troops)} 人`,575,y+12,16,C.olive,600)
+        drawLoadoutBadge(c,unit,575,y+31)
+        const actions=[]
+        if(stationed){
+          if(!busy){
+            if(canRejoin)actions.push({id:'region-rejoin-'+unit.id,label:'合回上级',fn:()=>this.combineBranch(unit),style:'accent'})
+            if(canSplit)actions.push({id:'region-split-'+unit.id,label:'分出部队',fn:()=>this.openGarrisonSplit(unit.id,'region'),style:'light'})
+          }
+          if(canRecall)actions.push({id:'region-recall-'+unit.id,label:'撤回总部',fn:()=>{
+            const r=startRecallMarch(s,site.id,unit.id)
+            if(!r.ok){this.notify(r.message);return}
+            this.persist()
+            if(r.order&&!regionUnits(s,site.id).length){this.openWorldMap();focusCamera(this.mapCamera,site)}
+            this.notify(r.message)
+          },style:'light'})
+        }else if(canRejoin){
+          actions.push({id:'region-rejoin-'+unit.id,label:'合回上级',fn:()=>this.combineBranch(unit),style:'accent'})
+        }
+        text(c,task?gatheringAction(task.material)+'中':busy?activityLabel(busy):stationed?(isCurrentBase?'总部驻守':'驻防中'):'待命中',702,y+22,14,busy?C.gold:C.muted)
+        const btnW=95,gap=7
+        const startX=right-4-(actions.length*btnW+Math.max(0,actions.length-1)*gap)
+        actions.forEach((act,idx)=>this.button(act.id,startX+idx*(btnW+gap),y+4,btnW,34,act.label,act.fn,act.style))
+      })
+    }else if(enemy){
+      const enemies=regionRecord(s,site.id).enemies
+      scrollable=this.drawScrollableRoster({source:'region',key:'regionScroll',view:regionView,rows:enemies,rowHeight:42,cardHeight:36},(u,y,right)=>{
+        box(c,312,y,right-312,36,C.raised,2,C.line)
+        text(c,`${u.name} · ${u.troops.toLocaleString()} 人 · ${weaponById(u.weapon).name}`,328,y+18,16,C.muted)
+      })
+    }else text(c,'尚未派驻我方部队',312,423,17,C.muted)
+    if(scrollable&&!cityArmory)text(c,'上下滑动查看更多',1125,604,13,C.muted,500,'right')
     if(cityArmory)this.drawArmoryActions(site.id,'region',576,34)
-    const isCurrentBase=s.baseVillageId===site.id
     const canRelocateHere=!enemy&&s.baseVillageId!=null&&!isCurrentBase
     this.button('region-back',312,615,230,42,isCurrentBase?'返回根据地':'返回大地图',()=>isCurrentBase?this.open('base'):this.openWorldMap(),'light')
     this.button('region-dispatch',565,615,canRelocateHere?320:560,42,enemy?'选择部队 · 进攻占领':units.length?'增派驻防部队':'选择部队 · 进驻占领',()=>this.openRegionDeployment(site.id),'accent')
@@ -1561,7 +1899,7 @@ export class Game {
       box(c,312,455,813,10,C.line,3);box(c,312,455,813*task.elapsed/GATHER_INTERVAL,10,C.olive,3)
       text(c,`本轮进度 ${Math.floor(task.elapsed)} / ${GATHER_INTERVAL} 秒`,312,484,15,C.muted)
       if(slots)this.button('gather-add',995,470,130,26,'加派部队',()=>this.setFacilityStaffing(true),'accent')
-      this.drawActiveWorkerList(task,'gather-unit','gatherListPage',uid=>{
+      this.drawActiveWorkerList(task,'gather-unit','gatherListScroll',uid=>{
         if(stopGathering(s,id,material,uid)){this.setFacilityStaffing();this.persist();this.notify(`已停止该部队${action}`)}
       },slots?985:1125)
       this.button('gather-stop',565,615,560,42,`结束${action}`,()=>{
@@ -1588,21 +1926,28 @@ export class Game {
     const selected=this.relocatingArmory?(isArmorySite(this.mapSelected)?selection:null):picking?mapBaseSite(this.mapSelected):[home.villageId,home.roadId].includes(selection.id)?home:selection
     if(!picking)this.mapSelected=selected.id
     const camera=this.mapCamera,sites=ALL_MAP_SITES
-    const raids=s.raidAlerts.map(alert=>({alert,marches:raidMarches(alert)}))
-    if(s.enemyOccupation)raids.push({alert:s.enemyOccupation,marches:raidMarches(s.enemyOccupation),occupation:true})
-    if(s.enemyReinforcement)raids.push({alert:s.enemyReinforcement,marches:raidMarches(s.enemyReinforcement),reinforcement:true})
+    const raids=s.raidAlerts.filter(a=>!a.encounterId).map(alert=>({alert,marches:raidMarches(alert)}))
+    if(s.enemyOccupation&&!s.enemyOccupation.encounterId)raids.push({alert:s.enemyOccupation,marches:raidMarches(s.enemyOccupation),occupation:true})
+    if(s.enemyReinforcement&&!s.enemyReinforcement.encounterId)raids.push({alert:s.enemyReinforcement,marches:raidMarches(s.enemyReinforcement),reinforcement:true})
     box(c,v.x,0,v.w,810,C.panel)
     box(c,v.x,v.y,v.w,v.h,'#1d362f')
     const overview=camera.zoom<.23,margin=(v.w-MAP_BOUNDS.w*camera.zoom)/2
     c.save();c.beginPath();c.rect(v.x,v.y,v.w,v.h);c.clip()
     const origin=mapToScreen(camera,{x:0,y:0})
     c.save();c.translate(origin.x,origin.y);c.scale(camera.zoom,camera.zoom)
-    const territories=home?[home,...sites.filter(site=>site.id!==home.roadId&&regionOwner(s,site.id)==='player')]:[]
+    // 一帧内底色、旗帜和名牌共用据点归属，下一帧重新读取以响应占领和撤防。
+    const owners=new Map(),territories=home?[home]:[]
+    for(const site of sites){
+      if(site.id===home?.roadId)continue
+      const owner=regionOwner(s,site.id)
+      owners.set(site.id,owner)
+      if(owner==='player')territories.push(site)
+    }
     const view={...screenToMap(camera,v),w:v.w/camera.zoom,h:v.h/camera.zoom}
     const fields=MAP_FIELDS.filter(field=>field.x+field.w/2>=view.x&&field.x-field.w/2<=view.x+view.w&&field.y+field.h/2>=view.y&&field.y-field.h/2<=view.y+view.h)
     baseRegionMap(c,MAP_BOUNDS,ALL_MAP_LANDMARKS,territories,view,camera.zoom)
     villageFields(c,fields,new Set(Object.keys(s.fieldFarmTasks)),camera.zoom)
-    regionRoads(c,ALL_MAP_ROADS,mapLocation,view)
+    regionRoads(c,ALL_MAP_ROADS,mapLocation,view,camera.zoom)
     c.restore()
     atlasMargins(c,v,margin,picking)
     if(!picking&&raids.length)this.drawRaidRoutes(raids)
@@ -1640,31 +1985,38 @@ export class Game {
       const isBase=location.id===home?.roadId,site=isBase?home:location
       const position=mapToScreen(camera,site),markerScale=mapMarkerScale(camera)
       if(position.x<v.x-170*markerScale||position.x>v.x+v.w+170*markerScale||position.y<v.y-200*markerScale||position.y>v.y+v.h+125*markerScale)continue
-      const owner=isBase?'player':regionOwner(s,site.id),style=MAP_TERRAIN_STYLES[site.type],isCity=site.type==='city',isVillageSite=site.type==='village'
-      const garrison=isBase?base.units:owner==='player'?(site.strategic?regionLocalUnits(s,site.id):villageLocalUnits(s,site.id)):[]
+      const owner=isBase?'player':owners.get(site.id),style=MAP_TERRAIN_STYLES[site.type],isCity=site.type==='city',isVillageSite=site.type==='village'
       const siteVillageId=site.villageId??site.id
       const hasFacility=owner!=='enemy'&&armorySites.includes(siteVillageId)
-      const cityDefenders=isCity&&hasFacility?new Map(raidDefenders(s,site).map(unit=>[unit.id,unit.troops])):null
-      const localTroops=unit=>cityDefenders?.get(unit.id)??availableWorkforce(s,unit.id)
       const flagBottom=overview?-28:isBase?-43:isCity?-30:-24,flagHeight=overview?48:hasFacility?74:44
       const canChoose=this.relocatingArmory?(isBase||isVillageSite||isCity)&&!armoryTransferError(s,siteVillageId,this.armoryTransferFrom):picking&&(this.relocatingBase?!baseRelocationError(s,siteVillageId):owner!=='enemy')
       const rows=[],color=isBase?C.red:style.color
-      const add=(value,tint=C.ink)=>rows.push({value,tint})
-      if(isBase){
-        add('根据地中心',C.gold)
-        add('兵力 '+number(base.troops)+'人')
-      }else{
-        add(isVillageSite?populationRule(siteVillageId).name:REGION_KINDS[site.type],C.muted)
-        if(isVillageSite||isCity)add((isCity?'人口 ':'村民 ')+number(villagePopulation(s,siteVillageId))+'人')
-        if(canChoose)add('可选',C.gold)
-        else if(owner==='enemy')add('敌军 '+number(regionEnemyTroops(s,site.id))+'人','#abd9ff')
-        else if(owner==='player'){
-          const troops=cityDefenders?[...cityDefenders.values()].reduce((total,count)=>total+count,0):garrison.reduce((total,unit)=>total+localTroops(unit),0)
-          add('驻军 '+number(troops)+'人',C.olive)
-        }else add('无驻军')
+      // 全图只绘制图钉与旗帜，跳过隐藏的驻军统计、层级排序和名牌排版。
+      if(!overview){
+        const garrison=isBase?base.units:owner==='player'?(site.strategic?regionLocalUnits(s,site.id):villageLocalUnits(s,site.id)):[]
+        const cityDefenders=isCity&&hasFacility?new Map(raidDefenders(s,site).map(unit=>[unit.id,unit.troops])):null
+        const localTroops=unit=>cityDefenders?.get(unit.id)??availableWorkforce(s,unit.id)
+        const add=(value,tint=C.ink)=>rows.push({value,tint})
+        if(isBase){
+          add('根据地中心',C.gold)
+          add('兵力 '+number(base.troops)+'人')
+        }else{
+          add(isVillageSite?populationRule(siteVillageId).name:REGION_KINDS[site.type],C.muted)
+          if(isVillageSite||isCity)add((isCity?'人口 ':'村民 ')+number(villagePopulation(s,siteVillageId))+'人')
+          if(canChoose)add('可选',C.gold)
+          else if(owner==='enemy'){
+            const enemyTroops=regionEnemyTroops(s,site.id),enemyList=regionRecord(s,site.id)?.enemies||[]
+            const scale=formationScaleLabel(enemyTroops)
+            add('敌军 '+number(enemyTroops)+'人','#abd9ff')
+            add(enemyList.length===1?`${scale} · ${enemyList[0].name}`:`${scale} · ${enemyList.length}支部队`,'#8ec2eb')
+          }
+          else if(owner==='player'){
+            const troops=cityDefenders?[...cityDefenders.values()].reduce((total,count)=>total+count,0):garrison.reduce((total,unit)=>total+localTroops(unit),0)
+            add('驻军 '+number(troops)+'人',C.olive)
+          }else add('无驻军')
+        }
+        for(const value of mapGarrisonLines(garrison,isBase?base.localTroops:localTroops))add(value,C.olive)
       }
-      for(const value of mapGarrisonLines(garrison,isBase?base.localTroops:localTroops))add(value,C.olive)
-      if(isBase&&base.unassigned>0)add('未编 '+number(base.unassigned)+'人',C.olive)
       const labelHalfWidth=rows.some(row=>row.value.length>9)?64:50
       const top=overview&&canChoose?60:isBase?58:isCity?55:hasFacility?54:owner!=='neutral'?52:33
       const plateHeight=31+rows.length*17,bottom=overview?70:30+plateHeight
@@ -1709,6 +2061,7 @@ export class Game {
     }
     this.drawMapMarches()
     if(!picking&&raids.length)this.drawRaidMarkers(raids)
+    if(!picking&&s.encounters.length)this.drawEncounterMarkers()
     c.restore()
     mapFrame(c,v)
     if(picking){this.raidPanelBounds=null;this.raidListScroll=null}
@@ -1720,23 +2073,24 @@ export class Game {
     this.buttons.push({id:'profile',x:20,y:16,w:330,h:73,fn:()=>this.open('army')})
     const transfer=this.garrisonTransfer,reroute=this.marchReroute
     const rerouteOrder=reroute?(s.marchingOrders||[]).find(item=>item.id===reroute.orderId):null
-    title(c,transfer?'转移驻地':reroute?'修改行军目的地':home.name+'战区',400,39,32)
+    title(c,transfer?'转移驻地':reroute?'修改行军目的地':`未编人员 ${number(base.unassigned)} 人`,400,39,transfer||reroute?32:28)
     text(c,transfer?'点击目的地的村庄或据点图标':reroute?'点击地图上的村庄、据点或根据地':'拖动或缩放地图，点击据点或行军部队调度',401,73,16,C.muted,400,'left',282)
     icon(c,'coin',985,52,27,C.gold);text(c,s.coins.toLocaleString(),1011,52,23,C.gold,700)
     const mobilizing=!!s.allVillagesMobilizing&&mobilizationSites(s).length>0
-    this.button('map-recruitment',784,28,168,50,mobilizing?'正在发动群众':'发动群众',()=>this.open('recruitment'),mobilizing?'accent':'active')
-    this.button('map-base',1200,28,198,50,'根据地',()=>{if(this.marchReroute)this.selectMarchRerouteTarget(home,true);else this.open('base')},'light')
+    if(transfer)this.button('transfer-map-edit',784,28,168,50,'重选部队',()=>this.openTransferPicker(transfer.originId,transfer.unitIds),'light')
+    else this.button('map-recruitment',784,28,168,50,mobilizing?'正在发动群众':'发动群众',()=>this.open('recruitment'),mobilizing?'accent':'active')
+    this.button('map-base',1200,28,198,50,'根据地',()=>{if(transfer)this.selectGarrisonTransferTarget(home.roadId);else if(this.marchReroute)this.selectMarchRerouteTarget(home,true);else this.open('base')},'light')
     // 罗盘固定在视野边缘，始终指向地图北方。
     compass(c,730,56,32);text(c,'北',730,15,13,C.gold,700,'center')
     const isBase=selected.type==='base'
-    const selectedEnemy=regionEnemyTroops(s,selected.id)>0
+    const selectedEnemy=regionEnemyTroops(s,selected.id)
     circle(c,43,712,4,isBase?C.gold:C.olive)
     text(c,selected.name,60,712,22,C.ink,700)
     text(c,isBase?`根据地中心 · 兵力 ${base.troops.toLocaleString()} 人`:selected.strategic?`${selected.direction} · ${REGION_KINDS[selected.type]}`:selected.direction+' · 村庄',235,712,14,isBase?C.gold:C.olive,600)
-    const baseSummary=isBase&&`${base.garrisonCount?`本村驻军 ${base.garrisonCount} 支 · 其他留守 ${base.units.length-base.garrisonCount} 支`:`未派出兵力留守：${base.units.length} 支编制`} · 未编 ${number(base.unassigned)} 人`
+    const baseSummary=isBase&&`${base.garrisonCount?`本村驻军 ${base.garrisonCount} 支 · 其他留守 ${base.units.length-base.garrisonCount} 支`:`未派出兵力留守：${base.units.length} 支编制`}`
     const rerouteSummary=rerouteOrder&&`正在为前往 ${marchTarget(rerouteOrder,s).name} 的 ${rerouteOrder.unitIds.length} 支部队重选目的地`
-    text(c,transfer?`从 ${mapLocation(transfer.originId).name} 出发 · 抵达敌占据点后准备交战`:rerouteSummary?rerouteSummary:selectedEnemy?'敌军占领 · 点击查看守军及进攻入口。':selected.strategic?'点击查看守军，选择部队占领或进攻。':isBase?baseSummary:'周边田地可派兵帮助乡亲耕种。',40,736,13,C.muted)
-    this.button('map-location-action',455,704,180,40,transfer?'取消转移':reroute?'取消改道':selectedEnemy||selected.strategic?'查看地区':isBase?'进入根据地':'村庄管理',()=>{
+    text(c,transfer?`从 ${mapLocation(transfer.originId).name} 出发 · 已选 ${transfer.unitIds.length} 支 · 抵达敌占据点后交战`:rerouteSummary?rerouteSummary:selectedEnemy>0?`敌军占领（${formationScaleLabel(selectedEnemy)} · ${number(selectedEnemy)} 人）· 点击查看守军编制及进攻入口。`:selected.strategic?'点击查看守军，选择部队占领或进攻。':isBase?baseSummary:'周边田地可派兵帮助乡亲耕种。',40,736,13,C.muted)
+    this.button('map-location-action',455,704,180,40,transfer?'取消转移':reroute?'取消改道':selectedEnemy>0||selected.strategic?'查看地区':isBase?'进入根据地':'村庄管理',()=>{
       if(transfer)this.cancelGarrisonTransfer()
       else if(reroute)this.cancelMarchReroute()
       else if(isBase)this.open('base')
@@ -1836,16 +2190,15 @@ export class Game {
     box(c,312,339,260,240,C.raised,2,C.line)
     text(c,'驻军村庄与城池',325,357,16,C.olive,700)
     text(c,'据点　　群众　　动员　　累计',325,378,11,C.muted)
-    const recruitPages=Math.max(1,Math.ceil(sites.length/6));this.recruitPage=Math.min(this.recruitPage||0,recruitPages-1)
-    if(recruitPages>1){text(c,`${this.recruitPage+1}/${recruitPages}`,526,357,11,C.muted,500,'center');this.button('recruit-prev',488,346,22,22,'‹',()=>{this.recruitPage=Math.max(0,this.recruitPage-1)},'light');this.button('recruit-next',542,346,22,22,'›',()=>{this.recruitPage=Math.min(recruitPages-1,this.recruitPage+1)},'light')}
     if(!sites.length){text(c,'暂无驻军村庄或城池',442,445,14,C.muted,600,'center');text(c,'请先在地图上派驻部队',442,469,12,C.muted,400,'center')}
-    sites.slice(this.recruitPage*6,this.recruitPage*6+6).forEach((v,i)=>{
-      const m=mobilizationRecord(s,v.id),status=mobilizationStatus(s,v.id),y=399+i*27
+    const recruitScrollable=this.drawScrollableRoster({source:'recruitment',key:'recruitScroll',view:{x:316,y:388,w:252,h:154},rows:sites,rowHeight:26,cardHeight:24},(v,y,right)=>{
+      const m=mobilizationRecord(s,v.id),status=mobilizationStatus(s,v.id)
       const label=status==='动员已暂停'?'暂停':status==='村民不足'?'待增长':status==='兵力已达上限'?'满额':recruitmentInterval(s,v.id)===10?'10秒':'20秒'
       const recruited=m.recruitedTroops>=10000?(m.recruitedTroops/10000).toFixed(1)+'万':String(m.recruitedTroops)
-      text(c,v.name,325,y,14,C.ink,600);text(c,villagePopulation(s,v.id),399,y,12,C.muted)
-      text(c,label,449,y,11,s.allVillagesMobilizing?C.olive:C.muted);text(c,recruited,555,y,11,C.gold,500,'right')
+      text(c,v.name,325,y+12,14,C.ink,600,'left',70);text(c,villagePopulation(s,v.id),399,y+12,12,C.muted)
+      text(c,label,447,y+12,11,s.allVillagesMobilizing?C.olive:C.muted);text(c,recruited,right-4,y+12,11,C.gold,500,'right')
     })
+    if(recruitScrollable)text(c,'上下滑动',560,357,11,C.muted,500,'right')
     this.button('recruit-toggle',332,548,220,27,s.allVillagesMobilizing?'暂停发动群众':'发动群众',()=>{if(!s.allVillagesMobilizing&&!sites.length){this.notify('请先派部队驻防至少一处村庄或城池');return}setAllVillagesMobilizing(s,!s.allVillagesMobilizing);this.persist()},'accent')
     text(c,'统一储备：食物 '+s.mobilizationFood+' · 金币 '+s.mobilizationCoins,600,348,15,C.ink,700)
     text(c,taste.name?`${taste.name} · 连续 ${taste.streak}/2 次`:'换着送食品',1120,348,12,taste.blocked?C.red:C.muted,500,'right')
@@ -1923,11 +2276,32 @@ export class Game {
   drawTacticalUnit(unit,hostile=false,selected=false){
     tacticalMarker(this.ctx,unit,hostile,selected,coverAt(this.battleTacticalCovers(),unit.x,unit.y),this.battleMarkerScale())
   }
+  drawFocusReticle(c,target,ms,primary=true){
+    const {x,y}=target,r=(target.isGate?34:27)*ms,col=primary?'#ffd978':'#ff8f6b'
+    c.save();c.translate(x,y)
+    c.beginPath();c.arc(0,0,r,0,Math.PI*2);c.strokeStyle=col;c.lineWidth=2.2*ms;c.setLineDash([7*ms,5*ms]);c.stroke();c.setLineDash([])
+    const tick=8*ms
+    line(c,-r-tick,0,-r+4*ms,0,col,2.2*ms);line(c,r-4*ms,0,r+tick,0,col,2.2*ms)
+    line(c,0,-r-tick,0,-r+4*ms,col,2.2*ms);line(c,0,r-4*ms,0,r+tick,col,2.2*ms)
+    if(primary){
+      box(c,-22*ms,-r-21*ms,44*ms,16*ms,'#3d2415ee',4*ms,col)
+      text(c,'集火',0,-r-13*ms,11*ms,'#ffe8a6',700,'center')
+    }
+    c.restore()
+  }
   drawCampaignUnits(){
     const c=this.ctx,b=this.battle,ms=this.battleMarkerScale()
+    const focusedAll=new Set()
+    const selectedFocus=b.focusStatus?.(b.selectedUnit)
     for(const unit of b.units){
       const alive=unit.hp>0,selected=b.selectedUnitId===unit.id&&alive
-      const route=unit.path?.length?unit.path:[unit.target]
+      if(alive){
+        const ft=b.validFocusTarget?.(unit)
+        if(ft)focusedAll.add(ft)
+      }
+      const route=unit.descendGoal?[{x:unit.descendGoal.gate.x,y:unit.descendGoal.gate.y},{x:unit.descendGoal.gate.innerX,y:unit.descendGoal.gate.innerY},unit.descendGoal.dest]
+        :unit.climbGoal?[...(unit.path?.length?unit.path:[{x:unit.climbGoal.gate.innerX,y:unit.climbGoal.gate.innerY}]),{x:unit.climbGoal.gate.x,y:unit.climbGoal.gate.y},{x:unit.climbGoal.wall.x,y:unit.climbGoal.wall.y}]
+        :unit.path?.length?unit.path:[unit.target]
       const end=route[route.length-1]
       if(selected&&end&&Math.hypot(end.x-unit.x,end.y-unit.y)>5){
         c.save();c.globalAlpha=.75;c.setLineDash([6*ms,7*ms])
@@ -1943,17 +2317,25 @@ export class Game {
         line(c,tx,ty+r,tx-r,ty,UNIT_COLORS.selected,1.6*ms);line(c,tx-r,ty,tx,ty-r,UNIT_COLORS.selected,1.6*ms)
         circle(c,tx,ty,2.4*ms,UNIT_COLORS.selected)
       }
+      if(selected&&selectedFocus){
+        c.save();c.globalAlpha=selectedFocus.inRange&&!selectedFocus.blocked?.72:.38
+        c.setLineDash([9*ms,6*ms])
+        line(c,unit.x,unit.y,selectedFocus.target.x,selectedFocus.target.y,'#ffd978',2*ms)
+        c.restore()
+      }
       this.drawTacticalUnit(unit,false,selected)
       if(alive&&b.mortarDeployed(unit)){
         box(c,unit.x+23*ms,unit.y-10*ms,36*ms,20*ms,'#3f301d',4,C.gold)
         text(c,'架炮',unit.x+41*ms,unit.y,13*ms,C.gold,700,'center')
       }
     }
+    for(const target of focusedAll){
+      this.drawFocusReticle(c,target,ms,selectedFocus?.target===target)
+    }
   }
   drawCampaignRoster(){
     const c=this.ctx,b=this.battle,parents=new Map(this.save.formations.map(unit=>[unit.id,unit.splitParent]))
-    const roster=lineagePages(lineageRows(b.units.map(actor=>({id:actor.id,splitParent:actor.parentActorId??parents.get(actor.id),actor})))),pages=roster.length
-    this.battleRosterPage=Math.min(this.battleRosterPage||0,pages-1)
+    const rows=lineageRows(b.units.map(actor=>({id:actor.id,splitParent:actor.parentActorId??parents.get(actor.id),actor})))
     const selectedUnit=b.selectedUnit
     battleAmmo.forEach(({id,name,unit},i)=>{
       const x=42+i*269,count=b.ammoStock?.[id]??this.save[id]??0,blocked=b.fireBlocked(selectedUnit,id)
@@ -1972,13 +2354,48 @@ export class Game {
         if(b.toggleFire(id)&&id==='mortarAmmo')this.notify(selectedUnit.fire.mortarAmmo?'迫击炮已架设 · 收炮后可移动':'迫击炮已收起 · 可以移动')
       }})
     })
-    if(hungerStatus(this.save).disabled)text(c,'极度饥饿：火力50% · 射速降低 · 移动速度70%',972,746,16,C.red,600)
-    this.button('battle-split',972,674,205,27,'分遣下级部队',()=>this.openBattleSplit(),'light')
-    this.button('battle-recall',1190,674,205,27,'召回选中分遣部队',()=>{if(b.mortarDeployed(b.selectedUnit))this.notify('请先收炮再召回');else if(!b.recallUnit())this.notify('请先选中一支分遣部队');else this.notify('分遣部队正在返回，接触原部队后自动归队')},'light')
-    roster[this.battleRosterPage].forEach(({unit:{actor:unit},depth},i)=>{
-      const x=42+i*187,y=715,selected=b.selectedUnitId===unit.id,color=unit.hp<=0?C.muted:selected?UNIT_COLORS.selected:UNIT_COLORS.friendly
+    this.button('battle-split',918,674,230,28,'分遣下级部队',()=>this.openBattleSplit(),'light')
+    this.button('battle-recall',1160,674,236,28,'召回选中分遣部队',()=>{if(b.mortarDeployed(b.selectedUnit))this.notify('请先收炮再召回');else if(!b.recallUnit())this.notify('请先选中一支分遣部队');else this.notify('分遣部队正在返回，接触原部队后自动归队')},'light')
+    // 战术姿态控制区（稳步推进 / 火力压制 / 急行穿插）
+    const activeStance=selectedUnit?battleStance(selectedUnit.stance):null
+    const stanceW=[152,152,158]
+    BATTLE_STANCES.forEach((st,i)=>{
+      const sx=918+i*160,active=activeStance?.id===st.id
+      this.button('battle-stance-'+st.id,sx,710,stanceW[i],34,st.name,()=>{
+        const res=b.setUnitStance(st.id)
+        if(!res.ok)this.notify(res.message)
+      },active?'accent':'dark')
+    })
+    // 指定集火控制 / 姿态说明栏
+    const focusInfo=selectedUnit?b.focusStatus?.(selectedUnit):null
+    if(focusInfo){
+      box(c,918,751,232,36,'#2d2316',5,C.gold)
+      const fState=focusInfo.blocked?'受遮挡':focusInfo.inRange?'精准+12%':'拉近中'
+      text(c,`集火：${focusInfo.name}`,928,763,13,'#ffe7a0',700,'left',212)
+      text(c,fState,928,779,11,focusInfo.inRange&&!focusInfo.blocked?C.olive:C.gold,600)
+      this.button('battle-focus-all',1158,751,116,36,'全军集火',()=>{
+        const res=b.focusAllOn(focusInfo.target)
+        if(res.ok)this.notify(`全军 ${res.count} 支部队已集火 ${focusInfo.name}`)
+      },'accent')
+      this.button('battle-focus-clear',1282,751,114,36,'取消集火',()=>{
+        b.clearFocusTarget()
+      },'light')
+    }else{
+      box(c,918,751,478,36,'#152521',5,hungerStatus(this.save).disabled?C.red:C.line)
+      const tip=hungerStatus(this.save).disabled
+        ?'极度饥饿：火力50% · 射速降低 · 移速70%'
+        :activeStance?`${activeStance.name}：${activeStance.desc} · 点敌军集火`:'选中部队可切战术姿态 · 点击敌军或城门可指定集火'
+      text(c,tip,930,769,13,hungerStatus(this.save).disabled?C.red:C.muted,600,'left',454)
+    }
+    const scrollable=this.drawHorizontalScrollRoster({source:'battle',scene:'battle',key:'battleRosterScroll',view:{x:42,y:713,w:856,h:86},rows,colWidth:187,cardWidth:175,cardHeight:72},({unit:{actor:unit},depth},x)=>{
+      const y=715,selected=b.selectedUnitId===unit.id,color=unit.hp<=0?C.muted:selected?UNIT_COLORS.selected:UNIT_COLORS.friendly
       box(c,x,y,175,72,unit.hp<=0?C.raised:selected?'#16462d':'#412325',2,color)
-      text(c,depth?'↳ '+unit.name:unit.name,x+14,y+18,depth?17:21,color,700)
+      text(c,depth?'↳ '+unit.name:unit.name,x+14,y+18,depth?17:21,color,700,'left',112)
+      if(unit.hp>0&&unit.stance&&unit.stance!=='standard'){
+        const st=battleStance(unit.stance)
+        box(c,x+127,y+7,40,18,unit.stance==='suppress'?'#54371d':'#234733',4,unit.stance==='suppress'?C.gold:C.olive)
+        text(c,st.short,x+147,y+16,11,unit.stance==='suppress'?'#ffe49e':'#b6f2b2',700,'center')
+      }
       text(c,unit.hp>0?`${Math.ceil(unit.hp)} / ${unit.maxHp} 人`:`阵亡 · 损失 ${unit.maxHp} 人`,x+14,y+41,15,unit.hp>0?C.muted:C.red)
       if(unit.hp>0){
         const modes=[],guns=unit.groups.filter(g=>g.weapon?.ammo==='bullets')
@@ -1986,15 +2403,12 @@ export class Game {
         if(unit.fire.grenades&&(b.ammoStock?.grenades??this.save.grenades))modes.push('手榴弹')
         if(b.mortarDeployed(unit))modes.push('架炮')
         if(b.meleeTroops(unit))modes.push('近战')
+        if(b.validFocusTarget?.(unit))modes.push('集火')
         text(c,modes.join(' · ')||'停火',x+14,y+60,13,C.gold,600,'left',148)
       }
       this.buttons.push({id:'battle-unit-'+unit.id,x,y,w:175,h:72,fn:()=>{if(!b.selectUnit(unit.id))this.notify('该部队已阵亡，请选择其他部队')}})
     })
-    if(pages>1){
-      this.button('battle-roster-prev',801,715,96,32,'上一页',()=>{this.battleRosterPage=Math.max(0,this.battleRosterPage-1)},'light')
-      this.button('battle-roster-next',801,755,96,32,'下一页',()=>{this.battleRosterPage=Math.min(pages-1,this.battleRosterPage+1)},'light')
-      text(c,`${this.battleRosterPage+1}/${pages}`,903,690,13,C.muted,500,'center')
-    }
+    if(scrollable)text(c,'左右滑动',898,690,12,C.muted,500,'right')
   }
   openBattleSplit(){
     const unit=this.battle.selectedUnit,choices=this.battle.splitOptions()
@@ -2006,7 +2420,7 @@ export class Game {
     const max=Math.min(kind.max,Math.ceil(unit.hp)-1),c=this.ctx
     text(c,unit.name+' · 现有 '+Math.ceil(unit.hp)+' 人',312,274,23,C.ink,700)
     text(c,'选择下级编制和人数，武器随分遣部队调拨。',312,307,15,C.muted)
-    choices.forEach((kind,i)=>this.button('split-type-'+kind.id,312+(i%4)*208,332+Math.floor(i/4)*43,191,34,kind.name,()=>{d.type=kind.id;d.troops=kind.min},d.type===kind.id?'accent':'light'))
+    choices.forEach((kind,i)=>this.button('split-type-'+kind.id,312+(i%4)*208,332+Math.floor(i/4)*43,189,34,kind.name,()=>{d.type=kind.id;d.troops=kind.min},d.type===kind.id?'accent':'light'))
     text(c,kind.name+'：'+kind.min+'—'+max+' 人 · 分遣后主力 '+(Math.ceil(unit.hp)-d.troops)+' 人',312,447,18,C.olive,600)
     this.button('split-minus',312,468,60,42,'−',()=>{d.troops=Math.max(kind.min,d.troops-1)},'light')
     this.button('split-count',384,468,669,42,d.troops+' 人 · 点击输入',()=>{
@@ -2036,7 +2450,10 @@ export class Game {
     c.translate(720,cy);c.scale(cam.zoom,cam.zoom);c.translate(-cam.x,-cam.y)
     const bgLeft=arena.expanded?arena.x:cam.zoom<.999?0:left
     const bgWidth=arena.expanded?arena.w:cam.zoom<.999?1440:width
-    battleGround(c,bgLeft,bgWidth,b.terrain,b.siege,arena,b.covers)
+    battleGround(c,bgLeft,bgWidth,b.terrain,b.siege,arena,b.covers,b.time)
+    battleAtmosphere(c,b,cam,{w:width,h:BATTLE_VIEW.h},this.save.settings.effects!==false)
+    const ms=this.battleMarkerScale(),visionMode=this.visionMode??0
+    this.watchGuard=drawGuardFields(c,b,visionMode,ms,this.watchGuard)
     const field=b.covers?.[0]?.field,hasTacticalCovers=field||!!b.siege
     const tacticalCovers=this.battleTacticalCovers()
     const actor=hasTacticalCovers&&b.selectedUnit
@@ -2050,11 +2467,19 @@ export class Game {
     }
     if(!b.covers)for(let i=0;i<14;i++){const x=(i*337+90)%1440,y=140+(i*191)%480;box(c,x,y,38,16,'#536047',2);line(c,x+8,y+5,x+28,y+5,'#748266',2)}
     else if(b.siege)siegeCovers(c,b.covers)
-    else if(!field)for(const cover of b.covers)coverArt(c,cover)
+    else if(field)fieldLabels(c,b.covers)
+    else for(const cover of b.covers)coverArt(c,cover)
     if(!b.units){c.save();c.setLineDash([5,6]);c.strokeStyle='#5a7d4d';c.beginPath();c.arc(b.target.x,b.target.y,28,0,Math.PI*2);c.stroke();c.setLineDash([]);c.restore()}
     if(b.artillery>4.65&&this.save.settings.effects)box(c,arena.x,arena.y,arena.w,arena.h,'rgba(255,228,169,.5)')
     for(const e of b.enemies){
-      if(b.units)this.drawTacticalUnit(e,true)
+      if(b.units){
+        if((e.suppression||0)>=.35){
+          c.save();c.beginPath();c.arc(e.x,e.y,(21+Math.sin(b.time*12)*2.5)*ms,0,Math.PI*2)
+          c.strokeStyle='rgba(255,172,78,.56)';c.lineWidth=2.2*ms;c.stroke();c.restore()
+        }
+        this.drawTacticalUnit(e,true)
+        if(b.garrison&&!b.autoRaidExchange)guardHeading(c,e,ms,e===this.watchGuard)
+      }
       else{
         if(e.heavy)tank(c,e.x,e.y,.8,'#ac7962',Math.PI)
         else{circle(c,e.x,e.y+7,13,'#a2a48c');circle(c,e.x,e.y,11,'#986453');circle(c,e.x,e.y-4,9,'#ba8c6d');line(c,e.x-19,e.y,e.x-2,e.y,'#4f4a39',4)}
@@ -2072,30 +2497,44 @@ export class Game {
         const height=Math.min(180,38+Math.hypot(s.tx-s.x,s.ty-s.y)*.3)
         c.save();c.beginPath();c.moveTo(s.x,s.y)
         c.quadraticCurveTo((s.x+s.tx)/2,(s.y+s.ty)/2-height*2,s.tx,s.ty)
-        c.setLineDash([10,6]);c.lineWidth=3*this.battleMarkerScale()
+        c.setLineDash([10,6]);c.lineWidth=3*ms
         c.strokeStyle=s.hostile?UNIT_COLORS.enemy:'#ffdc94';c.stroke();c.restore()
-      }else line(c,s.x,s.y,s.tx,s.ty,s.hostile?UNIT_COLORS.enemy:s.kind==='melee'?C.gold:weaponById(s.kind).color,(s.kind==='sniper'?3:2)*(cam.zoom<.7?1.4:1))
+      }else{
+        const col=s.hostile?UNIT_COLORS.enemy:s.suppress?'#ffcb69':s.kind==='melee'?C.gold:weaponById(s.kind).color
+        const w=(s.kind==='sniper'||s.suppress?3.2:2)*(cam.zoom<.7?1.4:1)
+        line(c,s.x,s.y,s.tx,s.ty,col,w)
+      }
     }
-    if(this.save.settings.effects)for(const f of b.bursts){
+    for(const f of b.bursts){
+      if(f.kind==='ambush'){
+        const alpha=Math.min(1,f.life/.55),rise=(1.1-f.life)*36*ms
+        c.save();c.globalAlpha=alpha
+        box(c,f.x-42*ms,f.y-rise-12*ms,84*ms,22*ms,'#3d2410ee',5*ms,'#ffd978')
+        text(c,'偷袭 +35%',f.x,f.y-rise-1*ms,12*ms,'#ffe9a8',700,'center')
+        c.restore()
+        continue
+      }
+      if(!this.save.settings.effects)continue
       if(f.kind==='grenade'){drawGrenadeBurst(c,f);continue}
       c.save();c.globalAlpha=f.life/.4;circle(c,f.x,f.y,(1-f.life/.4)*(f.radius||25)+6,'#e7c989');c.restore()
     }
     if(b.siege)siegeLabels(c,b.siege)
     if(arena.expanded||cam.zoom<.999){c.strokeStyle='rgba(215,206,148,.48)';c.lineWidth=2/cam.zoom;c.strokeRect(arena.x,arena.y,arena.w,arena.h)}
     c.restore()
-    box(c,left,0,width,116,C.paper);line(c,left,115,right,115,C.gold);title(c,b.regionName?b.regionName+(b.raidId?' · 驻地防守':b.siege?' · 攻城战':' · 争夺战'):MODES.find(m=>m.id===b.mode)?.name||'战斗演练',42,37,29);text(c,b.raidId?'驻军应敌':b.siege?(b.siege.breached?'城内巷战 · 肃清城墙与城内守军':'攻城阶段 · 压制城墙守军并攻破城门入城'):`第 ${b.level} 战区  /  波次 ${b.wave}${Number.isFinite(b.goal)?' / '+b.goal:''}`,42,80,16,b.siege&&!b.siege.breached?C.gold:'#bdc7b5')
+    box(c,left,0,width,116,C.paper);line(c,left,115,right,115,C.gold);const encObj=b.encounterId?this.save.encounters.find(item=>item.id===b.encounterId):null;const playerCityDef=b.siege?.defender==='player';title(c,b.regionName?b.regionName+(b.encounterId?' · '+(encObj?.mapLabel||'遭遇战'):playerCityDef?' · 守城战':b.raidId?' · 驻地防守':b.siege?' · 攻城战':' · 争夺战'):MODES.find(m=>m.id===b.mode)?.name||'战斗演练',42,37,29);text(c,b.encounterId?(encObj?.roadPlace||'道路交战')+' · '+(encounterLabels[b.encounterDirection]||'遭遇战')+' · 胜利后继续行军':playerCityDef?(b.siege.breached?'城门已破 · 城内巷战击退敌军':'守城阶段 · 依托城墙迎敌（点击四面城墙可登墙，射程+120）'):b.raidId?'驻军应敌':b.siege?(b.siege.breached?'城内巷战 · 肃清城墙与城内守军':'攻城阶段 · 压制城墙守军并攻破城门入城'):`第 ${b.level} 战区  /  波次 ${b.wave}${Number.isFinite(b.goal)?' / '+b.goal:''}`,42,80,16,b.siege&&!b.siege.breached?C.gold:'#bdc7b5')
     text(c,`部队兵力  ${Math.ceil(b.hp)} / ${b.maxHp}`,460,38,20,'#f3f2dd',600);box(c,460,70,360,9,'#51604d',4);box(c,460,70,360*b.hp/b.maxHp,9,UNIT_COLORS.friendly,4)
-    text(c,`歼敌 ${b.kills}${b.units?' 人':''}`,900,45,18,'#f1eedc',600)
-    text(c,`${b.units?'我军 '+b.units.filter(unit=>unit.hp>0).length+'/'+b.units.length+' 支 · ':''}${Math.floor(b.time)}s`,900,78,13,'#b4c1aa')
+    text(c,`歼敌 ${b.kills}${b.units?' 人':''}`,886,45,18,'#f1eedc',600)
+    text(c,`${b.units?'我军 '+b.units.filter(unit=>unit.hp>0).length+'/'+b.units.length+' 支 · ':''}${Math.floor(b.time)}s`,886,78,13,'#b4c1aa')
+    if(b.weather)weatherBadge(c,b.weather)
     this.button('pause',1250,30,146,55,'暂停',()=>this.open('pause'),'light')
     box(c,left,667,width,143,C.paper);line(c,left,667,right,667,C.gold)
     if(b.units){
       const selected=b.selectedUnit,canPan=this.battleCanPan(cam)
-      const hint=b.mortarDeployed(selected)?'迫击炮已架设 · 点击下方迫击炮弹收炮后移动':b.siege&&!b.siege.breached?'敌军在城墙上居高射击 · 攻破任一城门即可入城 · 滚轮/双指缩放':canPan?'拖动战场平移 · 轻点地面移动 · 滚轮/双指缩放':'点击地面移动 · 滚轮/双指放大局部战场'
+      const hint=b.mortarDeployed(selected)?'迫击炮已架设 · 点击下方迫击炮弹收炮后移动':playerCityDef?(selected?.onWall?'城墙上（射程+120 · 掩体减伤50%）· 点城内任意处或点「下墙进城」下墙':'点四面城墙登墙守城 · 点城门名牌或右下门控开门出城 · 滚轮缩放'):b.siege&&!b.siege.breached?'敌军在城墙上居高射击 · 攻破任一城门即可入城 · 滚轮/双指缩放':canPan?'拖动战场平移 · 轻点地面移动 · 滚轮/双指缩放':'点击地面移动 · 滚轮/双指放大局部战场'
       let instructions=hint
       if(actor&&!b.mortarDeployed(actor)){
-        let protection=b.siege&&!b.siege.breached?'点盾牌贴靠掩体 · 攻破任一城门即可入城':'点盾牌贴靠掩体'
-        if(shelter){
+        let protection=playerCityDef?(actor.onWall?'城墙上 · 射程+120 · 减伤50%':'点城墙登墙守城 · 点盾牌贴靠城内掩体'):b.siege&&!b.siege.breached?'点盾牌贴靠掩体 · 攻破任一城门即可入城':'点盾牌贴靠掩体'
+        if(shelter&&!actor.onWall){
           const moving=shelter!==atCover
           protection=(moving?'前往':'')+shelter.name+' · 基础减伤 '+Math.round(shelter.reduction*100)+'%'
           if(!moving&&actor.flanked)protection='遭夹击，掩体失效'
@@ -2108,23 +2547,168 @@ export class Game {
         box(c,1402-panelWidth,123,panelWidth,32,'#10201ed9',5)
       }
       text(c,selected?`已选 ${selected.name} · ${instructions}`:'先选中部队，再点击下方弹药切换火力',42,139,16,selected?UNIT_COLORS.selected:C.muted,600)
-      const wallCount=b.siege?b.enemies.filter(e=>e.onWall&&e.hp>0).length:0
-      text(c,`敌军 ${b.enemies.length} 支 / ${b.enemies.reduce((sum,unit)=>sum+Math.ceil(unit.hp),0)} 人${wallCount?`（城墙 ${wallCount} 支）`:''} · 待入场 ${b.pending} 支`,1390,139,15,UNIT_COLORS.enemy,600,'right')
+      const wallCount=b.siege?(playerCityDef?b.units.filter(u=>u.onWall&&u.hp>0).length:b.enemies.filter(e=>e.onWall&&e.hp>0).length):0
+      text(c,`敌军 ${b.enemies.length} 支 / ${b.enemies.reduce((sum,unit)=>sum+Math.ceil(unit.hp),0)} 人${wallCount?(playerCityDef?` · 我方上墙 ${wallCount} 支`:`（城墙 ${wallCount} 支）`):''} · 待入场 ${b.pending} 支`,1390,139,15,UNIT_COLORS.enemy,600,'right')
       if(b.siege?.breachNotice>0){
         box(c,495,148,450,34,'#253827ee',4,C.gold)
-        const msg=b.siege.breachReason==='opened'?`${b.siege.breachedName||'城门'}已从城内打开！城外友军可直接进城！`:`${b.siege.breachedName||'城门'}已攻破！部队杀入城内展开巷战！`
+        const msg=b.siege.breachReason==='enemy-breached'?`${b.siege.breachedName||'城门'}已被敌军攻破！敌军涌入城内展开巷战！`:b.siege.breachReason==='opened'?`${b.siege.breachedName||'城门'}已从城内打开！城外友军可直接进城！`:`${b.siege.breachedName||'城门'}已攻破！部队杀入城内展开巷战！`
         text(c,msg,720,165,16,'#ffe6a8',700,'center')
+      }else if(b.siege?.sortieNotice>0){
+        box(c,470,148,500,34,'#3a2914ee',4,'#ffcf70')
+        text(c,`晴朗天气 · ${b.siege.sortieGateName||'城门'}守军开门出城侦察！可设伏或乘虚抢门`,720,165,16,'#ffe8a6',700,'center')
+      }else if(b.siege?.playerGateNotice>0){
+        box(c,460,148,520,34,'#1c3828ee',4,'#88e69a')
+        text(c,b.siege.playerGateText||'城门状态已切换',720,165,16,'#d8ffe0',700,'center')
+      }else if(b.siege?.reliefNotice>0){
+        box(c,485,148,470,34,'#182d3fee',4,'#7ec4f5')
+        text(c,`${b.siege.reliefGateName||'城门'}守军被全歼 · 其余城墙已分遣小队驰援！`,720,165,16,'#bfe5ff',700,'center')
       }
       this.drawCampaignRoster()
     }else{
       text(c,b.groups?.length>1?`混编火力 · ${b.groups.length} 种武器协同作战`:`当前军械 · ${b.weapon.name}`,42,704,21,b.weapon.color,700);text(c,'点击或拖动战场移动部队 · 进入射程自动开火',42,743,16,C.muted)
     }
     const atFit=Math.abs(cam.zoom-fit)<.015
+    if(playerCityDef&&b.siege?.gates?.length){
+      const selected=b.selectedUnit
+      if(selected?.onWall&&!b.mortarDeployed(selected)){
+        box(c,736,620,108,40,'rgba(13,25,23,.88)',6,'rgba(215,206,148,.48)')
+        this.button('battle-descend-wall',742,626,96,28,'下墙进城',()=>{
+          if(b.descendSelected())this.notify(`${selected.name}正在沿城门阶梯下墙入城`)
+        },'accent')
+      }
+      box(c,854,620,364,40,'rgba(13,25,23,.88)',6,'rgba(215,206,148,.38)')
+      b.siege.gates.forEach((g,i)=>{
+        const gx=860+i*89
+        const label=g.breached?`${g.name}已破`:g.sortieOpen?`${g.name}已开`:`${g.name}关`
+        const style=g.breached?'dark':g.sortieOpen?'accent':'light'
+        this.button('gate-toggle-'+g.side,gx,626,83,28,label,()=>{
+          const r=b.togglePlayerGate(g)
+          if(r?.message)this.notify(r.message)
+        },style)
+      })
+    }
+    if(b.garrison&&!b.autoRaidExchange){
+      box(c,1091,619,132,42,'rgba(13,25,23,.84)',6,'rgba(215,206,148,.38)')
+      this.button('battle-vision',1095,623,124,34,VISION_MODES[visionMode],()=>{
+        this.visionMode=(visionMode+1)%VISION_MODES.length
+        this.dirty=true
+      },visionMode===1?'accent':'light')
+    }
     box(c,1230,620,172,40,'rgba(13,25,23,.84)',6,'rgba(215,206,148,.38)')
     this.button('battle-zoom-out',1236,626,36,28,'−',()=>{this.zoomBattleCamera(1/1.25)},'light')
     this.button('battle-zoom-reset',1276,626,80,28,arena.expanded&&atFit?'全局':`${Math.round(cam.zoom*100)}%`,()=>{this.resetBattleCamera()},atFit?'dark':'accent')
     this.button('battle-zoom-in',1360,626,36,28,'＋',()=>{this.zoomBattleCamera(1.25)},'light')
     if(b.breather>0)text(c,b.wave>=b.goal?'战场已清理':'警戒待命 · 下一波即将抵达',720,158,19,C.olive,700,'center')
+  }
+  openCityDefense(cityId){
+    const s=this.save,site=mapRegion(cityId)
+    if(!site||site.type!=='city'||regionOwner(s,cityId)!=='player'){this.notify('请先占领该城池再进行城防布防');return}
+    const localUnits=s.baseVillageId===cityId?baseDisplayForces(s).units:regionLocalUnits(s,cityId)
+    if(!localUnits.length){this.notify('请先向该城池派驻守军，再布置城防阵位');return}
+    const roster=localUnits.map(u=>({id:u.id,name:unitName(u),type:u.type,troops:u.troops}))
+    const preview=createCityDefensePreview(cityId,roster,regionRecord(s,cityId)?.defensePlan||null)
+    this.cityDefense={cityId,site,...preview,selectedUnitId:preview.units[0]?.id??null}
+    this.cityDefenseScroll=0
+    this.scene='city-defense';this.modal=null;this.battleCamera=null;this.cancelTouch();this.dirty=true
+  }
+  applyCityDefensePreset(mode){
+    const cd=this.cityDefense;if(!cd)return
+    const positions=defaultCityDefensePositions(cd.units,cd.siege,cd.obstacles,null,mode)
+    cd.units.forEach((u,i)=>{u.x=positions[i].x;u.y=positions[i].y;u.onWall=positions[i].onWall;u.wallSide=positions[i].wallSide})
+    this.notify(mode==='inner'?'已将全部驻军撤入城内待命':'已按四面城墙与城内街区均衡布防')
+    this.dirty=true
+  }
+  commandCityDefense(wp,hitScale=1){
+    const cd=this.cityDefense;if(!cd)return
+    const r=34*hitScale
+    const hit=cd.units.filter(u=>Math.hypot(u.x-wp.x,u.y-wp.y)<=r).sort((a,b)=>Math.hypot(a.x-wp.x,a.y-wp.y)-Math.hypot(b.x-wp.x,b.y-wp.y))[0]
+    if(hit){cd.selectedUnitId=hit.id;this.dirty=true;return}
+    const unit=cd.units.find(u=>u.id===cd.selectedUnitId)
+    if(!unit){this.notify('请先点选一支守军部队');return}
+    const placed=placeCityDefender(wp.x,wp.y,cd.siege,cd.obstacles)
+    if(!placed.ok){this.notify(placed.message);return}
+    unit.x=placed.x;unit.y=placed.y;unit.onWall=placed.onWall;unit.wallSide=placed.wallSide
+    this.dirty=true
+  }
+  saveCityDefense(){
+    const cd=this.cityDefense;if(!cd)return
+    const record=regionRecord(this.save,cd.cityId)
+    if(record&&!record.enemies.length){
+      record.defensePlan=Object.fromEntries(cd.units.map(u=>[u.id,{x:Math.round(u.x),y:Math.round(u.y),onWall:!!u.onWall,...(u.onWall&&u.wallSide?{wallSide:u.wallSide}:{})}]))
+      this.persist()
+    }
+    const cityId=cd.cityId,name=cd.site.name
+    this.cityDefense=null;this.openWorldMap();this.openRegion(cityId)
+    this.notify(`已保存${name}城防布防，敌军来袭时将按此阵型守城`)
+  }
+  cancelCityDefense(){
+    const cityId=this.cityDefense?.cityId
+    this.cityDefense=null;this.openWorldMap()
+    if(cityId)this.openRegion(cityId)
+  }
+  drawCityDefense(){
+    const cd=this.cityDefense
+    if(!cd){this.openWorldMap();return}
+    const c=this.ctx,{x:left,w:width}=this.mapView,right=left+width
+    const arena=EXPANDED_ARENA,fit=this.battleFitZoom(arena),cam=this.constrainBattleCamera(),cy=BATTLE_VIEW.y+BATTLE_VIEW.h/2
+    const ms=Math.min(1.65,1/Math.pow(cam.zoom,.55))
+    box(c,left,BATTLE_VIEW.y,width,BATTLE_VIEW.h,'#15221e')
+    c.save()
+    c.beginPath();c.rect(left,BATTLE_VIEW.y,width,BATTLE_VIEW.h);c.clip()
+    c.translate(720,cy);c.scale(cam.zoom,cam.zoom);c.translate(-cam.x,-cam.y)
+    battleGround(c,arena.x,arena.w,'city',cd.siege,arena,cd.covers,0)
+    // 淡淡勾勒四面可布防城墙马道，提示玩家可直接点选城墙上墙布防。
+    const s=cd.siege,wt=s.wallThick
+    c.save();c.strokeStyle='rgba(232,185,72,.52)';c.lineWidth=3*ms;c.setLineDash([16*ms,10*ms])
+    c.strokeRect(s.left+wt/2,s.top+wt/2,s.right-s.left-wt,s.bottom-s.top-wt)
+    c.restore()
+    siegeCovers(c,cd.covers,cd.siege,ms)
+    for(const unit of cd.units){
+      const selected=unit.id===cd.selectedUnitId
+      tacticalMarker(c,unit,false,selected,false,ms)
+    }
+    siegeLabels(c,cd.siege)
+    c.strokeStyle='rgba(215,206,148,.48)';c.lineWidth=2/cam.zoom;c.strokeRect(arena.x,arena.y,arena.w,arena.h)
+    c.restore()
+    box(c,left,0,width,116,C.paper);line(c,left,115,right,115,C.gold)
+    title(c,`${cd.site.name} · 城防布防`,42,37,29)
+    text(c,'点选驻军，再点击四面城墙（射程+120 · 减伤50%）或城内街区部署防位',42,80,16,C.gold)
+    this.button('defense-auto',740,32,146,52,'四门均衡',()=>this.applyCityDefensePreset('balanced'),'light')
+    this.button('defense-inner',900,32,146,52,'全撤城内',()=>this.applyCityDefensePreset('inner'),'light')
+    this.button('defense-cancel',1060,32,130,52,'取消',()=>this.cancelCityDefense(),'light')
+    this.button('defense-save',1204,32,192,52,'保存布防',()=>this.saveCityDefense(),'accent')
+    box(c,30,123,600,32,'#10201ed9',5)
+    const sel=cd.units.find(u=>u.id===cd.selectedUnitId)
+    const wallSideName={west:'西墙城墙',east:'东墙城墙',north:'北墙城墙',south:'南墙城墙'}
+    const selPos=sel?(sel.onWall?wallSideName[sel.wallSide]||'城墙上':'城内街区'):''
+    text(c,sel?`已选 ${sel.name}（${selPos}）· 点击城墙或城内街区调整位置`:'请点击下方或城内驻军选中后调整位置',42,139,15,UNIT_COLORS.selected,600)
+    const wallNum=cd.units.filter(u=>u.onWall).length
+    box(c,1120,123,282,32,'#10201ed9',5)
+    text(c,`守军 ${cd.units.length} 支 · 城墙 ${wallNum} 支 / 城内 ${cd.units.length-wallNum} 支`,1390,139,15,C.ink,600,'right')
+    const atFit=Math.abs(cam.zoom-fit)<.015
+    if(sel?.onWall){
+      box(c,1112,620,108,40,'rgba(13,25,23,.88)',6,'rgba(215,206,148,.48)')
+      this.button('defense-descend',1118,626,96,28,'下墙进城',()=>{
+        const gate=cd.siege.gates.find(g=>g.side===sel.wallSide)||cd.siege.gates[0]
+        const placed=placeCityDefender(gate.innerX,gate.innerY,cd.siege,cd.obstacles)
+        if(placed.ok&&!placed.onWall){sel.x=placed.x;sel.y=placed.y;sel.onWall=false;sel.wallSide=null;this.dirty=true}
+      },'accent')
+    }
+    box(c,1230,620,172,40,'rgba(13,25,23,.84)',6,'rgba(215,206,148,.38)')
+    this.button('battle-zoom-out',1236,626,36,28,'−',()=>{this.zoomBattleCamera(1/1.25)},'light')
+    this.button('battle-zoom-reset',1276,626,80,28,atFit?'全局':`${Math.round(cam.zoom*100)}%`,()=>{this.resetBattleCamera()},atFit?'dark':'accent')
+    this.button('battle-zoom-in',1360,626,36,28,'＋',()=>{this.zoomBattleCamera(1.25)},'light')
+    box(c,left,667,width,143,C.paper);line(c,left,667,right,667,C.gold)
+    text(c,'驻城部队（敌军来袭时将按以下防位展开守城战）',42,688,15,C.muted,600)
+    const scrollable=this.drawHorizontalScrollRoster({source:'city-defense',scene:'city-defense',key:'cityDefenseScroll',view:{x:42,y:708,w:1354,h:94},rows:cd.units,colWidth:212,cardWidth:200,cardHeight:82},(unit,x)=>{
+      const y=710,selected=unit.id===cd.selectedUnitId,color=selected?UNIT_COLORS.selected:UNIT_COLORS.friendly
+      box(c,x,y,200,82,selected?'#16462d':'#3a2325',3,color)
+      text(c,unit.name,x+14,y+21,19,color,700,'left',172)
+      text(c,`${number(unit.troops)} 人`,x+14,y+46,15,C.muted,600)
+      text(c,unit.onWall?wallSideName[unit.wallSide]||'城墙上':'城内待命',x+14,y+67,13,unit.onWall?C.gold:C.olive,700)
+      this.buttons.push({id:'defense-unit-'+unit.id,x,y,w:200,h:82,fn:()=>{cd.selectedUnitId=unit.id;this.dirty=true}})
+    })
+    if(scrollable)text(c,`左右滑动查看全部 ${cd.units.length} 支部队`,1396,688,13,C.muted,500,'right')
   }
   drawWeapons(type){
     const c=this.ctx,s=this.save
@@ -2166,11 +2750,12 @@ export class Game {
     c.save();c.translate(720,318);c.scale(1.15,1.15);siteArt(c,'base',C.red,false,false,home.siteType);c.restore()
     text(c,home.name,720,392,34,C.ink,700,'center')
     text(c,`根据地指挥中心 · 留守兵力 ${base.troops.toLocaleString()} 人`,720,436,19,C.gold,700,'center')
-    const isVillageBase=isVillage(home.villageId)
-    text(c,`${isVillageBase?'本村':'本地'}驻军 ${base.garrisonCount} 支 · 其他留守 ${base.units.length-base.garrisonCount} 支 · 未编 ${number(base.unassigned)} 人`,720,474,17,C.ink,600,'center')
+    const isVillageBase=isVillage(home.villageId),extraUnits=base.units.length-base.garrisonCount
+    text(c,`总部驻军 ${base.garrisonCount} 支${extraUnits>0?` · 留守分队 ${extraUnits} 支`:''} · 未编 ${number(base.unassigned)} 人`,720,474,17,C.ink,600,'center')
     const villages=controlledVillages(s),units=villages.flatMap(v=>villageUnits(s,v.id)),troops=units.reduce((sum,u)=>sum+u.troops,0)
     text(c,'名下 '+villages.length+' 个村庄 · 驻军 '+units.length+' 支 / '+troops.toLocaleString()+' 人',720,512,18,C.olive,600,'center')
-    if(s.baseVillageId!=null)text(c,`从「${isVillageBase?'管理本村驻军':'管理驻地驻军'}」可查看、转移或撤回本地的驻防部队。`,720,553,15,C.muted,400,'center')
+    if(s.baseVillageId!=null)text(c,`新编与撤回部队默认驻守总部，可随时调派或从「${isVillageBase?'管理本村驻军':'管理驻地驻军'}」管理。`,720,553,15,C.muted,400,'center')
+    if(s.baseVillageId!=null)this.button('base-transfer',895,256,230,39,'转移驻地',()=>this.openTransferPicker(home.roadId),'accent')
     this.button('base-home',312,615,192,42,'返回指挥部',()=>this.home(),'light')
     if(s.baseVillageId!=null)this.button('base-village',519,615,192,42,isVillageBase?'管理本村驻军':'管理驻地驻军',()=>isVillageBase?this.openVillage(home.villageId):this.openRegion(home.roadId),'accent')
     this.button('base-map',726,615,192,42,'定位根据地',()=>{this.openWorldMap();this.mapSelected='base';focusCamera(this.mapCamera,home)},'light')
@@ -2207,40 +2792,51 @@ export class Game {
   drawVillage(){
     const c=this.ctx,s=this.save,id=this.villageId,units=villageUnits(s,id),local=villageLocalUnits(s,id),troops=local.reduce((sum,u)=>sum+u.troops,0)
     // 本村驻军与分出留村的部队，缩进排在上级下面（含正在本村设施或田地工作的分队）。
-    const roster=lineagePages(lineageRows(local),3),pages=roster.length;this.villagePage=Math.min(this.villagePage||0,pages-1)
+    const rows=lineageRows(local)
     text(c,'驻军 '+local.length+' 支 / '+troops.toLocaleString()+' 人 · '+(troops?'守护本村乡亲':'尚未派驻保护部队'),312,277,22,troops?C.olive:C.gold,700)
     const rule=populationRule(id)
     text(c,rule.name+' · 村民 '+villagePopulation(s,id)+' / '+rule.cap+' 人',312,309,16,C.muted)
+    this.button('village-transfer',895,256,230,39,'转移驻地',()=>this.openTransferPicker(villageRegionId(id)),'accent')
     this.button('village-station',312,335,257,38,'调入驻军',()=>this.open('village-station'),'accent')
     this.button('village-fields',590,335,257,38,'查看周边田地',()=>{this.openWorldMap();focusCamera(this.mapCamera,mapLocation(id))},'light')
     const mobilizing=!!s.allVillagesMobilizing&&mobilizationSites(s).length>0
     this.button('village-recruitment',868,335,257,38,mobilizing?'正在发动群众':'发动群众',()=>{this.localVillage=id;this.open('recruitment')},mobilizing?'accent':'active')
-    roster[this.villagePage].forEach(({unit,depth},i)=>{
-      const y=391+i*48,busy=formationActivity(s,unit.id,true),x=rosterRowX(depth)
-      box(c,x,y,1125-x,40,C.raised,2,C.line);text(c,unitName(unit),x+15,y+20,depth?17:20,C.ink,700)
-      text(c,`${number(unit.troops)} 人 · 可派 ${availableWorkforce(s,unit.id)}`,523,y+11,13,C.olive,600)
+    const scrollable=this.drawScrollableRoster({source:'village',key:'villageScroll',view:{x:312,y:387,w:813,h:185},rows,rowHeight:46,cardHeight:40},({unit,depth},y,right)=>{
+      const busy=formationActivity(s,unit.id,true),x=rosterRowX(depth)
+      box(c,x,y,right-x,40,C.raised,2,C.line);text(c,unitName(unit),x+15,y+20,depth?17:20,C.ink,700,'left',500-x)
+      const available=availableWorkforce(s,unit.id)
+      text(c,number(unit.troops)+' 人'+(available<unit.troops?' · 可派 '+number(available):''),523,y+11,14,C.olive,600,'left',137)
       drawLoadoutBadge(c,unit,523,y+29)
+      const parentState=splitParentState(s,unit)
       if(!units.includes(unit)){
-        text(c,busy?activityLabel(busy):'待命中 · 可在大地图调往他处',715,y+20,15,busy?C.gold:C.muted)
-        if(!busy&&unit.splitParent!==undefined)this.button('village-rejoin-'+unit.id,1025,y+5,100,30,'合回上级',()=>this.combineBranch(unit),'accent')
+        text(c,busy?activityLabel(busy):'待命中 · 可在大地图调往他处',710,y+20,15,busy?C.gold:C.muted)
+        if(!busy&&parentState.sameSite)this.button('village-rejoin-'+unit.id,right-102,y+5,98,30,'合回上级',()=>this.combineBranch(unit),'accent')
         return
       }
-      text(c,busy?activityLabel(busy):'驻防保护中',654,y+20,14,busy?C.gold:C.muted)
-      if(!busy){
-        this.button('village-edit-'+unit.id,733,y+5,92,30,'修改编制',()=>this.editFormation(unit,true),'accent')
-        if(garrisonSplitTypes(s,unit).length)this.button('village-split-'+unit.id,833,y+5,92,30,'分出部队',()=>this.openGarrisonSplit(unit.id,'village'),'light')
-        else if(unit.splitParent!==undefined)this.button('village-rejoin-'+unit.id,833,y+5,92,30,'合回上级',()=>this.combineBranch(unit),'accent')
-        this.button('village-transfer-'+unit.id,933,y+5,92,30,'转移驻地',()=>this.openGarrisonTransfer(unit.id,villageRegionId(id)),'accent')
-      }
-      this.button('village-recall-'+unit.id,1033,y+5,92,30,'撤回总部',()=>{
+      const isCurrentBase=id===s.baseVillageId
+      const canSplit=!busy&&garrisonSplitTypes(s,unit).length>0
+      const canRejoin=!busy&&parentState.sameSite
+      const canRecall=!isCurrentBase&&(!parentState.hasParent||parentState.sameSite)
+      const recallFn=()=>{
         const result=startRecallMarch(s,villageRegionId(id),unit.id);if(!result.ok){this.notify(result.message);return}
         this.persist()
         if(!villageUnits(s,id).length){this.openWorldMap();if(result.order)focusCamera(this.mapCamera,mapLocation(id,s))}
         this.notify(result.message)
-      },'light')
+      }
+      const actions=[]
+      if(!busy){
+        actions.push({id:'village-edit-'+unit.id,label:'修改编制',fn:()=>this.editFormation(unit,true),style:'accent'})
+        if(canRejoin)actions.push({id:'village-rejoin-'+unit.id,label:'合回上级',fn:()=>this.combineBranch(unit),style:'accent'})
+        if(canSplit)actions.push({id:'village-split-'+unit.id,label:'分出部队',fn:()=>this.openGarrisonSplit(unit.id,'village'),style:'light'})
+      }
+      if(canRecall)actions.push({id:'village-recall-'+unit.id,label:'撤回总部',fn:recallFn,style:'light'})
+      text(c,busy?activityLabel(busy):isCurrentBase?'总部驻守':actions.length===4?'驻防中':'驻防保护中',669,y+20,14,busy?C.gold:C.muted)
+      const btnW=90,gap=7
+      const startX=right-4-(actions.length*btnW+Math.max(0,actions.length-1)*gap)
+      actions.forEach((act,idx)=>this.button(act.id,startX+idx*(btnW+gap),y+5,btnW,30,act.label,act.fn,act.style))
     })
-    if(!units.length)text(c,'暂无驻军，点击“调入驻军”选择空闲的独立部队。',312,435,18,C.muted)
-    if(pages>1){this.button('village-prev',312,540,100,30,'上一页',()=>{this.villagePage=Math.max(0,this.villagePage-1)},'light');this.button('village-next',428,540,100,30,'下一页',()=>{this.villagePage=Math.min(pages-1,this.villagePage+1)},'light');text(c,(this.villagePage+1)+' / '+pages,553,555,14,C.muted)}
+    if(!local.length)text(c,'暂无驻军，点击“调入驻军”选择空闲的独立部队。',312,435,18,C.muted)
+    if(scrollable)text(c,'上下滑动查看更多驻军',1125,309,13,C.muted,500,'right')
     this.drawArmoryActions(id,'village',582,36)
     this.button('village-back',312,632,230,30,id===s.baseVillageId?'返回根据地':'返回大地图',()=>id===s.baseVillageId?this.open('base'):this.openWorldMap(),'light')
     if(s.baseVillageId!=null&&s.baseVillageId!==id)this.button('village-relocate-base',886,632,239,30,'设为根据地中心',()=>this.openBaseRelocation(id),'accent')
@@ -2261,7 +2857,8 @@ export class Game {
     this.garrisonSplitTroops=Math.max(kind.min,Math.min(max,this.garrisonSplitTroops||kind.min))
     text(c,`从 ${unitName(unit)}（${unit.troops}人）分出一支所属分队 · 原驻军保留 ${unit.troops-this.garrisonSplitTroops} 人`,312,282,18,C.ink,700)
     text(c,'选择分出编制（须低于原编制）',312,324,14,C.muted)
-    types.forEach((k,i)=>this.button('gsplit-type-'+k.id,312+i*128,346,116,38,k.name,()=>{this.garrisonSplitType=k.id;this.garrisonSplitTroops=k.min},k.id===kind.id?'accent':'light'))
+    const typeGap=12,typeW=Math.min(116,Math.floor((813-Math.max(0,types.length-1)*typeGap)/Math.max(1,types.length)))
+    types.forEach((k,i)=>this.button('gsplit-type-'+k.id,312+i*(typeW+typeGap),346,typeW,38,k.name,()=>{this.garrisonSplitType=k.id;this.garrisonSplitTroops=k.min},k.id===kind.id?'accent':'light'))
     text(c,`分出人数：${kind.min}—${max} 人（按比例调拨武器）`,312,414,14,C.muted)
     this.button('gsplit-minus',312,442,56,40,'−',()=>{this.garrisonSplitTroops=Math.max(kind.min,this.garrisonSplitTroops-1)},'light')
     this.button('gsplit-count',380,442,270,40,this.garrisonSplitTroops+' 人 · 点击输入',()=>wx.showModal({title:'设置分出人数',editable:true,content:String(this.garrisonSplitTroops),placeholderText:`输入 ${kind.min}—${max} 人`,maxLength:5,inputLabel:'分出人数',numberLabel:'分出人数',confirmText:'确认',numberInput:true,minValue:kind.min,maxValue:max,success:r=>{
@@ -2323,21 +2920,20 @@ export class Game {
     },ids.length?'accent':'light')
   }
   setFacilityStaffing(adding=false){
-    this.addingFacilityStaff=adding;this.facilitySelected=[];this.facilityPage=0;this.dirty=true
+    this.addingFacilityStaff=adding;this.facilitySelected=[];this.facilityScroll=0;this.gatherListScroll=0;this.facilityTaskScroll=0;this.dirty=true
   }
   drawFacilityPicker(stationed=null,limit=Infinity){
     const c=this.ctx,s=this.save,roots=stationed||(this.localVillage?armoryLocalUnits(s,this.localVillage):formationRoots(s))
-    const roster=lineagePages(lineageRows(roots),3),pages=roster.length
-    this.facilityPage=Math.min(this.facilityPage||0,pages-1)
+    const rows=lineageRows(roots)
     const chosen=this.facilitySelected||[]
-    roster[this.facilityPage].forEach(({unit,depth},i)=>{
-      const x=rosterRowX(depth),y=410+i*45,busy=formationActivity(s,unit.id,!!stationed||!!this.localVillage),selected=chosen.includes(unit.id)
-      box(c,x,y,1125-x,37,selected?'#31432d':C.raised,2,selected?C.olive:C.line)
+    const scrollable=this.drawScrollableRoster({source:this.modal,key:'facilityScroll',view:{x:312,y:406,w:813,h:174},rows,rowHeight:45,cardHeight:37},({unit,depth},y,right)=>{
+      const x=rosterRowX(depth),busy=formationActivity(s,unit.id,!!stationed||!!this.localVillage),selected=chosen.includes(unit.id)
+      box(c,x,y,right-x,37,selected?'#31432d':C.raised,2,selected?C.olive:C.line)
       text(c,(selected?'☑ ':'☐ ')+unitName(unit),x+15,y+19,depth?16:18,C.ink,600)
       text(c,unit.troops+' 人'+(unit.children?' · 包含全部下属':''),580,y+19,15,C.muted)
       drawLoadoutBadge(c,unit,776,y+19)
-      text(c,busy?activityLabel(busy):'可派驻',1108,y+19,14,busy?C.gold:C.olive,500,'right')
-      this.buttons.push({id:'facility-unit-'+unit.id,x,y,w:1125-x,h:37,fn:()=>{
+      text(c,busy?activityLabel(busy):'可派驻',right-12,y+19,14,busy?C.gold:C.olive,500,'right')
+      this.buttons.push({id:'facility-unit-'+unit.id,x,y,w:right-x,h:37,fn:()=>{
         if(busy){this.notify('该部队正在执行任务，请先召回归队');return}
         const current=this.facilitySelected||[]
         if(current.includes(unit.id))this.facilitySelected=current.filter(id=>id!==unit.id)
@@ -2346,33 +2942,29 @@ export class Game {
       }})
     })
     if(!roots.length)text(c,this.localVillage?'本据点暂无驻军，请先调入部队。':'暂无独立编制，请先到我的部队组建。',312,462,19,C.muted)
-    if(pages>1){
-      this.button('facility-prev',312,554,100,29,'上一页',()=>{this.facilityPage=Math.max(0,this.facilityPage-1)},'light')
-      this.button('facility-next',428,554,100,29,'下一页',()=>{this.facilityPage=Math.min(pages-1,this.facilityPage+1)},'light')
-    }
     const workers=roots.filter(unit=>chosen.includes(unit.id)).reduce((sum,unit)=>sum+unit.troops,0)
-    text(c,'已选 '+chosen.length+(Number.isFinite(limit)?' / '+limit:'')+' 支 · '+workers+' 人',pages>1?552:312,576,14,C.muted)
+    text(c,'已选 '+chosen.length+(Number.isFinite(limit)?' / '+limit:'')+' 支 · '+workers+' 人',312,596,14,C.muted)
+    if(scrollable)text(c,'上下滑动查看更多',1125,596,13,C.muted,500,'right')
     return workers
   }
   openWorkDispatch(kind,id){
     if(kind==='armory'?!isArmorySite(id):!isVillage(id))return
-    this.workKind=kind;this.workVillage=id;this.workPage=0;this.workPlan=[];this.workReturn=kind==='farm'?'farm':'base-armory';this.modal='work-dispatch';this.dirty=true
+    this.workKind=kind;this.workVillage=id;this.workScroll=0;this.workPlan=[];this.workReturn=kind==='farm'?'farm':'base-armory';this.modal='work-dispatch';this.dirty=true
   }
   returnWorkDispatch(){this.modal=this.workReturn;this.dirty=true}
   drawWorkDispatch(){
     const c=this.ctx,s=this.save,units=armoryLocalUnits(s,this.workVillage)
     const armoryTask=this.workKind==='armory'?s.armoryTasks[armoryTaskKey(s,this.factoryProduct||'rifle',this.workVillage)]:null
-    const roster=lineagePages(lineageRows(units)),pages=roster.length
-    this.workPage=Math.min(this.workPage||0,pages-1)
+    const rows=lineageRows(units)
     text(c,'从'+mapLocation(this.workVillage,s).name+(this.workKind==='farm'?'本地部队':'驻军')+'中选择',312,277,22,C.ink,700)
     text(c,'派出编制和人数另行设置，其余人员留守。',312,309,16,C.muted)
-    roster[this.workPage].forEach(({unit,depth},i)=>{
-      const x=rosterRowX(depth),y=335+i*50,free=availableWorkforce(s,unit.id),planned=this.workPlan.find(a=>a.unitId===unit.id)
+    const scrollable=this.drawScrollableRoster({source:'work-dispatch',key:'workScroll',view:{x:312,y:332,w:813,h:244},rows,rowHeight:50,cardHeight:42},({unit,depth},y,right)=>{
+      const x=rosterRowX(depth),free=availableWorkforce(s,unit.id),planned=this.workPlan.find(a=>a.unitId===unit.id)
       const alreadyAssigned=armoryTask?.unitIds.includes(unit.id)
-      box(c,x,y,1125-x,42,C.raised,2,C.line);text(c,unitName(unit),x+15,y+21,depth?17:20,C.ink,700)
+      box(c,x,y,right-x,42,C.raised,2,C.line);text(c,unitName(unit),x+15,y+21,depth?17:20,C.ink,700)
       text(c,'可派 '+free+' 人'+(planned?' · 已选 '+planned.troops+' 人':' / 共 '+unit.troops+' 人'),580,y+21,16,C.olive)
       drawLoadoutBadge(c,unit,823,y+21)
-      this.button('work-root-'+unit.id,979,y+5,132,30,alreadyAssigned?'已在本产线':planned?'调整派遣':free?'选择原部队':'暂无余员',()=>{
+      this.button('work-root-'+unit.id,right-138,y+6,132,30,alreadyAssigned?'已在本产线':planned?'调整派遣':free?'选择原部队':'暂无余员',()=>{
         if(alreadyAssigned){this.notify('这支部队已在本产线工作');return}
         if(!free){this.notify('该部队人员已全部派出');return}
         const suggested=this.workKind==='armory'?PRODUCTS.find(product=>product.id===(this.factoryProduct||'rifle')).workers:free<=12?Math.ceil(free/2):7
@@ -2380,9 +2972,9 @@ export class Game {
       },free&&!alreadyAssigned?'accent':'light')
     })
     if(!units.length)text(c,'本据点暂无驻军，请先调入部队。',312,420,20,C.muted)
-    if(pages>1){this.button('work-prev',312,550,100,30,'上一页',()=>{this.workPage=Math.max(0,this.workPage-1)},'light');this.button('work-next',428,550,100,30,'下一页',()=>{this.workPage=Math.min(pages-1,this.workPage+1)},'light')}
     const workers=this.workPlan.reduce((n,a)=>n+a.troops,0)
     text(c,'已选 '+this.workPlan.length+' 支分队 / '+workers+' 人 · '+(this.workKind==='farm'?'完工得粮 '+number(helpHarvestYield(workers))+' 份':'可继续选择其他原部队'),312,591,16,C.olive)
+    if(scrollable)text(c,'上下滑动查看更多',1125,591,13,C.muted,500,'right')
     this.button('work-back',312,615,230,42,'返回任务',()=>this.returnWorkDispatch(),'light')
     this.button('work-submit',565,615,560,42,'确认派遣名单 · '+workers+' 人',()=>this.submitWork(this.workPlan),this.workPlan.length?'accent':'light')
   }
@@ -2405,7 +2997,7 @@ export class Game {
     text(c,unitName(unit)+' · 原编制 '+unit.troops+' 人 · 可派 '+free+' 人',312,276,23,C.ink,700)
     text(c,'临时分队可按实际人数派遣，班、排等沿用对应人数区间。',312,310,15,C.muted)
     if(this.workPlan.some(a=>a.unitId===unit.id))this.button('work-remove',940,294,185,30,'移出派遣名单',()=>{this.workPlan=this.workPlan.filter(a=>a.unitId!==unit.id);this.modal='work-dispatch'},'light')
-    types.forEach((type,i)=>this.button('work-type-'+type.id,312+i%4*208,329+Math.floor(i/4)*37,191,30,type.name,()=>{
+    types.forEach((type,i)=>this.button('work-type-'+type.id,312+i%4*208,329+Math.floor(i/4)*37,189,30,type.name,()=>{
       if(free<type.min){this.notify('人数不足，'+type.name+'至少需要 '+type.min+' 人');return}
       this.workType=type.id;this.workCount=Math.max(type.min,Math.min(this.workCount,type.max,free))
     },this.workType===type.id?'accent':'light'))
@@ -2431,24 +3023,18 @@ export class Game {
     this.persist();this.returnWorkDispatch();this.notify('已派出 '+allocations.length+' 支分队 / '+allocations.reduce((n,a)=>n+a.troops,0)+' 人，余员继续留守')
   }
   workNames(task){return task.allocations?task.allocations.map(a=>unitName(this.save.formations.find(u=>u.id===a.unitId))+'派出'+(DUTY_TYPES.find(t=>t.id===a.type)?.name||'分队')+' '+a.troops+'人').join('、'):task.unitIds.map(id=>unitName(this.save.formations.find(u=>u.id===id))).join('、')}
-  drawActiveWorkerList(task,prefix,pageKey,onStop,pageRight=1125){
-    const c=this.ctx,s=this.save,ids=task.unitIds||[],pages=Math.max(1,Math.ceil(ids.length/3))
-    this[pageKey]=Math.min(this[pageKey]||0,pages-1)
-    if(pages>1){
-      text(c,`${this[pageKey]+1}/${pages}`,pageRight-46,483,12,C.muted,500,'center')
-      this.button(prefix+'-prev',pageRight-92,470,26,24,'‹',()=>{this[pageKey]=Math.max(0,this[pageKey]-1)},'light')
-      this.button(prefix+'-next',pageRight-26,470,26,24,'›',()=>{this[pageKey]=Math.min(pages-1,this[pageKey]+1)},'light')
-    }
-    ids.slice(this[pageKey]*3,this[pageKey]*3+3).forEach((uid,i)=>{
-      const unit=s.formations.find(u=>u.id===uid);if(!unit)return
-      const y=502+i*31,workers=taskWorkersFrom(task,uid,unit)
-      box(c,312,y,813,27,C.raised,2,C.line)
+  drawActiveWorkerList(task,prefix,scrollKey,onStop,hintRight=1125){
+    const c=this.ctx,s=this.save,units=(task.unitIds||[]).map(uid=>s.formations.find(u=>u.id===uid)).filter(Boolean)
+    const scrollable=this.drawScrollableRoster({source:this.modal,key:scrollKey,view:{x:312,y:502,w:813,h:102},rows:units,rowHeight:33,cardHeight:28},(unit,y,right)=>{
+      const uid=unit.id,workers=taskWorkersFrom(task,uid,unit)
+      box(c,312,y,right-312,28,C.raised,2,C.line)
       text(c,unitName(unit),326,y+14,15,C.ink,600)
       const assignment=task.allocations?.find(a=>a.unitId===uid)
       text(c,`${workers} 人${assignment?.remote?' · 随厂派驻':''}`,540,y+14,14,C.olive,600)
       drawLoadoutBadge(c,unit,759,y+14)
-      this.button(`${prefix}-stop-${uid}`,1015,y+2,102,23,'停止工作',()=>onStop(uid),'light')
+      this.button(`${prefix}-stop-${uid}`,right-108,y+2,102,24,'停止工作',()=>onStop(uid),'light')
     })
+    if(scrollable)text(c,'上下滑动',hintRight,484,12,C.muted,500,'right')
   }
   drawFacilityTask(kind,task,product){
     const c=this.ctx,s=this.save,running=facilityRunning(s,kind)&&!hungerStatus(s).disabled
@@ -2458,11 +3044,11 @@ export class Game {
     text(c,'派驻 '+task.workers+' 人 · '+(hungerStatus(s).disabled?'极度饥饿，工作暂停':running?'工作进行中':waiting),312,425,21,running?C.olive:C.gold,700)
     box(c,312,455,813,10,C.line,3);box(c,312,455,813*task.elapsed/FACILITY_INTERVAL,10,C.olive,3)
     text(c,'本轮进度 '+Math.floor(task.elapsed)+' / '+FACILITY_INTERVAL+' 秒',312,484,15,C.muted)
-    this.drawActiveWorkerList(task,'facility-unit','facilityTaskPage',uid=>{
-      if(recallFacility(s,kind,uid)){this.facilitySelected=[];this.facilityPage=0;this.persist();this.notify(`已停止该部队生产${product.name}`)}
+    this.drawActiveWorkerList(task,'facility-unit','facilityTaskScroll',uid=>{
+      if(recallFacility(s,kind,uid)){this.setFacilityStaffing();this.persist();this.notify(`已停止该部队生产${product.name}`)}
     })
     this.button('facility-recall',565,615,315,42,`结束${product.name}生产`,()=>{
-      if(recallFacility(s,kind)){this.facilitySelected=[];this.facilityPage=0;this.persist();this.notify(`已结束${product.name}生产`)}
+      if(recallFacility(s,kind)){this.setFacilityStaffing();this.persist();this.notify(`已结束${product.name}生产`)}
     },'light')
   }
   drawArmory(){
@@ -2546,23 +3132,23 @@ export class Game {
         if(cancelFarming(s,this.farmFieldId)){this.persist();this.notify(farmTaskAt(s,this.farmFieldId)?.phase?'代耕人员开始返村':'已召回归队，可以执行其他任务')}
       },'light')
     }else if(field){
-        const roster=lineagePages(lineageRows(units),3),pages=roster.length;this.farmPage=Math.min(this.farmPage||0,pages-1)
-        roster[this.farmPage].forEach(({unit,depth},i)=>{
-          const x=rosterRowX(depth),y=405+i*38,busy=formationActivity(s,unit.id,true),chosen=this.farmSelected.includes(unit.id)
-          box(c,x,y,1125-x,32,chosen?'#3c4e30':C.raised,2,chosen?C.olive:C.line)
+        const rows=lineageRows(units)
+        const scrollable=this.drawScrollableRoster({source:'farm',key:'farmScroll',view:{x:312,y:400,w:813,h:140},rows,rowHeight:38,cardHeight:32},({unit,depth},y,right)=>{
+          const x=rosterRowX(depth),busy=formationActivity(s,unit.id,true),chosen=this.farmSelected.includes(unit.id)
+          box(c,x,y,right-x,32,chosen?'#3c4e30':C.raised,2,chosen?C.olive:C.line)
           text(c,(chosen?'☑ ':'☐ ')+unitName(unit),x+15,y+16,depth?16:17,C.ink,600)
           text(c,`${number(unit.troops)} 人`,580,y+16,14,C.muted)
           drawLoadoutBadge(c,unit,740,y+16)
-          text(c,busy?activityLabel(busy):'可派出',1108,y+16,14,busy?C.gold:C.olive,600,'right')
-          this.buttons.push({id:'farm-unit-'+unit.id,x,y,w:1125-x,h:32,fn:()=>{
+          text(c,busy?activityLabel(busy):'可派出',right-12,y+16,14,busy?C.gold:C.olive,600,'right')
+          this.buttons.push({id:'farm-unit-'+unit.id,x,y,w:right-x,h:32,fn:()=>{
             if(busy){this.notify('该部队正在执行任务，请等待归队');return}
             this.farmSelected=chosen?this.farmSelected.filter(id=>id!==unit.id):[...this.farmSelected,unit.id]
           }})
         })
         if(!units.length)text(c,homeField?'暂无可选的留守编制。':'本村暂无驻军，请先派部队到本村驻扎。',312,454,17,C.muted)
-        if(pages>1){this.button('farm-prev',312,522,100,25,'上一页',()=>{this.farmPage=Math.max(0,this.farmPage-1)},'light');this.button('farm-next',428,522,100,25,'下一页',()=>{this.farmPage=Math.min(pages-1,this.farmPage+1)},'light')}
-        text(c,'已选 '+selected.length+' 支 / '+count+' 人 · 部队同一时间只能执行一项任务',pages>1?550:312,537,14,C.muted)
-      text(c,'预计得粮 '+number(helpHarvestYield(count))+' 份 · 减耗 '+count+' 批 · 完工报名 '+recruits+' 人',312,573,16,C.gold)
+        text(c,'已选 '+selected.length+' 支 / '+count+' 人 · 部队同一时间只能执行一项任务',312,556,14,C.muted)
+        if(scrollable)text(c,'上下滑动查看更多',1125,556,13,C.muted,500,'right')
+      text(c,'预计得粮 '+number(helpHarvestYield(count))+' 份 · 减耗 '+count+' 批 · 完工报名 '+recruits+' 人',312,584,16,C.gold)
       if(!homeField||units.length)this.button('farm-start',565,615,560,42,'派出代耕 · '+count+' 人',()=>this.dispatchFarm(field,count,[...this.farmSelected]),count?'accent':'light')
     }else{
       text(c,'请在大地图选择本村田地，再安排驻军代耕。',720,455,20,C.muted,500,'center')
@@ -2638,7 +3224,7 @@ export class Game {
     if(kind)this.button('formation-list-add',940,296,185,39,'添加'+kind.name,()=>{this.editFormation(null,false,kind.id)},'accent')
     if(!units.length){icon(c,'formation',720,426,46,C.muted);text(c,kind?'暂无此类独立部队':'暂无待归属分队',720,485,24,C.ink,600,'center');if(kind)text(c,'下属和分队请从所属上级查看',720,527,16,C.muted,400,'center')}
     const scrollable=this.drawScrollableRoster({source:'formation-list',key:'formationListScroll',view:FORMATION_LIST_VIEW,rows,rowHeight:58,cardHeight:50},({unit,depth,indent,hasChildren,folded},y,right)=>{
-      const x=FORMATION_LIST_VIEW.x+indent,activity=formationActivity(s,unit.id),branch=unit.splitParent!==undefined
+      const x=FORMATION_LIST_VIEW.x+indent,activity=formationActivity(s,unit.id),atBase=isBaseGarrison(s,unit.id),busy=formationActivity(s,unit.id,atBase),branch=unit.splitParent!==undefined
       const shortage=unit.troops<FORMATION_TYPES.find(type=>type.id===unit.type).min
       box(c,x,y,right-x,50,C.raised,2,C.line)
       if(hasChildren){
@@ -2651,7 +3237,8 @@ export class Game {
       text(c,unitName(unit),x+38,y+25,depth?18:23,C.ink,700)
       text(c,`${number(unit.troops)} 人`,545,y+14,19,C.olive,700)
       drawLoadoutBadge(c,unit,545,y+36)
-      const status=activity?activityLabel(activity):shortage?(unit.battleDamaged?'战损欠编':'欠编'):unit.children?`下属 ${unit.children.length} 支部队`:branch?'待命':'独立编制'
+      const siteId=garrisonSite(s,unit.id),siteLabel=siteId!=null?mapLocation(siteId,s).name:''
+      const status=busy?((busy==='garrison'||busy==='region')&&siteLabel?`${siteLabel} · 驻防中`:activityLabel(busy)):atBase?(shortage?(unit.battleDamaged?'总部驻守 · 战损欠编':'总部驻守 · 欠编'):'总部驻守'):shortage?(unit.battleDamaged?'战损欠编':'欠编'):unit.children?`下属 ${unit.children.length} 支部队`:branch?'待命':'独立编制'
       text(c,branch?'分队 · '+status:status,740,y+25,17,shortage?C.gold:C.muted)
       this.button('formation-view-'+unit.id,1000,y+7,109,36,'查看',()=>this.openFormationChildren(unit),'light')
     })
@@ -2683,7 +3270,7 @@ export class Game {
     else if(this.formationListType)this.openFormationList(this.formationListType)
     else this.open('formation')
   }
-  openFormationChildren(unit,fromVillage=false){this.formationDetailId=unit.id;this.formationDetailPage=0;this.formationDetailFromVillage=fromVillage;this.modal='formation-detail';this.dirty=true}
+  openFormationChildren(unit,fromVillage=false){this.formationDetailId=unit.id;this.formationDetailScroll=0;this.formationDetailFromVillage=fromVillage;this.modal='formation-detail';this.dirty=true}
   combineBranch(unit){
     const result=rejoinFormation(this.save,unit.id)
     if(!result.ok){this.notify(result.message);return}
@@ -2695,37 +3282,33 @@ export class Game {
     if(!result.ok){this.notify(result.message);return}
     this.persist();this.open('formation');this.notify(`已解除合编，${unit.children.length} 支下属部队恢复原编制，人员武器保留`)
   }
-  openFormationMerge(){this.mergeType='squad';this.mergeSelected=[];this.mergePage=0;this.mergeError='';this.modal='formation-merge';this.dirty=true}
+  openFormationMerge(){this.mergeType='squad';this.mergeSelected=[];this.mergeScroll=0;this.mergeError='';this.modal='formation-merge';this.dirty=true}
   drawFormationMerge(){
     const c=this.ctx,s=this.save,index=FORMATION_TYPES.findIndex(v=>v.id===this.mergeType),next=FORMATION_TYPES[index+1]
     text(c,'选择三支独立的同级部队，组建上一级编制。',312,265,17,C.ink,600)
     FORMATION_TYPES.slice(0,-1).forEach((kind,i)=>{
-      this.button('merge-type-'+kind.id,312+i*116,284,105,38,kind.name,()=>{this.mergeType=kind.id;this.mergeSelected=[];this.mergePage=0;this.mergeError=''},kind.id===this.mergeType?'accent':'light')
+      this.button('merge-type-'+kind.id,312+i*116,284,105,38,kind.name,()=>{this.mergeType=kind.id;this.mergeSelected=[];this.mergeScroll=0;this.mergeError=''},kind.id===this.mergeType?'accent':'light')
     })
-    const candidates=formationPool(s).filter(u=>u.type===this.mergeType),pages=Math.max(1,Math.ceil(candidates.length/4))
-    this.mergePage=Math.max(0,Math.min(this.mergePage||0,pages-1))
-    const page=this.mergePage,selected=this.mergeSelected.map(id=>s.formations.find(u=>u.id===id)).filter(Boolean)
+    const candidates=formationPool(s).filter(u=>u.type===this.mergeType)
+    const selected=this.mergeSelected.map(id=>s.formations.find(u=>u.id===id)).filter(Boolean)
+    let scrollable=false
     if(!candidates.length){
-      box(c,312,341,468,207,C.raised,2,C.line);icon(c,'formation',546,401,44,C.muted)
-      text(c,`暂无独立的${FORMATION_TYPES[index].name}级部队`,546,457,21,C.ink,600,'center')
-      text(c,'先添加部队，或解除已有合编。',546,496,15,C.muted,400,'center')
-    }
-    candidates.slice(page*4,page*4+4).forEach((unit,i)=>{
-      const y=341+i*51,checked=this.mergeSelected.includes(unit.id)
-      box(c,312,y,468,45,C.raised,2,checked?C.olive:C.line)
-      text(c,unitName(unit),328,y+23,21,C.ink,700);text(c,`${number(unit.troops)} 人`,465,y+12,17,C.olive,600)
-      drawLoadoutBadge(c,unit,465,y+33)
-      this.button('merge-select-'+unit.id,666,y+5,99,35,checked?'已选择':'选择',()=>{
-        if(checked)this.mergeSelected=this.mergeSelected.filter(id=>id!==unit.id)
-        else if(this.mergeSelected.length<3)this.mergeSelected.push(unit.id)
-        else{this.mergeError='最多选择三支部队，请先取消一支';return}
-        this.mergeError=''
-      },checked?'accent':'light')
-    })
-    if(pages>1){
-      this.button('merge-prev',312,558,114,34,'上一页',()=>{this.mergePage=Math.max(0,page-1)},'light')
-      text(c,`${page+1} / ${pages}`,490,576,16,C.muted,500,'center')
-      this.button('merge-next',551,558,114,34,'下一页',()=>{this.mergePage=Math.min(pages-1,page+1)},'light')
+      box(c,312,341,468,251,C.raised,2,C.line);icon(c,'formation',546,423,44,C.muted)
+      text(c,`暂无独立的${FORMATION_TYPES[index].name}级部队`,546,479,21,C.ink,600,'center')
+      text(c,'先添加部队，或解除已有合编。',546,518,15,C.muted,400,'center')
+    }else{
+      scrollable=this.drawScrollableRoster({source:'formation-merge',key:'mergeScroll',view:{x:312,y:341,w:472,h:251},rows:candidates,rowHeight:51,cardHeight:45},(unit,y,right)=>{
+        const checked=this.mergeSelected.includes(unit.id)
+        box(c,312,y,right-312,45,C.raised,2,checked?C.olive:C.line)
+        text(c,unitName(unit),328,y+23,21,C.ink,700);text(c,`${number(unit.troops)} 人`,462,y+12,17,C.olive,600)
+        drawLoadoutBadge(c,unit,462,y+33)
+        this.button('merge-select-'+unit.id,right-105,y+5,99,35,checked?'已选择':'选择',()=>{
+          if(checked)this.mergeSelected=this.mergeSelected.filter(id=>id!==unit.id)
+          else if(this.mergeSelected.length<3)this.mergeSelected.push(unit.id)
+          else{this.mergeError='最多选择三支部队，请先取消一支';return}
+          this.mergeError=''
+        },checked?'accent':'light')
+      })
     }
     const troops=selected.reduce((sum,u)=>sum+u.troops,0)
     box(c,798,341,327,251,C.raised,2,C.line)
@@ -2735,6 +3318,7 @@ export class Game {
     WEAPONS.forEach((w,i)=>text(c,`${w.name}：${selected.reduce((sum,u)=>sum+u.weapons[w.id],0)} 把`,818,460+i*24,15,w.color,600))
     const preview=previewFormationMerge(s,this.mergeSelected),message=this.mergeError||(!preview.ok?preview.message:'合编不设人数下限，原部队和武器配置完整保留。')
     text(c,message,312,606,15,this.mergeError||(selected.length===3&&!preview.ok)?C.red:C.muted)
+    if(scrollable)text(c,'上下滑动查看更多',1125,606,13,C.muted,500,'right')
     this.button('merge-cancel',312,625,185,37,'返回编制',()=>this.open('formation'),'light')
     this.button('merge-confirm',940,625,185,37,'确认合编',()=>{
       const result=mergeFormations(s,this.mergeSelected)
@@ -2748,28 +3332,22 @@ export class Game {
     const children=(unit.children||[]).map(id=>s.formations.find(child=>child.id===id))
     const branches=s.formations.filter(child=>child.id!==unit.id&&child.splitParent===unit.id&&!unit.children?.includes(child.id)).sort((first,second)=>first.number-second.number)
     const related=[...children,...branches]
-    const activity=formationActivity(s,unit.id),stationed=activity==='garrison'||activity==='region',fromVillage=this.formationDetailFromVillage
+    const activity=formationActivity(s,unit.id),atBase=isBaseGarrison(s,unit.id),busy=formationActivity(s,unit.id,atBase),stationed=(busy==='garrison'||busy==='region'),fromVillage=this.formationDetailFromVillage
     this.drawFormationBreadcrumb(unit)
     const occupied=formationOccupancy(s,unit.id),maximum=FORMATION_TYPES.find(kind=>kind.id===unit.type).max
     const stats=[[occupied>unit.troops?'本队人数':'总人数',unit.troops],occupied>unit.troops?['编制占用（含分队）',`${number(occupied)} / ${number(maximum)}`]:['直属部队',related.length]]
     stats.forEach(([label,value],i)=>{const x=312+i*420;box(c,x,301,393,69,C.raised,2,C.line);text(c,label,x+16,320,14,C.muted);text(c,value.toLocaleString(),x+16,351,27,C.olive,700)})
     box(c,312,388,488,200,C.raised,2,C.line);text(c,branches.length?(children.length?'直属部队与分队':'所属分队'):children.length?'直属部队':'部队信息',331,411,19,C.ink,700)
     if(related.length){
-      const pages=Math.ceil(related.length/3),page=Math.min(this.formationDetailPage||0,pages-1)
-      this.formationDetailPage=page
-      related.slice(page*3,page*3+3).forEach((child,i)=>{
-        const branch=branches.includes(child),x=branch?341:326,y=430+i*41
-        box(c,x,y,786-x,36,C.panel,2,C.line);text(c,unitName(child),x+12,y+18,branch?16:20,C.ink,700)
-        text(c,`${number(child.troops)} 人`,515,y+10,15,C.olive,700)
-        drawLoadoutBadge(c,child,515,y+26)
-        text(c,branch?'分队':child.children?`下属${child.children.length}支`:'无下属',671,y+11,13,C.muted,400,'right')
-        this.button('child-view-'+child.id,686,y+3,87,30,'查看',()=>this.openFormationChildren(child,fromVillage),'light')
+      const scrollable=this.drawScrollableRoster({source:'formation-detail',key:'formationDetailScroll',view:{x:324,y:426,w:470,h:154},rows:related,rowHeight:41,cardHeight:36},(child,y,right)=>{
+        const branch=branches.includes(child),x=branch?339:326
+        box(c,x,y,right-x,36,C.panel,2,C.line);text(c,unitName(child),x+12,y+18,branch?16:20,C.ink,700)
+        text(c,`${number(child.troops)} 人`,512,y+10,15,C.olive,700)
+        drawLoadoutBadge(c,child,512,y+26)
+        text(c,branch?'分队':child.children?`下属${child.children.length}支`:'无下属',right-103,y+11,13,C.muted,400,'right')
+        this.button('child-view-'+child.id,right-93,y+3,87,30,'查看',()=>this.openFormationChildren(child,fromVillage),'light')
       })
-      if(pages>1){
-        this.button('formation-detail-prev',326,555,93,27,'上一页',()=>{this.formationDetailPage=Math.max(0,page-1)},'light')
-        text(c,`${page+1} / ${pages}`,556,569,14,C.muted,500,'center')
-        this.button('formation-detail-next',680,555,93,27,'下一页',()=>{this.formationDetailPage=Math.min(pages-1,page+1)},'light')
-      }
+      if(scrollable)text(c,'上下滑动',784,411,12,C.muted,500,'right')
     }
     else{
       icon(c,'army',555,465,45,C.olive);text(c,unitName(unit),555,520,29,C.ink,700,'center')
@@ -2778,13 +3356,13 @@ export class Game {
     drawLoadoutBadge(c,unit,977,411)
     WEAPONS.forEach((w,i)=>{weaponArt(c,w.id,871,445+i*28,.34);text(c,w.name,922,445+i*28,16,C.muted);text(c,`${unit.weapons[w.id].toLocaleString()} 把`,1105,445+i*28,18,w.color,600,'right')})
     const branchHint=unit.splitParent!==undefined?(rosterParent?`由${unitName(rosterParent)}分出 · 只在所属上级下列出。`:'原上级已不在编 · 可在待归属分队查看。'):null
-    text(c,stationed?`${activityLabel(activity)}：${unit.children?'选择下属部队补员或调整配发。':'可就地补员或调整配发。'}`:activity?activityLabel(activity)+'：结束当前任务后才能修改、配发、解散或执行其他任务。':parent?`隶属于${unitName(parent)}，人员与武器已计入上级。`:branchHint|| (unit.children?`解除合编将恢复 ${unit.children.length} 支部队，人员武器保持原样。`:unit.troops<FORMATION_TYPES.find(kind=>kind.id===unit.type).min?'欠编部队：保留实际人数，可修改编制补充未编人员。':'可在此修改人数、分配武器或解散部队。'),312,608,14,C.muted)
+    text(c,stationed?`${activityLabel(busy)}：${unit.children?'选择下属部队补员或调整配发。':'可就地补员或调整配发。'}`:busy?activityLabel(busy)+'：结束当前任务后才能修改、配发、解散或执行其他任务。':parent?`隶属于${unitName(parent)}，人员与武器已计入上级。`:atBase?`总部驻守：可随时调往其他据点，也可直接${unit.children?'解除合编':'修改编制、配发或解散'}。`:branchHint|| (unit.children?`解除合编将恢复 ${unit.children.length} 支部队，人员武器保持原样。`:unit.troops<FORMATION_TYPES.find(kind=>kind.id===unit.type).min?'欠编部队：保留实际人数，可修改编制补充未编人员。':'可在此修改人数、分配武器或解散部队。'),312,608,14,C.muted)
     this.button('children-back',312,625,185,37,rosterParent?'返回上级':fromVillage?'返回村庄':'返回分类',()=>{
       if(rosterParent)this.openFormationChildren(rosterParent,fromVillage)
       else if(fromVillage)this.openVillage(this.villageId)
       else this.openFormationList(unit.splitParent!==undefined?ORPHAN_ROSTER:unit.type)
     },'light')
-    if(!parent&&unit.splitParent!==undefined&&rosterParent)this.button('formation-rejoin',513,625,185,37,'合回上级',()=>this.combineBranch(unit),'accent')
+    if(!parent&&splitParentState(s,unit).sameSite&&rosterParent)this.button('formation-rejoin',513,625,185,37,'合回上级',()=>this.combineBranch(unit),'accent')
     if(unit.children){if(!parent)this.button('children-release',940,625,185,37,'解除合编',()=>this.releaseFormation(unit),'accent')}
     else{
       this.button('formation-detail-edit',734,625,185,37,'修改编制',()=>this.editFormation(unit,fromVillage),'accent')
@@ -2865,10 +3443,23 @@ export class Game {
     this.button('formation-plus',1055,390,70,46,'＋',()=>{if(existing)this.setFormationReinforcements(draft.reinforcements+1);else{draft.troops=Math.min(kind.max,draft.troops+1);this.formationError=''}},'light')
     const reinforcementHint=existing&&space.limiting.id!==draft.id?` · ${space.limiting.name}占用 ${number(space.limiting.assigned)} / ${number(space.limiting.maximum)} 人（含分队）`:''
     text(c,existing?`可用未编人员：${space.personnel} 人${reinforcementHint}`:`可用未编人员：${available.troops.toLocaleString()} 人`,312,454,15,draft.troops>available.troops?C.red:C.muted)
-    const allocated=Object.values(draft.weapons).reduce((sum,n)=>sum+n,0)
-    text(c,`配发 ${allocated} 把 · 未配 ${draft.troops-allocated} 人（可卸下原有武器）`,312,481,17,C.ink,700)
+    const guns=firearmCount(draft.weapons),mortars=draft.weapons.mortar||0
+    const dual=Math.max(0,guns+mortars-draft.troops),unarmed=Math.max(0,draft.troops-guns-mortars)
+    const allocLabel=mortars>0
+      ?`枪械 ${guns}/${draft.troops} 把 · 迫击炮 ${mortars}/${draft.troops} 门${dual?`（${dual}人兼配副枪）`:unarmed>0?` · 无武器 ${unarmed} 人`:''}`
+      :`配发 ${guns} 把 · 未配 ${Math.max(0,draft.troops-guns)} 人（可卸下原有武器）`
+    text(c,allocLabel,312,481,16,C.ink,700,'left',498)
     box(c,980,460,145,29,C.raised,2,C.line);text(c,'自动配齐',1052,475,17,C.olive,600,'center')
-    this.buttons.push({id:'formation-auto',x:980,y:460,w:145,h:29,fn:()=>{draft.weapons=autoFormationWeapons(this.save,draft.troops,draft.id);draft.weaponAuto=true;this.formationError=''}})
+    this.buttons.push({id:'formation-auto',x:980,y:460,w:145,h:29,fn:()=>{
+      const keepMortar=Math.min(draft.troops,weaponStock.mortar,draft.weapons.mortar||0)
+      const auto=autoFormationWeapons(this.save,draft.troops,draft.id)
+      if(keepMortar>0){
+        let left=draft.troops
+        for(const w of FIREARM_WEAPONS){auto[w.id]=Math.min(left,weaponStock[w.id]);left-=auto[w.id]}
+        auto.mortar=keepMortar
+      }
+      draft.weapons=auto;draft.weaponAuto=true;this.formationError=''
+    }})
     this.button('formation-unarmed',819,460,145,29,existing?'全部卸下':'暂不配枪',()=>{draft.weapons=Object.fromEntries(WEAPONS.map(weapon=>[weapon.id,0]));draft.weaponAuto=false;this.formationError=''},'light')
     WEAPONS.forEach((w,i)=>{
       const x=312+i*166,y=494,count=draft.weapons[w.id],stock=weaponStock[w.id]
@@ -2884,7 +3475,7 @@ export class Game {
       this.buttons.push({id:'formation-weapon-plus-'+w.id,x:x+112,y:y+51,w:30,h:30,fn:()=>{draft.weapons[w.id]=Math.min(stock,count+1);draft.weaponAuto=false;this.formationError=''}})
     })
     const validation=existing?validateReinforcement(this.save,draft.id,draft.reinforcements,draft.weapons,draft.baseTroops,true):validateFormation(this.save,draft.type,draft.troops,draft.id,draft.weapons),warning=this.formationError||(!validation.ok?validation.message:'')
-    text(c,warning||(existing?'数量为最终总配发，可用数含原配。卸下武器回到可分配库存。':'每人最多配备一把武器。无枪士兵可投掷手榴弹或近战。'),312,603,15,warning?C.red:C.muted)
+    text(c,warning||(existing?'迫击炮可额外兼配自卫枪械，未架炮或炮弹耗尽时自动改用枪械射击。':'枪械每人限1把；迫击炮可额外兼配枪械，无炮弹时自动用枪射击。'),312,603,15,warning?C.red:C.muted)
     this.button('formation-cancel',312,621,185,37,'取消',()=>this.returnFormationEditor(),'light')
     this.button('formation-save',940,621,185,37,draft.id===null?'创建编制':draft.reinforcements?'确认补员':'保存修改',()=>{
       const result=existing?reinforceFormation(this.save,draft.id,draft.reinforcements,draft.weapons,draft.baseTroops,true):setFormation(this.save,draft.type,draft.troops,draft.id,draft.weapons)
@@ -2990,7 +3581,7 @@ export class Game {
     if(active.id==='av'){
       const canFs=typeof wx!=='undefined'&&!!wx.canFullscreen?.()
       const cardH=canFs?66:78,step=canFs?76:92
-      ;[['effects','战斗特效','关闭爆炸粒子，减少画面开销'],['vibration','触感反馈','操作时的触感反馈'],['music','背景音乐','大地图、战场与结算配乐自动切换，可随时关闭']].forEach(([key,label,sub],i)=>{
+      ;[['effects','战斗特效','关闭动态天气和爆炸粒子，保留天气色调'],['vibration','触感反馈','操作时的触感反馈'],['music','背景音乐','大地图、战场与结算配乐自动切换，可随时关闭']].forEach(([key,label,sub],i)=>{
         drawCard(290+i*step,cardH,label,sub,'toggle-'+key,s.settings[key]?'已开启':'已关闭',()=>{
           s.settings[key]=!s.settings[key];if(key==='music')setMusicEnabled(s.settings.music);this.persist()
         },s.settings[key]?'accent':'light')
@@ -3021,10 +3612,11 @@ export class Game {
     this.button('settings-exit',955,614,170,44,'退出游戏',()=>this.exitGame(),'gold')
   }
   drawModal(){
+    this.rosterScroll=null
     const c=this.ctx,s=this.save,type=this.modal
     const detail=s.formations.find(u=>u.id===this.formationDetailId)
     const region=mapRegion(this.regionId)
-    const names={raid:'驻地警报',region:region?.name+' · 地区情报',gathering:region?.name+(region?.type==='river'?' · 捕鱼':' · 材料采集'),'garrison-transfer':'确认转移驻地','march-control':'行军调度','march-reroute':'确认修改目的地','march-attack':'选择出击时机','garrison-split':'从驻军分出部队','work-dispatch':'选择原驻村部队','work-config':'设置派遣编制',village:villageName(this.villageId)+' · 村庄管理','village-station':villageName(this.villageId)+' · 调入驻军',campaign:'主线战役','campaign-deploy':'选择派遣部队','battle-split':'战场分遣',recruitment:'发动群众',kitchen:'灶房',base:'根据地',farm:'耕地',
+    const names={encounter:'行军遭遇战','road-support':'调派增援','road-retreat':'确认撤退',raid:'驻地警报',region:region?.name+' · 地区情报',gathering:region?.name+(region?.type==='river'?' · 捕鱼':' · 材料采集'),'transfer-picker':'转移驻地','garrison-transfer':'确认转移驻地','march-control':'行军调度','march-reroute':'确认修改目的地','march-attack':'选择出击时机','garrison-split':'从驻军分出部队','work-dispatch':'选择原驻村部队','work-config':'设置派遣编制',village:villageName(this.villageId)+' · 村庄管理','village-station':villageName(this.villageId)+' · 调入驻军',campaign:'主线战役','campaign-deploy':'选择派遣部队','battle-split':'战场分遣',recruitment:'发动群众',kitchen:'灶房',base:'根据地',farm:'耕地',
       'base-armory':'兵工厂',formation:'我的部队','formation-list':'分类部队','formation-merge':'组建上级 · 三合一','formation-detail':detail?unitName(detail)+' · 部队详情':'部队详情','formation-edit':this.formationDraft?.id==null?'添加编制':'修改编制',warehouse:'物资仓库',shop:'商城',army:'总指挥',tasks:'作战任务',settings:'指挥设置',restart:'重新开始游戏？',pause:'战斗暂停',result:this.battle?.won?'行动成功':'战斗结束',retreat:'结束本次行动？'}
     modalFrame(c)
     const heading=type==='result'&&this.battle?.raidId?'驻地防守结果':this.localVillage&&type==='base-armory'?mapLocation(this.localVillage,s).name+' · '+names[type]:names[type]
@@ -3032,7 +3624,8 @@ export class Game {
     const dispatchHint=dispatchSite?`${REGION_KINDS[dispatchSite.type]} · ${regionRecord(s,dispatchSite.id).enemies.length?regionRecord(s,dispatchSite.id).enemies.slice(0,3).map(u=>`${u.name} ${u.troops.toLocaleString()}人`).join(' / '):'无敌军，可直接派驻占领'}`:null
     title(c,heading,312,179,32);text(c,dispatchHint||(type==='shop'?this.shopRestockLabel():type==='farm'?'军民同心 · 完工后按出工人数分粮':type==='recruitment'?'军民同心 · 暂停乡亲物资补给':'指临前线  /  作战指挥部'),312,215,14,type==='shop'?C.gold:C.muted,500)
     if(!['result','march-attack'].includes(type))this.button('close',1080,157,48,44,'×',()=>{
-      if(type==='work-dispatch')this.returnWorkDispatch()
+      if(type==='transfer-picker')this.cancelGarrisonTransfer()
+      else if(type==='work-dispatch')this.returnWorkDispatch()
       else if(type==='work-config')this.modal='work-dispatch'
       else if(type==='formation-edit')this.returnFormationEditor()
       else if(type==='formation-detail'&&this.formationDetailFromVillage)this.openVillage(this.villageId)
@@ -3048,8 +3641,10 @@ export class Game {
       else if(type==='restart')this.open('settings')
       else this.modal=null
     },'light')
-    if(type==='raid'){this.drawRaidDetail()
+    if(['encounter','road-support','road-retreat'].includes(type)){this.drawEncounter()
+    }else if(type==='raid'){this.drawRaidDetail()
     }else if(type==='region'){this.drawRegion()
+    }else if(type==='transfer-picker'){this.drawTransferPicker()
     }else if(type==='garrison-transfer'){this.drawGarrisonTransfer()
     }else if(type==='march-control'){this.drawMarchControl()
     }else if(type==='march-reroute'){this.drawMarchReroute()
@@ -3108,6 +3703,20 @@ export class Game {
       text(c,'新开局会重新生成敌军分布，并让你选择根据地。',720,390,17,C.muted,400,'center')
       this.button('cancel-restart',350,510,350,65,'取消',()=>this.open('settings'),'light')
       this.button('confirm-restart',740,510,350,65,'确认重新开始',()=>this.restartGame(),'gold')
+    }else if(this.battle?.encounterId&&(type==='pause'||type==='retreat')){
+      const e=s.encounters.find(e=>e.id===this.battle.encounterId)
+      const haven=safeHaven(s,e)
+      if(type==='pause'){
+        text(c,'遭遇战已暂停',720,323,26,C.ink,700,'center')
+        text(c,'切换为自动应战后，可以在战况播报中再次接管。',720,373,18,C.muted,500,'center')
+        this.button('resume',486,420,468,55,'继续指挥',()=>{this.modal=null},'accent')
+        this.button('road-handover',486,487,468,55,'自动应战 · 返回大地图',()=>this.leaveEncounter(),'active')
+        this.button('leave',486,554,468,55,'撤出战斗',()=>this.open('retreat'),'light')
+      }else{
+        text(c,haven?'幸存部队将撤往'+haven.name+'，敌军残部继续行军。':'暂无安全的撤退地点。',720,374,21,C.ink,600,'center')
+        this.button('cancel',350,510,350,65,'继续作战',()=>{this.modal=null},'light')
+        if(haven)this.button('confirm-retreat',740,510,350,65,'确认撤退',()=>this.leaveEncounter(finishEncounter(s,e,true)),'dark')
+      }
     }else if(type==='pause'){
       text(c,'部队正在等待你的下一道命令。',720,338,25,C.ink,600,'center');text(c,'离开战场会按当前战果结算。',720,393,17,C.muted,400,'center')
       this.button('resume',486,465,468,65,'继续战斗',()=>{this.modal=null},'accent');this.button('leave',486,548,468,60,'结束行动并结算',()=>this.open('retreat'),'light')

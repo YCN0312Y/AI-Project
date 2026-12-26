@@ -1,7 +1,7 @@
 import {ALL_VILLAGES,mapField,mapLocation,mapRegion} from './world-map.js'
 import {clearFarmTask,farmTasks,formationActivity} from './base.js'
 import {freshPopulation,normalizePopulation} from './population.js'
-import {detachGarrison,garrisonSite,recallToStandby,syncIdleBranches} from './state.js'
+import {formationRoots as roots,baseGarrisonSiteId,detachGarrison,garrisonSite,isBaseGarrison,recallToStandby,stationAtBase,syncIdleBranches} from './state.js'
 import {recallFacility} from './facilities.js'
 import {taskWorkersFrom} from './workforce.js'
 import {MATERIAL_LIMIT,gatheringName} from './gathering.js'
@@ -15,7 +15,6 @@ export const freshVillages=()=>({...freshPopulation(),garrisons:{},facilityVilla
 export const isVillage=id=>ALL_VILLAGES.some(v=>v.id===id)
 export const villageRegionId=id=>{const site=ALL_VILLAGES.find(v=>v.id===id);return site?.regionId??site?.id}
 export const villageEnemyTroops=(s,id)=>(s.mapRegions?.[villageRegionId(id)]?.enemies||[]).reduce((sum,unit)=>sum+unit.troops,0)
-const roots=s=>s.formations.filter(u=>!s.formations.some(parent=>parent.children?.includes(u.id)))
 function contains(s,root,id){const unit=s.formations.find(u=>u.id===root);return root===id||!!unit?.children?.some(child=>contains(s,child,id))}
 export function villageOfFormation(s,id){
   for(const village of ALL_VILLAGES)if((s.garrisons?.[village.id]||[]).some(root=>contains(s,root,id)))return village.id
@@ -29,7 +28,12 @@ export function localSplitVillage(s,id){
   return ALL_VILLAGES.find(v=>v.regionId===unit.splitOrigin)?.id??null
 }
 export const unitVillage=(s,id)=>villageOfFormation(s,id)??localSplitVillage(s,id)
-export const villageUnits=(s,id)=>roots(s).filter(u=>(s.garrisons?.[id]||[]).includes(u.id))
+export const villageUnits=(s,id)=>{
+  const ids=s.garrisons?.[id]
+  if(!ids?.length)return []
+  const stationed=new Set(ids)
+  return roots(s).filter(u=>stationed.has(u.id))
+}
 export function villageLocalUnits(s,id){
   const stationed=villageUnits(s,id),seen=new Set(stationed.map(u=>u.id))
   const splits=roots(s).filter(u=>!seen.has(u.id)&&localSplitVillage(s,u.id)===id&&!['march','battle'].includes(formationActivity(s,u.id,true)))
@@ -41,7 +45,7 @@ export function villageControlled(s,id){
 }
 export const controlledVillages=s=>ALL_VILLAGES.filter(v=>villageControlled(s,v.id))
 // 根据地中心所在的村庄或有我方驻军的村庄均可参与发动群众。
-export const garrisonedVillages=s=>ALL_VILLAGES.filter(v=>villageControlled(s,v.id)&&(s.baseVillageId===v.id||villageUnits(s,v.id).length>0))
+export const garrisonedVillages=controlledVillages
 export function normalizeVillages(s,raw){
   Object.assign(s,freshVillages())
   normalizePopulation(s,raw)
@@ -61,7 +65,7 @@ export function reconcileVillageGarrisons(s){
   const tasks=farmTasks(s)
   for(const v of ALL_VILLAGES){
     if(!s.garrisons[v.id])continue
-    s.garrisons[v.id]=s.garrisons[v.id].filter(id=>!tasks.some(task=>task.unitIds?.includes(id)&&task.villageId!==v.id))
+    s.garrisons[v.id]=s.garrisons[v.id].filter(id=>!tasks.some(task=>task.unitIds?.includes(id)&&(task.villageId!=null?task.villageId!==v.id:v.id!==s.baseVillageId)))
     if(!s.garrisons[v.id].length)delete s.garrisons[v.id]
   }
 }
@@ -70,16 +74,32 @@ export function stationTroops(s,villageId,ids){
   if(villageEnemyTroops(s,villageId)>0)return {ok:false,message:'该村已被敌军占领，请先击败守军'}
   const available=roots(s)
   if(!Array.isArray(ids)||!ids.length||new Set(ids).size!==ids.length||ids.some(id=>!available.some(u=>u.id===id)))return {ok:false,message:'请选择不同的独立部队，上级会包含全部下属'}
-  if(ids.some(id=>formationActivity(s,id)))return {ok:false,message:'所选部队已有驻地或正在执行任务，请先召回'}
-  for(const id of ids){const u=s.formations.find(x=>x.id===id);if(u)delete u.splitOrigin}
-  s.garrisons[villageId]=[...(s.garrisons[villageId]||[]),...ids];syncIdleBranches(s);return {ok:true}
+  if(ids.some(id=>formationActivity(s,id,isBaseGarrison(s,id))))return {ok:false,message:'所选部队已有驻地或正在执行任务，请先召回'}
+  const baseId=baseGarrisonSiteId(s),targetRegion=villageRegionId(villageId)
+  for(const id of ids){
+    const u=s.formations.find(x=>x.id===id);if(u)delete u.splitOrigin
+    if(baseId!==null&&garrisonSite(s,id)===baseId&&baseId!==targetRegion)detachGarrison(s,baseId,id)
+  }
+  const list=s.garrisons[villageId]||=[]
+  for(const id of ids)if(!list.includes(id))list.push(id)
+  syncIdleBranches(s);return {ok:true}
 }
 export function recallGarrison(s,villageId,id){
   if(!(s.garrisons?.[villageId]||[]).includes(id))return {ok:false,message:'该部队不在本村驻防'}
   if(formationActivity(s,id,true))return {ok:false,message:'请先结束部队的当前任务，再撤回驻军'}
+  const originRegion=villageRegionId(villageId),baseId=baseGarrisonSiteId(s)
   const result=recallToStandby(s,id)
   if(!result.ok)return result
-  detachGarrison(s,villageRegionId(villageId),id)
+  const unit=s.formations.find(u=>u.id===id)
+  const hasLivingParent=unit?.splitParent!==undefined&&s.formations.some(p=>p.id===unit.splitParent&&p.id!==unit.id)
+  if(result.destination==='base'&&originRegion===baseId&&!hasLivingParent){
+    return {ok:true,destination:'base',message:'该部队已在总部驻守'}
+  }
+  detachGarrison(s,originRegion,id)
+  if(result.destination==='base'&&!result.waitingForParent){
+    if(hasLivingParent){if(baseId!==null&&unit)unit.splitOrigin=baseId}
+    else if(stationAtBase(s,id))result.message=`部队已撤回${mapLocation('base',s).name}驻守`
+  }
   syncIdleBranches(s)
   return result
 }

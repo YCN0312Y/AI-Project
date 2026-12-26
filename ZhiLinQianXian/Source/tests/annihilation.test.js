@@ -1,3 +1,4 @@
+import {loadLegacyUnit} from './legacy-formation.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {freshSave,normalizeSave,setFormation,settle,applyBattleLosses,MODES} from '../js/state.js'
@@ -43,10 +44,10 @@ test('胜利、失败或撤退后只合计伤亡，幸存人员保留',()=>{
 })
 
 test('主营阵亡后按分遣部队的实存人数结算',()=>{
-  const s=freshSave();s.troops=500;s.weaponCounts.rifle=500;assert(setFormation(s,'battalion',400).ok)
-  const b=battle(s,[1]);b.selectUnit(1);b.splitSelected('platoon',30)
+  const s=freshSave();s.troops=500;s.weaponCounts.rifle=500;assert(loadLegacyUnit(s,'battalion',400).ok)
+  const b=battle(s,[1]);b.selectUnit(1);b.splitSelected('platoon',35)
   b.units[0].hp=0;b.done=true
-  assert.equal(settle(s,b).lostTroops,370);assert.equal(s.troops,130)
+  assert.equal(settle(s,b).lostTroops,365);assert.equal(s.troops,135)
   assert.deepEqual(normalizeSave(s),s)
 })
 
@@ -90,7 +91,7 @@ test('只包含旧医疗物资的存档打开时立即清理并保存，其他�
 test('主页直接绘制大地图，三张大卡移除，常用入口保留且不改存档',()=>{
   const s=setup(),g=Object.create(Game.prototype),labels=[];g.save=s;g.scene='lobby';g.buttons=[];g.notify=()=>{};g.persist=()=>{}
   g.ctx=new Proxy({createLinearGradient:()=>({addColorStop(){}}),fillText:value=>labels.push(String(value))},{get:(o,k)=>o[k]??(()=>{}),set:(o,k,v)=>(o[k]=v,true)})
-  const before=JSON.stringify(s);g.drawLobby();assert(labels.includes('禾川村战区'))
+  const before=JSON.stringify(s);g.drawLobby();assert(labels.includes('未编人员 90 人'))
   for(const id of ['campaign','recruitment','base'])assert.equal(g.buttons.some(b=>b.id===id),false)
   for(const id of ['profile','formation','warehouse','shop','kitchen','tasks','settings','map-base'])assert(g.buttons.some(b=>b.id===id),id)
   assert.equal(labels.includes('选择指挥行动'),false)

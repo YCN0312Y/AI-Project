@@ -17,7 +17,7 @@ if (demo) {
     save.baseVillageId = FORMER_BASE_VILLAGE_ID
     save.name = {merge:'合编演示',command:'部队指挥演示',march:'行军演示'}[demo]
     for (let i = 0; i < 3; i++) setFormation(save, 'squad', 10)
-    if (demo === 'command') {setFormation(save, 'platoon', 30); setFormation(save, 'platoon', 30)}
+    if (demo === 'command') {setFormation(save, 'platoon', 35); setFormation(save, 'platoon', 35)}
     wx.setStorageSync(SAVE_KEY, save)
   }
   document.title = {merge:'三合一编制演示',command:'部队指挥演示',march:'地图行军演示',start:'开局选址演示'}[demo] + ' · 指临前线'

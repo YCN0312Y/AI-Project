@@ -13,7 +13,7 @@ const step=(s,n)=>advanceEconomy(s,n,()=>0)
 test('田地接受本村驻军与本村待命分队，拒绝外村和未驻村人员',()=>{
   const s=setup()
   assert(setFormation(s,'squad',10).ok);assert(stationTroops(s,2,[2]).ok)
-  const detached=splitGarrisonUnit(s,1,'squad',7).unit
+  const detached=splitGarrisonUnit(s,1,'squad',10).unit
   assert(setFormation(s,'squad',10).ok)
   const snapshot=structuredClone(s)
   assert.equal(startFarming(s,'help',5,field.crop,null,field.id).ok,false)

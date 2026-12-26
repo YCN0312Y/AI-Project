@@ -4,7 +4,7 @@ import {villageOfFormation,unitVillage,villageLocalUnits,villageControlled} from
 import {validateAllocations} from './workforce.js'
 import {takeVillageRecruits} from './population.js'
 import {gatheringEntries} from './gathering.js'
-import {baseForces} from './state.js'
+import {baseForces,isBaseGarrison} from './state.js'
 import {attachFarmTravel,farmRouteLength,farmTravelPosition,restoreFarmTravel,FARM_TRAVEL_SPEED} from './farm-travel.js'
 export const FIELD_COOLDOWN=300
 export const FARM={duration:60,minWorkers:1,maxWorkers:100,grainPerWorker:3}
@@ -33,7 +33,14 @@ function family(s,id){
   visit(id);return result
 }
 export function formationActivity(s,id,ignoreGarrison=false){
-  const members=family(s,id),overlaps=key=>[...family(s,key)].some(key=>members.has(key))
+  // 空闲帧不必为每支部队遍历整棵编制树。
+  let members
+  const overlaps=key=>{
+    members??=family(s,id)
+    if(members.has(key))return true
+    for(const member of family(s,key))if(members.has(member))return true
+    return false
+  }
   if((s.marchingOrders||[]).some(order=>order.unitIds.some(overlaps)))return 'march'
   for(const [key,kind] of activities.get(s)||[])if(overlaps(key))return kind
   if(farmTasks(s).some(task=>task.unitIds?.some(overlaps)))return 'farm'
@@ -49,7 +56,7 @@ export function assignFormations(s,ids,kind,ignoreGarrison=false,allowedActiviti
   const children=new Set(s.formations.flatMap(unit=>unit.children||[]))
   if(ids.some(id=>{
     if(!s.formations.some(unit=>unit.id===id)||children.has(id))return true
-    const activity=formationActivity(s,id,ignoreGarrison)
+    const activity=formationActivity(s,id,ignoreGarrison||isBaseGarrison(s,id))
     return activity&&!allowedActivities.includes(activity)
   }))return false
   const map=activities.get(s)||new Map();for(const id of ids)map.set(id,kind);activities.set(s,map);return true
@@ -59,7 +66,7 @@ const reserve=s=>s.troops-s.formations.filter(unit=>!unit.children).reduce((sum,
 export const farmReserveAvailable=s=>Math.max(0,Math.min(FARM.maxWorkers,reserve(s)-farmReserveWorkers(s)))
 export function farmLocalUnits(s,villageId){
   const stationed=villageLocalUnits(s,villageId)
-  return s.baseVillageId===villageId?[...stationed,...baseForces(s).units]:stationed
+  return s.baseVillageId===villageId?[...new Set([...stationed,...baseForces(s).units])]:stationed
 }
 export function normalizeBase(s,raw){
   Object.assign(s,freshBase())
@@ -77,7 +84,7 @@ function restoreFarmTask(s,t){
   if(t&&['help','self'].includes(t.type)&&Number.isInteger(t.workers)&&t.workers>=1&&Number.isFinite(t.elapsed)&&t.elapsed>=0&&(t.elapsed<FARM.duration||t.phase==='returning'&&t.elapsed===FARM.duration)&&CROPS.some(crop=>crop.id===t.crop)){
     const children=new Set(s.formations.flatMap(unit=>unit.children||[])),ids=t.unitIds
     const field=mapField(t.fieldId)
-    const allocation=t.allocations!==undefined&&t.type==='help'&&field?.crop===t.crop?validateAllocations(s,field.villageId,t.allocations,ids):null
+    const allocation=t.allocations!==undefined&&t.type==='help'&&field?.crop===t.crop?validateAllocations(s,field.villageId,t.allocations,ids,false,true):null
     if(t.allocations!==undefined&&(!allocation?.ok||allocation.workers!==t.workers))return null
     const grouped=allocation?.ok||Array.isArray(ids)&&ids.length>0&&new Set(ids).size===ids.length&&ids.every(id=>s.formations.some(unit=>unit.id===id)&&!children.has(id)&&!formationActivity(s,id,true))&&ids.reduce((sum,id)=>sum+s.formations.find(unit=>unit.id===id).troops,0)===t.workers
     const matchingField=t.type==='help'&&field?.crop===t.crop
@@ -117,7 +124,7 @@ export function startFarming(s,type,workers,crop='millet',unitIds=null,fieldId=n
     const children=new Set(s.formations.flatMap(unit=>unit.children||[]))
     if(!Array.isArray(unitIds)||!unitIds.length||new Set(unitIds).size!==unitIds.length)return {ok:false,message:'请选择不同的独立部队'}
     if(unitIds.some(id=>!s.formations.some(unit=>unit.id===id)||children.has(id)))return {ok:false,message:'只能派出独立编制，上级包含全部下属'}
-    if(unitIds.some(id=>formationActivity(s,id,!!field&&unitVillage(s,id)===field.villageId)))return {ok:false,message:'所选部队正在执行任务，请选择空闲人员或派遣部分分队'}
+    if(unitIds.some(id=>formationActivity(s,id,isBaseGarrison(s,id)||(!!field&&unitVillage(s,id)===field.villageId))))return {ok:false,message:'所选部队正在执行任务，请选择空闲人员或派遣部分分队'}
     workers=unitIds.reduce((sum,id)=>sum+s.formations.find(unit=>unit.id===id).troops,0)
   }else{
     if(!Number.isInteger(workers)||workers<1||workers>FARM.maxWorkers)return {ok:false,message:'耕作人数须为 1—100 的整数'}

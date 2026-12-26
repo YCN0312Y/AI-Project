@@ -73,6 +73,18 @@
 
 游戏源码和运行资源位于 `Source/`。`Source/index.html` 是网页入口，`Source/game.js` 是微信小游戏入口。项目根目录的 `tools/` 提供预览、打包和启动工具，`GameAsset/` 保存开发记录。
 
+### 生成玩家版本
+
+在项目目录首次打包或更新依赖后运行 `npm ci` 安装构建工具，再用 `npm test` 检查游戏逻辑。本地预览仍直接读取 `Source/`。
+
+| 命令 | 输出 | 用途 |
+| --- | --- | --- |
+| `npm run build:web` | `Builds/Website/` | 以该目录为网站根目录，保留存档工具和音频 |
+| `npm run build:mobile` | `Builds/WebSave/指临前线-手机版.html` | 含内嵌音频的离线单文件 |
+| `npm run build:minigame` | `Builds/WeChatVersion/` | 微信开发者工具导入目录 |
+
+三个版本都压缩 JavaScript 并排除本机调数面板。修改游戏时请编辑源码，重新打包后生成的文件会被覆盖。
+
 ### 本机开发者模式
 
 双击 `启动开发者模式.cmd`，或运行 `node tools/start-preview.cjs --developer`。开发版只监听 [127.0.0.1:8137](http://127.0.0.1:8137/)，使用独立的浏览器存档 `frontline.developer.v1`，首次启动从新局开始。请始终用同一个浏览器和地址打开。

@@ -1,4 +1,4 @@
-import { WEAPONS,restoreBulletCount } from './weapons.js'
+import { WEAPONS,FIREARM_WEAPONS,firearmCount,restoreBulletCount } from './weapons.js'
 import { FOODS,FISH,DISHES,freshLogistics,RECRUITMENT,RATIONS,HUNGER,recruitmentFoodCost,recruitmentSupport,VILLAGE_SUPPLY_IDS,normalizeVillageMobilization } from './logistics.js'
 import { freshShop,normalizeShop,buyStock } from './shop.js'
 import { freshBase,normalizeBase,farmWorkers,farmReserveWorkers,farmTasks,formationActivity,activityLabel,activeFormationIds } from './base.js'
@@ -6,6 +6,7 @@ import {applyProductionLosses,freshFacilities,normalizeFacilities} from './facil
 import {freshVillages,normalizeVillages,reconcileVillageGarrisons,villageOfFormation,villageEnemyTroops} from './villages.js'
 import {ALL_VILLAGES,FORMER_BASE_VILLAGE_ID,mapBaseSite,mapLocation,mapRegion,mapVillage} from './world-map.js'
 import {freshRegions,generateStartingRegions,normalizeRegions,regionEnemyTroops,regionOwner} from './regions.js'
+import {normalizeEncounters} from './encounters.js'
 import {freshMarches,normalizeMarches,marchOrigin} from './marching.js'
 import {freshGathering,normalizeGathering} from './gathering.js'
 import {freshRaids,normalizeRaids} from './raids.js'
@@ -18,16 +19,9 @@ export const SAVE_PASSPHRASE_MIN = 4
 export const SAVE_PASSPHRASE_MAX = 32
 export const BASE_RESERVE_ACTOR_ID='base-reserve'
 const FORMATION_NUMBER_VERSION=1
-export const FORMATION_TYPES = [
-  {id:'squad',name:'班',min:7,max:12,attackDamage:.38,frontage:12},
-  {id:'platoon',name:'排',min:25,max:40,attackDamage:1.15,frontage:40},
-  {id:'company',name:'连',min:100,max:150,attackDamage:4,frontage:100},
-  {id:'battalion',name:'营',min:400,max:1000,attackDamage:20,frontage:220},
-  {id:'regiment',name:'团',min:1000,max:3000,attackDamage:54,frontage:420},
-  {id:'brigade',name:'旅',min:3000,max:6000,attackDamage:112,frontage:650},
-  {id:'division',name:'师',min:8000,max:15000,attackDamage:260,frontage:950},
-  {id:'army',name:'军',min:30000,max:80000,attackDamage:800,frontage:1400},
-]
+const ENEMY_LOADOUT_VERSION=1
+import {FORMATION_TYPES,savedRange,buildEnemyUnitsByMix} from './formation-types.js'
+export {FORMATION_TYPES}
 // 驻军分出的部队带上级称呼：1排-1班、1连-1排-1班。
 export const formationName = unit => `${unit.splitPrefix?unit.splitPrefix+'-':''}${unit.number??unit.id}${FORMATION_TYPES.find(v=>v.id===unit.type).name}`
 // 按分出关系排成“上级在上、分出部队缩进在下”的列表，返回 [{unit,depth}]。
@@ -69,7 +63,8 @@ function normalizeFormationNumbers(units,legacy){
 }
 export const formationParent = (s,id) => s.formations.find(u=>u.children?.includes(id))
 export function formationRoots(s){
-  const children=new Set(s.formations.flatMap(u=>u.children||[]))
+  const children=new Set()
+  for(const unit of s.formations)if(unit.children)for(const id of unit.children)children.add(id)
   return s.formations.filter(u=>!children.has(u.id))
 }
 export const formationPool=s=>formationRoots(s).filter(unit=>unit.splitParent===undefined)
@@ -133,13 +128,13 @@ function checkFormationMerge(s,ids,restoreExisting){
   const units=ids.map(id=>s.formations.find(u=>u.id===id))
   if(units.some(u=>!u))return {ok:false,message:'所选部队不存在，请重新选择'}
   if(!restoreExisting&&units.some(unit=>unit.splitParent!==undefined))return {ok:false,message:'分队归属原上级，不能从编制池参与合编'}
-  if(units.some(u=>formationActivity(s,u.id)))return {ok:false,message:'所选部队正在执行任务，归队后才能合编'}
+  if(units.some(u=>formationActivity(s,u.id,isBaseGarrison(s,u.id))))return {ok:false,message:'所选部队正在执行任务，归队后才能合编'}
   if(units.some(u=>formationParent(s,u.id)))return {ok:false,message:'所选部队已有上级，不能重复合编'}
   if(units.some(u=>u.type!==units[0].type))return {ok:false,message:'必须选择三支相同级别的部队'}
   const index=FORMATION_TYPES.findIndex(v=>v.id===units[0].type),kind=FORMATION_TYPES[index+1]
   if(index<0||!kind)return {ok:false,message:'军级已经是当前最高级编制'}
   const troops=units.reduce((sum,u)=>sum+u.troops,0),weapons=sumFormationWeapons(units)
-  if(troops<1||troops>kind.max)return {ok:false,message:`合编${kind.name}不设人数下限，上限 ${kind.max} 人，当前合计 ${troops} 人，请先调整下属人数`,kind,troops,weapons}
+  if(troops<1||troops>(restoreExisting?savedRange(kind).max:kind.max))return {ok:false,message:`合编${kind.name}不设人数下限，上限 ${kind.max} 人，当前合计 ${troops} 人，请先调整下属人数`,kind,troops,weapons}
   if(!restoreExisting){
     const occupied=formationHierarchy(s).count(ids)
     if(occupied>kind.max)return {ok:false,message:`包含分队共 ${occupied} 人，超过${kind.name}的 ${kind.max} 人上限`,kind,troops,weapons}
@@ -149,22 +144,31 @@ function checkFormationMerge(s,ids,restoreExisting){
 export function mergeFormations(s,ids){
   const preview=previewFormationMerge(s,ids)
   if(!preview.ok)return preview
+  const baseId=baseGarrisonSiteId(s)
+  for(const cid of ids)if(baseId!==null&&garrisonSite(s,cid)===baseId)detachGarrison(s,baseId,cid)
   const unit={id:nextInternalId(s),number:nextFormationNumber(s,preview.kind.id),type:preview.kind.id,troops:preview.troops,weapons:preview.weapons,children:[...ids]}
-  s.formations.push(unit);return {ok:true,unit}
+  s.formations.push(unit)
+  stationAtBase(s,unit.id)
+  return {ok:true,unit}
 }
 export function unmergeFormation(s,id){
   const unit=s.formations.find(u=>u.id===id)
-  if(formationActivity(s,id))return {ok:false,message:'部队正在执行任务，归队后才能解除合编'}
+  if(formationActivity(s,id,isBaseGarrison(s,id)))return {ok:false,message:'部队正在执行任务，归队后才能解除合编'}
   if(!unit?.children)return {ok:false,message:'该部队不是合编部队'}
   if(formationParent(s,id))return {ok:false,message:'请先解除该部队所属的上级编制'}
+  const baseId=baseGarrisonSiteId(s)
+  if(baseId!==null&&garrisonSite(s,id)===baseId)detachGarrison(s,baseId,id)
   s.formations.splice(s.formations.indexOf(unit),1)
+  for(const cid of unit.children)stationAtBase(s,cid)
   return {ok:true}
 }
 export function formation(s){
   const totalWeapons=WEAPONS.reduce((sum,w)=>sum+s.weaponCounts[w.id],0)
   const leaves=formationLeaves(s),assignedTroops=leaves.reduce((sum,u)=>sum+u.troops,0)
   const assignedWeapons=sumFormationWeapons(leaves)
-  return {troops:s.troops,totalWeapons,assignedWeapons,assignedTroops,farmingTroops:farmWorkers(s),armedTroops:Math.min(Object.values(assignedWeapons).reduce((sum,n)=>sum+n,0),s.troops,totalWeapons),unassignedTroops:s.troops-assignedTroops-farmReserveWorkers(s),availableSlots:Math.max(0,s.troops-farmReserveWorkers(s)-assignedTroops),spareWeapons:Math.max(0,totalWeapons-assignedTroops)}
+  const assignedWeaponTotal=Object.values(assignedWeapons).reduce((sum,n)=>sum+n,0)
+  const armedSoldiers=leaves.reduce((sum,u)=>sum+Math.min(u.troops,firearmCount(u.weapons)+(u.weapons.mortar||0)),0)
+  return {troops:s.troops,totalWeapons,assignedWeapons,assignedTroops,farmingTroops:farmWorkers(s),armedTroops:Math.min(armedSoldiers,s.troops,totalWeapons),unassignedTroops:s.troops-assignedTroops-farmReserveWorkers(s),availableSlots:Math.max(0,s.troops-farmReserveWorkers(s)-assignedTroops),spareWeapons:Math.max(0,totalWeapons-assignedWeaponTotal)}
 }
 export function formationResources(s,id=null){
   const others=formationLeaves(s).filter(u=>u.id!==id)
@@ -179,8 +183,8 @@ export function autoFormationWeapons(s,troops,id=null){
 export function formationMinimum(s,type,id=null){
   const kind=FORMATION_TYPES.find(v=>v.id===type),unit=s.formations.find(u=>u.id===id&&u.type===type)
   if(!kind)return undefined
-  if(type==='squad'&&s.troops>0&&s.troops<7)return 1
-  return unit?.battleDamaged||unit?.lowStrength?Math.min(kind.min,unit.troops):kind.min
+  if(type==='squad'&&s.troops>0&&s.troops<kind.min)return 1
+  return unit?Math.min(kind.min,unit.troops):kind.min
 }
 export function reinforcementCapacity(s,id){
   const unit=s.formations.find(unit=>unit.id===id)
@@ -195,10 +199,18 @@ export function reinforcementWeapons(s,id,count){
   const unit=s.formations.find(unit=>unit.id===id)
   if(!unit||unit.children)return null
   const available=formationResources(s,id).weapons,result={...unit.weapons}
-  let remaining=unit.troops+count-Object.values(unit.weapons).reduce((sum,n)=>sum+n,0)
-  // 原有士兵的武器保留，新增人数优先补充原部队使用的武器。
-  const order=[...WEAPONS.filter(weapon=>unit.weapons[weapon.id]>0),...WEAPONS.filter(weapon=>!unit.weapons[weapon.id])]
-  for(const weapon of order){const added=Math.min(remaining,available[weapon.id]-unit.weapons[weapon.id]);result[weapon.id]+=added;remaining-=added}
+  const targetTroops=unit.troops+count
+  // 原有士兵的武器保留，新增人数优先补充原部队使用的枪械；迫击炮兵也可兼配自卫枪械。
+  let remainingGuns=Math.max(0,targetTroops-firearmCount(result))
+  const gunOrder=[...FIREARM_WEAPONS.filter(w=>unit.weapons[w.id]>0),...FIREARM_WEAPONS.filter(w=>!unit.weapons[w.id])]
+  for(const weapon of gunOrder){const added=Math.min(remainingGuns,available[weapon.id]-result[weapon.id]);result[weapon.id]+=added;remainingGuns-=added}
+  if(unit.weapons.mortar>0){
+    const mortarNeed=Math.max(0,targetTroops-result.mortar)
+    result.mortar+=Math.min(mortarNeed,available.mortar-result.mortar)
+  }else if(remainingGuns>0){
+    const added=Math.min(remainingGuns,available.mortar-result.mortar)
+    result.mortar+=added
+  }
   return result
 }
 export function reinforcementAdditionalWeapons(s,id,count){
@@ -224,7 +236,8 @@ export function validateReinforcement(s,id,count,weapons=null,expectedTroops=nul
     if(added>spare[weapon.id])return {ok:false,message:`空闲${weapon.name}不足：需要新增 ${added} 把，可用 ${spare[weapon.id]} 把`}
     combined[weapon.id]=unit.weapons[weapon.id]+added;allocated+=added
   }
-  if(allocated>unit.troops+count-Object.values(unit.weapons).reduce((sum,n)=>sum+n,0))return {ok:false,message:'新增武器不能超过尚未配枪的人数'}
+  if(firearmCount(combined)>unit.troops+count)return {ok:false,message:'新增枪械不能超过尚未配枪的人数'}
+  if((combined.mortar||0)>unit.troops+count)return {ok:false,message:'迫击炮数量不能超过部队人数'}
   return validateFormation(s,unit.type,unit.troops+count,id,combined)
 }
 export function reinforceFormation(s,id,count,weapons=null,expectedTroops=null,replaceWeapons=false){
@@ -236,21 +249,23 @@ export function reinforceFormation(s,id,count,weapons=null,expectedTroops=null,r
 export function formationEditActivity(s,id){
   return formationActivity(s,id,true)
 }
-export function validateFormation(s,type,troops,id=null,weapons=null,restoreDamaged=false){
+export function validateFormation(s,type,troops,id=null,weapons=null,restoreDamaged=false,restoring=false){
   const kind=FORMATION_TYPES.find(v=>v.id===type),existing=id===null?null:s.formations.find(u=>u.id===id)
   if(id!==null&&!existing)return {ok:false,message:'该编制不存在，请重新选择'}
   const busy=existing?formationEditActivity(s,id):null
   if(busy)return {ok:false,message:`部队${activityLabel(busy)}，结束当前任务后才能修改编制或配发`}
   if(existing&&(type!==existing.type||troops<existing.troops)){
     const station=formationActivity(s,id)
-    if(station==='garrison'||station==='region')return {ok:false,message:'驻防期间可以补员和调整配发，撤回后才能改编或减员'}
+    if((station==='garrison'||station==='region')&&!isBaseGarrison(s,id))return {ok:false,message:'驻防期间可以补员和调整配发，撤回后才能改编或减员'}
   }
   if(existing?.children)return {ok:false,message:'合编部队的人数和武器由下属决定，请修改下属部队'}
   const parent=existing?formationParent(s,id):null
   if(parent&&type!==existing.type)return {ok:false,message:'已编入上级的部队不能改变类型，请先解除合编'}
   if(!kind)return {ok:false,message:'请选择有效的编制类型'}
-  const minimum=restoreDamaged?1:formationMinimum(s,type,id)
-  if(!Number.isInteger(troops)||troops<minimum||troops>kind.max)return {ok:false,message:`${kind.name}人数必须为 ${minimum}—${kind.max} 之间的整数`}
+  const range=restoring?savedRange(kind):kind
+  const minimum=restoreDamaged?1:Math.min(range.min,formationMinimum(s,type,id))
+  const maximum=existing?.type===type?Math.max(range.max,existing.troops):range.max
+  if(!Number.isInteger(troops)||troops<minimum||troops>maximum)return {ok:false,message:`${kind.name}人数必须为 ${minimum}—${kind.max} 之间的整数`}
   if(existing&&(troops>existing.troops||type!==existing.type)){
     const {limit}=formationGrowthLimit(s,id,type)
     if(troops-existing.troops>limit.room)return {ok:false,message:capacityMessage(limit)}
@@ -259,14 +274,16 @@ export function validateFormation(s,type,troops,id=null,weapons=null,restoreDama
   if(troops>available.troops)return {ok:false,message:`未编人员不足：需要 ${troops} 人，当前仅有 ${available.troops} 人`}
   const loadout=weapons===null?autoFormationWeapons(s,troops,id):weapons
   if(!loadout||typeof loadout!=='object'||Array.isArray(loadout)||Object.keys(loadout).some(key=>!WEAPONS.some(w=>w.id===key)))return {ok:false,message:'请选择有效的武器分配'}
-  const clean={};let total=0
+  const clean={}
   for(const w of WEAPONS){
     const count=loadout[w.id]??0
     if(!Number.isInteger(count)||count<0)return {ok:false,message:`${w.name}数量必须为非负整数`}
     if(count>available.weapons[w.id])return {ok:false,message:`${w.name}不足：需要 ${count} 把，可用 ${available.weapons[w.id]} 把`}
-    clean[w.id]=count;total+=count
+    clean[w.id]=count
   }
-  if(total>troops)return {ok:false,message:`配发武器不能超过 ${troops} 人，当前分配 ${total} 把`}
+  const guns=firearmCount(clean),mortars=clean.mortar||0
+  if(guns>troops)return {ok:false,message:`配发枪械不能超过 ${troops} 人，当前分配 ${guns} 把`}
+  if(mortars>troops)return {ok:false,message:`配发迫击炮不能超过 ${troops} 人，当前分配 ${mortars} 门`}
   return {ok:true,weapons:clean}
 }
 export function setFormation(s,type,troops,id=null,weapons=null){
@@ -276,14 +293,19 @@ export function setFormation(s,type,troops,id=null,weapons=null){
   if(existing){
     if(existing.type!==type)existing.number=nextFormationNumber(s,type,id,existing.splitParent??null)
     existing.type=type;existing.troops=troops;existing.weapons=result.weapons;refreshFormationParents(s,id)
+  }else{
+    const created={id:nextInternalId(s),number:nextFormationNumber(s,type),type,troops,weapons:result.weapons,...(type==='squad'&&troops<FORMATION_TYPES[0].min?{lowStrength:true}:{})}
+    s.formations.push(created)
+    stationAtBase(s,created.id)
   }
-  else s.formations.push({id:nextInternalId(s),number:nextFormationNumber(s,type),type,troops,weapons:result.weapons,...(type==='squad'&&troops<7?{lowStrength:true}:{})})
   return {ok:true}
 }
 export function removeFormation(s,id){
   const i=s.formations.findIndex(u=>u.id===id)
-  if(formationActivity(s,id))return false
+  if(formationActivity(s,id,isBaseGarrison(s,id)))return false
   if(i<0||s.formations[i].children||formationParent(s,id))return false
+  const baseId=baseGarrisonSiteId(s)
+  if(baseId!==null&&garrisonSite(s,id)===baseId)detachGarrison(s,baseId,id)
   s.formations.splice(i,1);return true
 }
 // 按最大余数法分配幸存人数，保证下属、武器的整数总数与实际幸存人数一致。
@@ -342,10 +364,20 @@ function retainFormationSurvivors(s,battle,id,count,fallen){
     unit.children=unit.children.filter(id=>s.formations.some(unit=>unit.id===id))
     unit.troops=count;unit.weapons=sumFormationWeapons(s.formations.filter(child=>unit.children.includes(child.id)))
   }else{
-    const counts=splitSurvivors([...WEAPONS.map(weapon=>unit.weapons[weapon.id]),unit.troops-Object.values(unit.weapons).reduce((sum,n)=>sum+n,0)],count)
-    // 仅在基层扣阵亡士兵携带的武器；合编上级只汇总，避免同一把重复扣除。
-    WEAPONS.forEach((weapon,i)=>recordWeaponLoss(s,battle,weapon.id,unit.weapons[weapon.id]-counts[i]))
-    unit.weapons=Object.fromEntries(WEAPONS.map((weapon,i)=>[weapon.id,counts[i]]));unit.troops=count
+    const guns=firearmCount(unit.weapons),mortars=unit.weapons.mortar||0
+    if(guns+mortars<=unit.troops){
+      const counts=splitSurvivors([...WEAPONS.map(weapon=>unit.weapons[weapon.id]),unit.troops-guns-mortars],count)
+      // 仅在基层扣阵亡士兵携带的武器；合编上级只汇总，避免同一把重复扣除。
+      WEAPONS.forEach((weapon,i)=>recordWeaponLoss(s,battle,weapon.id,unit.weapons[weapon.id]-counts[i]))
+      unit.weapons=Object.fromEntries(WEAPONS.map((weapon,i)=>[weapon.id,counts[i]]));unit.troops=count
+    }else{
+      const gunCounts=splitSurvivors([...FIREARM_WEAPONS.map(w=>unit.weapons[w.id]),unit.troops-guns],count)
+      const mortarSurvivors=splitSurvivors([mortars,unit.troops-mortars],count)[0]
+      FIREARM_WEAPONS.forEach((w,i)=>recordWeaponLoss(s,battle,w.id,unit.weapons[w.id]-gunCounts[i]))
+      recordWeaponLoss(s,battle,'mortar',mortars-mortarSurvivors)
+      unit.weapons={...Object.fromEntries(FIREARM_WEAPONS.map((w,i)=>[w.id,gunCounts[i]])),mortar:mortarSurvivors}
+      unit.troops=count
+    }
   }
   if(!count)removeFallenFormation(s,unit,fallen)
   else unit.battleDamaged=true
@@ -369,17 +401,33 @@ export function applyBattleLosses(s,battle,includeSurvivors=false){
       const leaves=[],visit=unit=>{if(unit.children)unit.children.forEach(id=>visit(s.formations.find(child=>child.id===id)));else leaves.push(unit)}
       visit(root)
       const removed=new Map(leaves.map(unit=>[unit.id,0]))
+      const hasExplicitTroops=Number.isFinite(losses.troops)
+      const totalLeafTroops=leaves.reduce((sum,unit)=>sum+unit.troops,0)
+      const targetTroopLoss=hasExplicitTroops?Math.min(losses.troops,totalLeafTroops):null
+      let unarmedRemoved=0
       if(losses.unarmed){
-        const unarmed=leaves.map(unit=>unit.troops-WEAPONS.reduce((sum,weapon)=>sum+unit.weapons[weapon.id],0))
+        const unarmed=leaves.map(unit=>Math.max(0,unit.troops-Math.min(unit.troops,firearmCount(unit.weapons)+(unit.weapons.mortar||0))))
         const count=Math.min(losses.unarmed,unarmed.reduce((sum,n)=>sum+n,0))
         const shares=splitSurvivors(unarmed,count)
-        leaves.forEach((unit,i)=>removed.set(unit.id,shares[i]));lost+=count
+        leaves.forEach((unit,i)=>removed.set(unit.id,shares[i]));unarmedRemoved=count
+        if(!hasExplicitTroops)lost+=count
       }
       for(const weapon of WEAPONS){
         const count=Math.min(losses[weapon.id]||0,leaves.reduce((sum,unit)=>sum+unit.weapons[weapon.id],0))
         const shares=splitSurvivors(leaves.map(unit=>unit.weapons[weapon.id]),count)
-        leaves.forEach((unit,i)=>{unit.weapons[weapon.id]-=shares[i];removed.set(unit.id,removed.get(unit.id)+shares[i])})
-        recordWeaponLoss(s,battle,weapon.id,count);lost+=count
+        leaves.forEach((unit,i)=>{unit.weapons[weapon.id]-=shares[i];if(!hasExplicitTroops)removed.set(unit.id,removed.get(unit.id)+shares[i])})
+        recordWeaponLoss(s,battle,weapon.id,count)
+        if(!hasExplicitTroops)lost+=count
+      }
+      if(hasExplicitTroops){
+        const armedLost=Math.max(0,targetTroopLoss-unarmedRemoved)
+        // 每名兼配副枪的炮兵阵亡只扣 1 名兵力、同时扣 1 门炮与 1 把副枪，并保证各基层剩兵不低于其剩余武器数。
+        const slack=leaves.map(unit=>Math.max(0,unit.troops-removed.get(unit.id)-Math.max(firearmCount(unit.weapons),unit.weapons.mortar||0)))
+        const slackTotal=slack.reduce((sum,n)=>sum+n,0)
+        const weights=slackTotal>=armedLost?slack:leaves.map(unit=>Math.max(0,unit.troops-removed.get(unit.id)))
+        const shares=splitSurvivors(weights,armedLost)
+        leaves.forEach((unit,i)=>removed.set(unit.id,removed.get(unit.id)+shares[i]))
+        lost+=targetTroopLoss
       }
       for(const unit of leaves){const count=removed.get(unit.id);if(count){unit.troops-=count;unit.battleDamaged=true}}
       const refresh=unit=>{
@@ -439,7 +487,7 @@ export function applyRequestedRiceSupply(s){
   s.rice=Math.min(10000000,(s.rice||0)+1000000)
   s.warehouseRiceSupply20261117=true;return true
 }
-export function freshSave(){return {...freshRaids(),...freshGathering(),...freshLogistics(),...freshShop(),...freshBase(),...freshFacilities(),...freshVillages(),...freshRegions(),...freshMarches(),baseVillageId:null,warehouseRiceSupply20261117:true,warehouseFoodAdjustmentVersion:1,name:'新晋指挥官',coins:600,troops:120,shells:2,bullets:0,mortarAmmo:0,grenades:0,stage:1,wins:0,kills:0,bestWave:0,expeditions:0,recruitedTroops:0,recruitmentCount:0,claimed:[],formations:[],formationNumberVersion:FORMATION_NUMBER_VERSION,weaponStockVersion:2,weaponCounts:Object.fromEntries(WEAPONS.map(w=>[w.id,w.id==='rifle'?120:0])),equippedWeapon:'rifle',settings:{effects:true,vibration:true,music:true}}}
+export function freshSave(){return {...freshRaids(),...freshGathering(),...freshLogistics(),...freshShop(),...freshBase(),...freshFacilities(),...freshVillages(),...freshRegions(),...freshMarches(),baseVillageId:null,villageMapSeed:0,warehouseRiceSupply20261117:true,warehouseFoodAdjustmentVersion:1,name:'新晋指挥官',coins:600,troops:120,shells:2,bullets:0,mortarAmmo:0,grenades:0,stage:1,wins:0,kills:0,bestWave:0,expeditions:0,recruitedTroops:0,recruitmentCount:0,claimed:[],formations:[],formationNumberVersion:FORMATION_NUMBER_VERSION,enemyLoadoutVersion:ENEMY_LOADOUT_VERSION,weaponStockVersion:2,weaponCounts:Object.fromEntries(WEAPONS.map(w=>[w.id,w.id==='rifle'?120:0])),equippedWeapon:'rifle',settings:{effects:true,vibration:true,music:true}}}
 export function createNewGameSave(random=Math.random){
   const s=freshSave()
   s.bullets=200
@@ -448,12 +496,15 @@ export function createNewGameSave(random=Math.random){
     const cap=s.villagePopulation[id],min=Math.ceil(cap*.7)
     s.villagePopulation[id]=min+Math.floor(random()*(cap-min+1))
   }
+  // 每局只抽一次，之后从同一份存档按村庄编号还原战场。
+  s.villageMapSeed=1+Math.floor(random()*0xffffffff)
   return s
 }
 export function chooseStartingBase(s,siteId){
   const site=mapBaseSite(siteId)
   if(s.baseVillageId!==null||!site||regionEnemyTroops(s,site.regionId??site.id)>0)return false
   s.baseVillageId=site.id
+  stationIdleAtBase(s)
   return true
 }
 export function baseRelocationError(s,siteId){
@@ -475,6 +526,8 @@ export function relocateBase(s,siteId){
 export function normalizeSave(raw){
   if(!raw||typeof raw!=='object'||Array.isArray(raw))return createNewGameSave()
   const s=freshSave()
+  // 没有地图种子的旧存档固定使用 0，避免读档时重新洗牌。
+  if(Number.isSafeInteger(raw.villageMapSeed)&&raw.villageMapSeed>=0)s.villageMapSeed=raw.villageMapSeed
   const restoredBase=raw.baseVillageId===null?null:mapBaseSite(raw.baseVillageId)
   s.baseVillageId=raw.baseVillageId===null?null:restoredBase?restoredBase.id:FORMER_BASE_VILLAGE_ID
   s.warehouseRiceSupply20261117=raw.warehouseRiceSupply20261117===true
@@ -520,7 +573,7 @@ export function normalizeSave(raw){
     for(const unit of ordered){
       if(!unit||unit.children!==undefined||!Number.isSafeInteger(unit.id)||unit.id<1||seen.has(unit.id))continue
       const lowStrength=unit.type==='squad'&&unit.lowStrength===true
-      const result=validateFormation(s,unit.type,unit.troops,null,unit.weapons===undefined?null:unit.weapons,unit.battleDamaged===true||lowStrength)
+      const result=validateFormation(s,unit.type,unit.troops,null,unit.weapons===undefined?null:unit.weapons,unit.battleDamaged===true||lowStrength,true)
       if(!result.ok)continue
       s.formations.push({id:unit.id,number:unit.number,type:unit.type,troops:unit.troops,weapons:result.weapons,...(unit.battleDamaged===true?{battleDamaged:true}:{}),...(lowStrength?{lowStrength:true}:{}),...(Number.isSafeInteger(unit.splitParent)&&typeof unit.splitPrefix==='string'&&unit.splitPrefix.length<=60?{splitParent:unit.splitParent,splitPrefix:unit.splitPrefix}:{}),...(unit.splitOrigin!==undefined&&(typeof unit.splitOrigin==='string'||Number.isSafeInteger(unit.splitOrigin))?{splitOrigin:unit.splitOrigin}:{})});seen.add(unit.id)
     }
@@ -533,7 +586,7 @@ export function normalizeSave(raw){
           const children=unit.children.map(id=>s.formations.find(child=>child.id===id)),kind=FORMATION_TYPES[level]
           if(unit.children.length<1||unit.children.length>3||new Set(unit.children).size!==unit.children.length||children.some(child=>!child||child.type!==FORMATION_TYPES[level-1].id||formationParent(s,child.id)))continue
           const troops=children.reduce((sum,child)=>sum+child.troops,0)
-          preview={ok:troops>0&&troops<=kind.max,kind,troops,weapons:sumFormationWeapons(children)}
+          preview={ok:troops>0&&troops<=savedRange(kind).max,kind,troops,weapons:sumFormationWeapons(children)}
         }
         if(!preview.ok||preview.kind.id!==unit.type)continue
         s.formations.push({id:unit.id,number:unit.number,type:unit.type,troops:preview.troops,weapons:preview.weapons,children:[...unit.children],...(unit.battleDamaged===true?{battleDamaged:true}:{})});seen.add(unit.id)
@@ -551,7 +604,30 @@ export function normalizeSave(raw){
   normalizeMarches(s,raw)
   normalizeGathering(s,raw)
   normalizeRaids(s,raw)
+  normalizeEncounters(s,raw)
+  if(raw.enemyLoadoutVersion!==ENEMY_LOADOUT_VERSION){
+    // 旧存档迁移：按各据点与在途敌军的实际总兵力重新套用新稀有度配装（总兵力严格守恒）。
+    for(const record of Object.values(s.mapRegions)){
+      const total=record.enemies.reduce((sum,u)=>sum+u.troops,0)
+      if(total>0)record.enemies=buildEnemyUnitsByMix(total)
+    }
+    if(s.enemyOccupation&&!s.enemyOccupation.encounterId&&s.enemyOccupation.force>0){
+      s.enemyOccupation.sentUnits=buildEnemyUnitsByMix(s.enemyOccupation.force)
+    }
+    if(s.enemyReinforcement&&!s.enemyReinforcement.encounterId&&s.enemyReinforcement.force>0){
+      s.enemyReinforcement.sentUnits=buildEnemyUnitsByMix(s.enemyReinforcement.force)
+    }
+    for(const alert of s.raidAlerts){
+      if(alert.encounterId||!(alert.force>0))continue
+      if(Array.isArray(alert.origins)&&alert.origins.length){
+        for(const item of alert.origins)if(item.force>0)item.sentUnits=buildEnemyUnitsByMix(item.force)
+        alert.sentUnits=alert.origins.flatMap(item=>item.sentUnits)
+      }else alert.sentUnits=buildEnemyUnitsByMix(alert.force)
+    }
+  }
+  s.enemyLoadoutVersion=ENEMY_LOADOUT_VERSION
   syncIdleBranches(s)
+  stationIdleAtBase(s)
   for(const key of ['effects','vibration','music'])if(typeof raw.settings?.[key]==='boolean')s.settings[key]=raw.settings[key]
   return s
 }
@@ -567,7 +643,7 @@ export function settle(s,battle){
   const coins=win?30+battle.level*10:Math.min(10,Math.floor(battle.kills/4))
   s.coins+=coins;s.kills+=battle.kills
   if(win)s.wins++
-  if(battle.mode==='campaign'&&win&&!battle.regionId&&!battle.raidId)s.stage=Math.min(12,Math.max(s.stage,battle.level+1))
+  if(battle.mode==='campaign'&&win&&!battle.regionId&&!battle.raidId&&!battle.encounterId)s.stage=Math.min(12,Math.max(s.stage,battle.level+1))
   if(battle.mode==='defense')s.bestWave=Math.max(s.bestWave,battle.wave)
   const capturedWeapons=Object.fromEntries(WEAPONS.map(weapon=>[weapon.id,0]))
   const recoveredWeapons={...capturedWeapons}
@@ -594,9 +670,58 @@ export function garrisonSite(s,id){
   for(const [regionId,record] of Object.entries(s.mapRegions||{}))if((record.garrisonIds||[]).includes(id))return regionId
   return null
 }
+export function baseGarrisonSiteId(s){
+  if(s?.baseVillageId==null)return null
+  const site=mapBaseSite(s.baseVillageId)
+  if(!site)return null
+  const regionId=site.regionId??site.id
+  if(regionEnemyTroops(s,regionId)>0)return null
+  return regionId
+}
+export function isBaseGarrison(s,id){
+  const baseId=baseGarrisonSiteId(s)
+  if(baseId===null)return false
+  let rootId=id,parent=formationParent(s,rootId)
+  while(parent){rootId=parent.id;parent=formationParent(s,rootId)}
+  return garrisonSite(s,rootId)===baseId
+}
+export function attachGarrison(s,siteId,id){
+  if(siteId==null)return false
+  const site=mapRegion(siteId)
+  const villageId=site?.villageId??(ALL_VILLAGES.some(v=>v.id===siteId)?siteId:null)
+  if(villageId!=null){
+    const list=s.garrisons[villageId]||=[]
+    if(!list.includes(id))list.push(id)
+    return true
+  }
+  const record=s.mapRegions?.[siteId]
+  if(!record)return false
+  if(!record.garrisonIds.includes(id))record.garrisonIds.push(id)
+  return true
+}
+export function stationAtBase(s,id){
+  const baseId=baseGarrisonSiteId(s)
+  if(baseId===null)return false
+  const unit=s.formations.find(u=>u.id===id)
+  if(!unit||formationParent(s,id))return false
+  if(garrisonSite(s,id)!==null||formationActivity(s,id,true))return false
+  delete unit.splitOrigin
+  return attachGarrison(s,baseId,id)
+}
+export function stationIdleAtBase(s){
+  const baseId=baseGarrisonSiteId(s)
+  if(baseId===null)return false
+  let changed=false
+  for(const unit of formationRoots(s)){
+    if(unit.splitParent!==undefined||unit.splitOrigin!==undefined)continue
+    if(garrisonSite(s,unit.id)!==null||formationActivity(s,unit.id,true))continue
+    if(attachGarrison(s,baseId,unit.id))changed=true
+  }
+  return changed
+}
 export function detachGarrison(s,siteId,id){
-  const villageId=mapRegion(siteId)?.villageId
-  if(villageId){
+  const villageId=mapRegion(siteId)?.villageId??(ALL_VILLAGES.some(v=>v.id===siteId)?siteId:null)
+  if(villageId!=null){
     const remaining=(s.garrisons[villageId]||[]).filter(unitId=>unitId!==id)
     if(remaining.length)s.garrisons[villageId]=remaining
     else delete s.garrisons[villageId]
@@ -667,13 +792,16 @@ export function baseReserveTroops(s){
   return Math.max(0,s.troops-assigned-farmReserveWorkers(s)+legacyFarmReserve)
 }
 export function baseForces(s){
+  const baseId=baseGarrisonSiteId(s)
   const fieldWorkers=new Set(farmTasks(s).filter(task=>task.fieldId).flatMap(task=>task.unitIds||[]))
   const activeUnit=u=>{
-    if(garrisonSite(s,u.id)!==null||u.splitOrigin!==undefined)return true
+    const site=garrisonSite(s,u.id)
+    if(site!==null&&site!==baseId)return true
+    if(site===null&&u.splitOrigin!==undefined&&u.splitOrigin!==baseId)return true
     if((s.marchingOrders||[]).some(o=>o.unitIds.includes(u.id)))return true
-    if(formationActivity(s,u.id)==='battle')return true
+    if(formationActivity(s,u.id,true)==='battle')return true
     if(fieldWorkers.has(u.id))return true
-    if(Object.values(s.armoryTasks||{}).some(task=>task.villageId&&task.unitIds.includes(u.id)))return true
+    if(Object.values(s.armoryTasks||{}).some(task=>task.villageId&&task.villageId!==s.baseVillageId&&task.unitIds.includes(u.id)))return true
     return false
   }
   const units=formationRoots(s).filter(u=>!activeUnit(u))
@@ -697,18 +825,21 @@ export function splitGarrisonUnit(s,id,type,troops){
     const maxTake=totalLeft-need<=0?leaf.troops-1:Math.min(need,leaf.troops-(totalLeft-leaf.troops===0?1:0))
     const take=Math.min(need,maxTake);if(take<=0)continue
     const remain=leaf.troops-take
-    // 先按比例下取整转武器，再保证原叶节点剩余武器不超过剩余人数。
-    let movedSum=0
-    for(const w of WEAPONS){
+    // 先按比例下取整转武器，再分别保证原叶节点与新分队的枪械和迫击炮均不超过各自人数。
+    let movedGuns=0
+    for(const w of FIREARM_WEAPONS){
       const n=Math.min(leaf.weapons[w.id],Math.floor(leaf.weapons[w.id]*take/leaf.troops))
-      newWeapons[w.id]+=n;leaf.weapons[w.id]-=n;movedSum+=n
+      newWeapons[w.id]+=n;leaf.weapons[w.id]-=n;movedGuns+=n
     }
-    let remainWeapons=WEAPONS.reduce((n,w)=>n+leaf.weapons[w.id],0)
-    for(const w of WEAPONS){
-      while(leaf.weapons[w.id]>0&&(remainWeapons>remain||movedSum<take&&leaf.weapons[w.id]>remain)){
-        leaf.weapons[w.id]--;newWeapons[w.id]++;remainWeapons--;movedSum++
+    let remainGuns=firearmCount(leaf.weapons)
+    for(const w of FIREARM_WEAPONS){
+      while(leaf.weapons[w.id]>0&&(remainGuns>remain||movedGuns<take&&leaf.weapons[w.id]>remain)){
+        leaf.weapons[w.id]--;newWeapons[w.id]++;remainGuns--;movedGuns++
       }
     }
+    const moveMortar=Math.min(leaf.weapons.mortar,Math.floor(leaf.weapons.mortar*take/leaf.troops))
+    newWeapons.mortar+=moveMortar;leaf.weapons.mortar-=moveMortar
+    while(leaf.weapons.mortar>remain){leaf.weapons.mortar--;newWeapons.mortar++}
     need-=take;totalLeft-=take;leaf.troops=remain
     if(remain===0)s.formations.splice(s.formations.indexOf(leaf),1)
     else if(remain<FORMATION_TYPES.find(v=>v.id===leaf.type).min)leaf.battleDamaged=true

@@ -70,42 +70,42 @@ function arrive(b,unit){b.recallUnit(unit.id);const parent=b.units.find(p=>p.id=
 test('营可以直接分遣班或排或连，主营身份不降级，兵力与混合武器不复制',()=>{
   const {s,b}=battalion(),before=JSON.stringify(s)
   assert.deepEqual(b.splitOptions().map(k=>k.id),['squad','platoon','company'])
-  const first=b.splitSelected('platoon',30);assert(first.ok)
-  assert.equal(b.units[0].name,'1营');assert.equal(b.units[0].type,'battalion');assert.equal(b.units[0].hp,470)
-  assert.equal(first.unit.type,'platoon');assert.equal(first.unit.groups.find(g=>g.weapon.id==='rifle').troops,24)
-  b.selectUnit(1);assert(b.splitSelected('squad',7).ok)
+  const first=b.splitSelected('platoon',35);assert(first.ok)
+  assert.equal(b.units[0].name,'1营');assert.equal(b.units[0].type,'battalion');assert.equal(b.units[0].hp,465)
+  assert.equal(first.unit.type,'platoon');assert.equal(first.unit.groups.find(g=>g.weapon.id==='rifle').troops,28)
+  b.selectUnit(1);assert(b.splitSelected('squad',10).ok)
   assert.equal(total(b),500);assert.equal(guns(b),500);assert.equal(JSON.stringify(s),before)
-  for(const [type,n] of [['battalion',400],['platoon',24],['squad',13],['company',500],['squad',7.5]]){
+  for(const [type,n] of [['battalion',400],['platoon',24],['squad',15],['company',500],['squad',7.5]]){
     b.selectUnit(1);const snapshot=JSON.stringify(b.units);assert.equal(b.splitSelected(type,n).ok,false);assert.equal(JSON.stringify(b.units),snapshot)
   }
 })
 
 test('分遣独立移动，接触其他营不合并，点击原部队或召回接触后归队',()=>{
-  const {b}=battalion();const parent=b.units[0],child=b.splitSelected('company',100).unit
+  const {b}=battalion();const parent=b.units[0],child=b.splitSelected('company',120).unit
   assert(b.moveSelected(1000,500));const original={...parent.target};b.update(.1)
   assert(child.x>parent.x);assert.deepEqual(parent.target,original);assert.equal(b.units.length,2)
   assert(b.command(parent.x,parent.y));assert.equal(child.returningTo,parent.id)
   arrive(b,child);assert.equal(b.units.length,1);assert.equal(parent.name,'1营');assert.equal(parent.hp,500);assert.equal(guns(b),500)
-  b.selectUnit(1);const again=b.splitSelected('platoon',25).unit
+  b.selectUnit(1);const again=b.splitSelected('platoon',35).unit
   again.x=parent.x;again.y=parent.y;again.returningTo=null;b.update(.01);assert.equal(b.units.length,1)
 })
 
 test('分遣接触其他编制不会归入别的部队，边缘分遣不与主力重叠',()=>{
   const {s}=battalion(),roster=campaignDeployment(s,[1]).units
   const b=new CampaignBattle(1,[...roster,{...roster[0],id:2,name:'2营'}]);b.pending=0;b.selectUnit(1)
-  const child=b.splitSelected('squad',7).unit,other=b.units.find(unit=>unit.id===2)
+  const child=b.splitSelected('squad',10).unit,other=b.units.find(unit=>unit.id===2)
   child.x=other.x;child.y=other.y;child.target={x:other.x,y:other.y};b.update(.01)
   assert.equal(b.units.length,3);assert.equal(other.hp,500)
   b.selectUnit(1);b.units[0].x=1310;b.units[0].y=600;b.units[0].target={x:1310,y:600}
-  const edge=b.splitSelected('squad',7).unit;b.update(.01)
+  const edge=b.splitSelected('squad',10).unit;b.update(.01)
   assert(b.units.includes(edge));assert(Math.hypot(edge.x-b.units[0].x,edge.y-b.units[0].y)>28)
 })
 
 test('带伤分遣及归队保留实际余员，阵亡兵力和武器只扣一次',()=>{
   const {s,b}=battalion();b.units[0].hp=490.2
-  const child=b.splitSelected('platoon',30).unit
+  const child=b.splitSelected('platoon',35).unit
   assert.equal(applyBattleLosses(s,b),9);assert.equal(s.troops,491)
-  child.hp=20.2;arrive(b,child)
+  child.hp=25.2;arrive(b,child)
   assert.equal(total(b),482);assert.equal(guns(b),482);assert.equal(b.units[0].type,'battalion')
   const result=settle(s,b);assert.equal(result.lostTroops,18);assert.equal(s.troops,482)
   assert.equal(Object.values(s.weaponCounts).reduce((a,b)=>a+b,0),482)
@@ -115,31 +115,31 @@ test('带伤分遣及归队保留实际余员，阵亡兵力和武器只扣一�
 
 test('主力阵亡但分遣生还时保留原营，分遣回来可重建主演员，全部阵亡只算一营',()=>{
   for(const returns of [false,true]){
-    const {s,b}=battalion(),parent=b.units[0],child=b.splitSelected('company',100).unit
-    parent.hp=0;assert.equal(applyBattleLosses(s,b),400);assert.equal(s.troops,100)
+    const {s,b}=battalion(),parent=b.units[0],child=b.splitSelected('company',120).unit
+    parent.hp=0;assert.equal(applyBattleLosses(s,b),380);assert.equal(s.troops,120)
     assert.equal(s.formations[0].type,'battalion');assert.equal(b.lostUnits,0)
-    if(returns){arrive(b,child);assert.equal(parent.hp,100);assert.equal(b.units.length,1);assert.equal(parent.name,'1营')}
-    else {child.hp=0;assert.equal(applyBattleLosses(s,b),100);assert.equal(s.formations.length,0);assert.equal(b.lostUnits,1)}
-    settle(s,b);assert.equal(s.troops,returns?100:0);assert.deepEqual(normalizeSave(s),s)
+    if(returns){arrive(b,child);assert.equal(parent.hp,120);assert.equal(b.units.length,1);assert.equal(parent.name,'1营')}
+    else {child.hp=0;assert.equal(applyBattleLosses(s,b),120);assert.equal(s.formations.length,0);assert.equal(b.lostUnits,1)}
+    settle(s,b);assert.equal(s.troops,returns?120:0);assert.deepEqual(normalizeSave(s),s)
   }
 })
 
 test('分遣阵亡后继续多次分遣归队不补兵，不复活阵亡武器',()=>{
-  const {s,b}=battalion();const child=b.splitSelected('company',100).unit;child.hp=0
-  assert.equal(applyBattleLosses(s,b),100);assert.equal(s.weaponCounts.rifle,320);assert.equal(s.weaponCounts.machinegun,80)
-  for(let i=0;i<5;i++){b.selectUnit(1);const child=b.splitSelected('platoon',25).unit;arrive(b,child)}
-  assert.equal(total(b),400);settle(s,b);assert.equal(s.troops,400);assert.equal(s.formations[0].type,'battalion')
-  assert.equal(s.weaponCounts.rifle,320);assert.equal(s.weaponCounts.machinegun,80)
+  const {s,b}=battalion();const child=b.splitSelected('company',120).unit;child.hp=0
+  assert.equal(applyBattleLosses(s,b),120);assert.equal(s.weaponCounts.rifle,304);assert.equal(s.weaponCounts.machinegun,76)
+  for(let i=0;i<5;i++){b.selectUnit(1);const child=b.splitSelected('platoon',35).unit;arrive(b,child)}
+  assert.equal(total(b),380);settle(s,b);assert.equal(s.troops,380);assert.equal(s.formations[0].type,'battalion')
+  assert.equal(s.weaponCounts.rifle,304);assert.equal(s.weaponCounts.machinegun,76)
 })
 
 test('多层分遣上级先归队时，下属召回关系转交原主力，分遣伤亡结算到合编原树',()=>{
   const s=freshSave();for(let i=0;i<9;i++)setFormation(s,'squad',10)
   const ids=[];for(let i=0;i<3;i++)ids.push(mergeFormations(s,[i*3+1,i*3+2,i*3+3]).unit.id)
   const root=mergeFormations(s,ids).unit,b=new CampaignBattle(1,campaignDeployment(s,[root.id]).units);b.pending=0;b.selectUnit(root.id)
-  const platoon=b.splitSelected('platoon',25).unit,squad=b.splitSelected('squad',7).unit
+  const platoon=b.splitSelected('platoon',35).unit,squad=b.splitSelected('squad',10).unit
   arrive(b,platoon);assert.equal(squad.parentActorId,root.id)
   squad.hp=0;applyBattleLosses(s,b);const result=settle(s,b)
-  assert.equal(result.lostTroops,7);assert.equal(s.troops,113);assert.equal(s.formations.find(u=>u.id===root.id).troops,83)
+  assert.equal(result.lostTroops,10);assert.equal(s.troops,110);assert.equal(s.formations.find(u=>u.id===root.id).troops,80)
   assert.deepEqual(normalizeSave(s),s)
 })
 
@@ -162,7 +162,7 @@ test('战场分遣界面可选下级、调人数、确认和召回，灶房自�
   const draw=()=>{g.buttons=[];g.drawModal();for(const item of g.buttons)assert(item.x>=270&&item.x+item.w<=1170&&item.y>=130&&item.y+item.h<=680,item.id)}
   const click=id=>{const item=g.buttons.find(item=>item.id===id);assert(item,id);item.fn()}
   g.drawCampaignRoster();click('battle-split');draw();click('split-type-platoon');draw();click('split-plus');click('split-confirm')
-  assert.equal(b.units.length,2);assert.equal(b.selectedUnit.type,'platoon');assert.equal(b.selectedUnit.hp,26);assert.equal(g.modal,null)
+  assert.equal(b.units.length,2);assert.equal(b.selectedUnit.type,'platoon');assert.equal(b.selectedUnit.hp,36);assert.equal(g.modal,null)
   g.buttons=[];g.drawCampaignRoster();click('battle-recall');assert.equal(b.selectedUnit.returningTo,1)
   g.open('kitchen');draw();click('kitchen-auto');assert.equal(s.autoCooking,false);assert.equal(saved,1)
   assert.equal(normalizeSave(s).autoCooking,false)

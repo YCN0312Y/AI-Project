@@ -1,3 +1,4 @@
+import {loadLegacyUnit} from './legacy-formation.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {freshSave,normalizeSave,setFormation,splitGarrisonUnit} from '../js/state.js'
@@ -74,10 +75,10 @@ test('苍狼峰本地待命的分出排能独自采矿，刷新后继续并在�
   const site=MAP_REGIONS.find(site=>site.name==='苍狼峰').id
   let s=ready(0)
   s.troops=400
-  assert(setFormation(s,'battalion',400,null,{}).ok)
+  assert(loadLegacyUnit(s,'battalion',400,null,{}).ok)
   regionRecord(s,site).enemies=[]
   assert(occupyRegion(s,site,[1]).ok)
-  const company=splitGarrisonUnit(s,1,'company',100).unit
+  const company=splitGarrisonUnit(s,1,'company',120).unit
   assert(occupyRegion(s,site,[company.id]).ok)
   assert(recallRegion(s,site,1).ok)
   const platoon=splitGarrisonUnit(s,company.id,'platoon',40).unit

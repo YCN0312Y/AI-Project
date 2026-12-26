@@ -1,7 +1,7 @@
 import {formationActivity} from './base.js'
 import {hungerStatus} from './logistics.js'
 import {isArmorySite,armorySiteIds,armoryUnitSite,villageRegionId} from './villages.js'
-import {detachGarrison,garrisonSite,lineageRows,recallToStandby} from './state.js'
+import {detachGarrison,garrisonSite,isBaseGarrison,lineageRows,recallToStandby} from './state.js'
 import {reduceTaskWorkers,removeTaskUnit,validateAllocations} from './workforce.js'
 import {MATERIAL_LIMIT} from './gathering.js'
 import {LEGACY_BULLET_IDS,restoreBulletCount} from './weapons.js'
@@ -47,7 +47,7 @@ function validateWorkers(s,ids,villageId=null){
   const children=new Set(s.formations.flatMap(unit=>unit.children||[]))
   if(ids.some(id=>!s.formations.some(unit=>unit.id===id)||children.has(id)))return {ok:false,message:'请选择独立编制，上级会带领全部下属'}
   if(villageId!==null&&(!isArmorySite(villageId)||ids.some(id=>armoryUnitSite(s,id)!==villageId)))return {ok:false,message:'只能安排兵工厂所在据点的驻军工作'}
-  if(ids.some(id=>formationActivity(s,id,villageId!==null)))return {ok:false,message:'所选部队正在执行其他任务，请先召回归队'}
+  if(ids.some(id=>formationActivity(s,id,villageId!==null||isBaseGarrison(s,id))))return {ok:false,message:'所选部队正在执行其他任务，请先召回归队'}
   return {ok:true,workers:ids.reduce((sum,id)=>sum+s.formations.find(unit=>unit.id===id).troops,0)}
 }
 const wholeUnitAllocations=(s,ids)=>ids.map(unitId=>({unitId,troops:s.formations.find(unit=>unit.id===unitId).troops,type:'group'}))
@@ -74,7 +74,7 @@ export function normalizeFacilities(s,raw){
   const restore=(task,product,savedInterval,villageId)=>{
     if(!task||!Number.isFinite(task.elapsed)||task.elapsed<0||task.elapsed>=savedInterval)return null
     if(task.villageId!==undefined&&task.villageId!==villageId)return null
-    const check=task.allocations!==undefined?validateAllocations(s,villageId,task.allocations,task.unitIds,true):validateWorkers(s,task.unitIds,villageId)
+    const check=task.allocations!==undefined?validateAllocations(s,villageId,task.allocations,task.unitIds,true,true):validateWorkers(s,task.unitIds,villageId)
     if(!check.ok||task.workers!==check.workers)return null
     const elapsed=savedInterval===FACILITY_INTERVAL?task.elapsed:task.elapsed*FACILITY_INTERVAL/savedInterval
     return {unitIds:[...task.unitIds],workers:check.workers,elapsed,product,...(villageId?{villageId}:{}),...(check.allocations?{allocations:check.allocations}:{})}

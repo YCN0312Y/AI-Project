@@ -1,10 +1,11 @@
+import {loadLegacyUnit} from './legacy-formation.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { MODES,GOODS,MISSIONS,freshSave,normalizeSave,purchase,formation,setFormation,reinforceFormation,mergeFormations,missionProgress,claim } from '../js/state.js'
 import { FOODS,DISHES,RECRUITMENT,RATIONS,foodStock,rationStock,mealCost,recruitmentInterval,validateDonation,donateFood,donationTaste,validateCooking,cookDish,mobilizationStatus,advanceLogistics,mobilizationRecord } from '../js/logistics.js'
 import { Game } from '../js/game.js'
 import { stationTroops } from '../js/villages.js'
-const garrisonAll=s=>{for(let i=1;i<=6;i++){assert(setFormation(s,'squad',7).ok);assert(stationTroops(s,i,[s.formations.at(-1).id]).ok)}}
+const garrisonAll=s=>{for(let i=1;i<=6;i++){assert(setFormation(s,'squad',10).ok);assert(stationTroops(s,i,[s.formations.at(-1).id]).ok)}}
 
 function game(){
   const g=Object.create(Game.prototype)
@@ -17,7 +18,7 @@ function click(g,id){const button=g.buttons.find(button=>button.id===id);assert(
 
 test('发动群众和旧入口进入食品动员，商城不能直接购买士兵',()=>{
   assert(MODES.some(mode=>mode.id==='recruitment'&&mode.name==='发动群众'))
-  const g=game();assert(setFormation(g.save,'squad',7).ok);assert(stationTroops(g.save,1,[1]).ok)
+  const g=game();assert(setFormation(g.save,'squad',10).ok);assert(stationTroops(g.save,1,[1]).ok)
   g.drawLobby();click(g,'map-site-1');draw(g);click(g,'village-recruitment');assert.equal(g.modal,'recruitment');assert.equal(g.recruitQuantity,20)
   g.start('defense');assert.equal(g.modal,'recruitment');assert.equal(g.scene,'world-map');assert.equal(g.battle,undefined)
   assert.equal(GOODS.some(item=>item.id==='troops'),false)
@@ -44,7 +45,7 @@ test('赠送食品独立转入动员储备，立即不增加兵力也不扣金�
 })
 
 test('有粮每10秒批次报名5人，食品只扣一次，原部队和配发保留',()=>{
-  const s=freshSave();assert(setFormation(s,'squad',9).ok);s.millet=20
+  const s=freshSave();assert(loadLegacyUnit(s,'squad',9).ok);s.millet=20
   const units=JSON.stringify(s.formations),weapons=JSON.stringify(s.weaponCounts),coins=s.coins
   assert(donateFood(s,'millet',20).ok);assert.equal(advanceLogistics(s,9.9).recruited,0);assert.equal(s.troops,120)
   assert.equal(advanceLogistics(s,.1).recruited,5);assert.equal(s.troops,125);assert.equal(s.mobilizationFood,15)
@@ -162,7 +163,7 @@ test('刷新保留熟食、口味与断粮秒数，无离线增长；旧存档�
 })
 
 test('报名士兵进入未编人员，可按现有规则给战损班补员',()=>{
-  const s=freshSave();setFormation(s,'squad',9);s.millet=5;donateFood(s,'millet',5);advanceLogistics(s,10)
+  const s=freshSave();loadLegacyUnit(s,'squad',9);s.millet=5;donateFood(s,'millet',5);advanceLogistics(s,10)
   assert(reinforceFormation(s,1,3).ok);assert.equal(s.formations[0].troops,12);assert.equal(s.formations[0].weapons.rifle,12);assert.equal(s.troops,125)
 })
 

@@ -1,9 +1,9 @@
 import {isArmorySite,armoryUnitSite,armoryLocalUnits} from './villages.js'
 import {farmTasks,formationActivity} from './base.js'
 import {formationRoots} from './state.js'
+import {FORMATION_TYPES,savedRange} from './formation-types.js'
 export const PROJECT_UNIT_LIMIT=5
-const TYPES=[['squad','班',7,12],['platoon','排',25,40],['company','连',100,150],['battalion','营',400,1000],['regiment','团',1000,3000],['brigade','旅',3000,6000],['division','师',8000,15000],['corps','军',30000,80000]]
-export const DUTY_TYPES=[{id:'group',name:'临时分队',min:1,max:10000000},...TYPES.map(([id,name,min,max])=>({id,name,min,max}))]
+export const DUTY_TYPES=[{id:'group',name:'临时分队',min:1,max:10000000},...FORMATION_TYPES]
 const tasks=s=>[...farmTasks(s),...Object.values(s.armoryTasks||{})]
 export const taskWorkersFrom=(task,id,unit)=>task?.allocations?task.allocations.find(a=>a.unitId===id)?.troops||0:(task?.unitIds||[]).includes(id)?unit?.troops||0:0
 export function removeTaskUnit(s,task,id){
@@ -35,16 +35,17 @@ export function availableWorkforce(s,id){
   if(formationActivity(s,id,true)==='battle')return 0
   return Math.max(0,unit.troops-tasks(s).reduce((n,t)=>n+taskWorkersFrom(t,id,unit),0))
 }
-export const dutyTypes=unit=>DUTY_TYPES.filter(t=>t.id==='group'||TYPES.findIndex(v=>v[0]===t.id)<=TYPES.findIndex(v=>v[0]===unit.type))
-export function validateAllocations(s,villageId,allocations,ids,allowRemoteArmory=false){
+export const dutyTypes=unit=>DUTY_TYPES.filter(t=>t.id==='group'||FORMATION_TYPES.findIndex(v=>v.id===t.id)<=FORMATION_TYPES.findIndex(v=>v.id===unit.type))
+export function validateAllocations(s,villageId,allocations,ids,allowRemoteArmory=false,restoring=false){
   if(!isArmorySite(villageId)||!Array.isArray(allocations)||!allocations.length)return {ok:false,message:'请选择本地部队和派遣编制'}
   const local=armoryLocalUnits(s,villageId),seen=new Set(),clean=[]
   for(const a of allocations){
     const remote=allowRemoteArmory&&a?.remote===true
-    const unit=(remote?formationRoots(s):local).find(u=>u.id===a?.unitId),type=unit&&dutyTypes(unit).find(t=>t.id===a.type)
-    if(!unit||seen.has(a.unitId)||!remote&&armoryUnitSite(s,a.unitId)!==villageId||!type||!Number.isInteger(a.troops)||a.troops<type.min||a.troops>type.max)return {ok:false,message:'派遣编制或人数无效，请检查人数区间'}
+    const unit=(remote?formationRoots(s):local).find(u=>u.id===a?.unitId),type=unit&&dutyTypes(unit).find(t=>t.id===(restoring&&a.type==='corps'?'army':a.type))
+    const range=type&&restoring&&type.id!=='group'?savedRange(type):type
+    if(!unit||seen.has(a.unitId)||!remote&&armoryUnitSite(s,a.unitId)!==villageId||!type||!Number.isInteger(a.troops)||a.troops<range.min||a.troops>range.max)return {ok:false,message:'派遣编制或人数无效，请检查人数区间'}
     if(a.troops>availableWorkforce(s,a.unitId))return {ok:false,message:'原部队可派人数不足，不能重复派出已在工作的人员'}
-    seen.add(a.unitId);clean.push({unitId:a.unitId,troops:a.troops,type:a.type,...(remote?{remote:true}:{})})
+    seen.add(a.unitId);clean.push({unitId:a.unitId,troops:a.troops,type:type.id,...(remote?{remote:true}:{})})
   }
   if(!Array.isArray(ids)||ids.length!==clean.length||ids.some((id,i)=>id!==clean[i].unitId))return {ok:false,message:'派遣名单与原部队不一致'}
   return {ok:true,workers:clean.reduce((n,a)=>n+a.troops,0),allocations:clean,unitIds:clean.map(a=>a.unitId)}

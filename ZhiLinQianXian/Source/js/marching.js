@@ -1,13 +1,13 @@
 import {MAP_BASE,MAP_ROADS,MAP_REGION_ROADS,ALL_VILLAGES,OCCUPIABLE_SITES,mapBase,mapRegion,mapLocation} from './world-map.js'
-import {detachGarrison,formationRoots,garrisonSite,recallToStandby,syncIdleBranches} from './state.js'
+import {baseForces,baseGarrisonSiteId,detachGarrison,formationRoots,garrisonSite,isBaseGarrison,recallToStandby,stationAtBase,syncIdleBranches} from './state.js'
 import {activityLabel,formationActivity} from './base.js'
-import {regionDispatch,regionUnits,regionEnemyTroops,occupyRegion} from './regions.js'
+import {regionDispatch,regionLocalUnits,regionUnits,regionEnemyTroops,occupyRegion} from './regions.js'
 import {stationTroops} from './villages.js'
 import {hungerStatus} from './logistics.js'
 
 export const MARCH_SPEED=160
 export const MARCH_COLUMN_SPACING=96
-export const freshMarches=()=>({marchingOrders:[]})
+export const freshMarches=()=>({marchingOrders:[],encounters:[],encounterReports:[]})
 const distance=(a,b)=>Math.hypot(b.x-a.x,b.y-a.y)
 export const routeLength=route=>route.slice(1).reduce((n,p,i)=>n+distance(route[i],p),0)
 export const marchTarget=(order,s)=>order.kind==='base'?mapBase(s):order.kind==='recall'?mapLocation(order.targetId,s):order.kind==='region'?mapRegion(order.targetId):ALL_VILLAGES.find(v=>v.id===order.targetId)
@@ -88,6 +88,18 @@ export function roadMarch(target,origin='base'){
 }
 export const marchRoute=(target,origin)=>roadMarch(target,origin).route
 
+export function nearestRoadEndpoints(point,maxDist=70){
+  let best=null,bestDist=maxDist
+  for(const road of ALL_ROADS){
+    const pts=roadCurvePoints(road)
+    for(let i=0;i<pts.length-1;i++){
+      const d=pointToSegmentDist(point,pts[i],pts[i+1])
+      if(d<bestDist){bestDist=d;best=road}
+    }
+  }
+  return best?{from:best.from,to:best.to,tier:best.tier,distance:bestDist}:null
+}
+
 // 从大地图任意行军中途坐标平滑接回最近道路并规划前往新目的地的最短路网路线。
 export function marchRouteFromPoint(pos,target){
   if(distance(pos,target)<=2)return [{x:pos.x,y:pos.y},{x:target.x,y:target.y}]
@@ -157,7 +169,7 @@ export function marchOrigin(s,id){
   return origin!==undefined&&(ALL_VILLAGES.some(v=>(v.regionId||v.id)===origin)||mapRegion(origin))?origin:'base'
 }
 const isValidOriginId=id=>id==='base'||!!mapRegion(id)||ALL_VILLAGES.some(v=>v.id===id)
-function queueMarch(s,kind,target,unitIds,origin,extra=null){
+export function queueMarch(s,kind,target,unitIds,origin,extra=null){
   s.marchingOrders||=[]
   const order={
     id:s.marchingOrders.reduce((n,o)=>Math.max(n,o.id),0)+1,
@@ -185,15 +197,35 @@ export function startMarch(s,kind,targetId,unitIds){
   return {ok:true,order:orders[0],orders,message:`部队已从${names}出发，正在前往${target.name}`}
 }
 
-export function startGarrisonTransfer(s,unitId,originId,targetId){
+// 驻地名单包括在本地待命的分队，以及总部尚未派出的编制，不含未编人员。
+export function transferUnitsAt(s,originId){
+  if(!mapRegion(originId)||regionEnemyTroops(s,originId))return []
+  const local=regionLocalUnits(s,originId)
+  if(s.baseVillageId==null||mapBase(s).roadId!==originId)return local
+  return [...new Set([...local,...baseForces(s).units])]
+}
+export function startGarrisonTransfer(s,selection,originId,targetId){
+  const ids=Array.isArray(selection)?[...selection]:[selection]
   const origin=mapRegion(originId),target=mapRegion(targetId)
-  if(!origin||regionEnemyTroops(s,originId)>0||!regionUnits(s,originId).some(unit=>unit.id===unitId))return {ok:false,message:'该部队已离开原驻地，请重新选择'}
-  const activity=formationActivity(s,unitId,true)
-  if(activity)return {ok:false,message:`部队${activityLabel(activity)}，请先结束当前任务`}
+  if(!ids.length||new Set(ids).size!==ids.length)return {ok:false,message:'请选择要转移的部队，不能重复选择'}
+  const local=transferUnitsAt(s,originId),selected=new Set(ids)
+  if(!origin||ids.some(id=>!local.some(u=>u.id===id)))return {ok:false,message:'所选部队已离开原驻地，请重新选择'}
   if(!target||originId===targetId)return {ok:false,message:'请选择另一处村庄或据点'}
-  const order=queueMarch(s,'region',target,[unitId],origin.id,{originStationed:true})
-  detachGarrison(s,origin.id,unitId)
-  return {ok:true,order,message:`部队已从${origin.name}出发，前往${target.name}${regionEnemyTroops(s,targetId)>0?'交战':'驻防'}`}
+  // 全部检查通过才变更驻军，避免其中一支刚刚开始工作时其余部队先行出发。
+  for(const id of ids){
+    const activity=formationActivity(s,id,true)
+    if(activity)return {ok:false,message:`部队${activityLabel(activity)}，请先结束当前任务`}
+  }
+  const stationed=ids.some(id=>garrisonSite(s,id)===originId)
+  // 上级离开时，未勾选的本地待命分队转为原地驻守，避免下次同步时跟到新驻地。
+  const stay=local.filter(u=>!selected.has(u.id)&&selected.has(u.splitParent)&&!formationActivity(s,u.id))
+  if(stay.length){
+    const retained=occupyRegion(s,originId,stay.map(u=>u.id))
+    if(!retained.ok)return retained
+  }
+  const order=queueMarch(s,'region',target,ids,origin.id,{originStationed:stationed})
+  for(const id of ids)detachGarrison(s,origin.id,id)
+  return {ok:true,order,message:`${ids.length} 支部队已从${origin.name}出发，前往${target.name}${regionEnemyTroops(s,targetId)>0?'交战':'驻防'}`}
 }
 
 export const RETREAT_PRIORITY=['village','forest','river','mountain','city']
@@ -230,7 +262,7 @@ export function findRetreatSite(s,originRegionId){
 
 export function startRetreatMarch(s,originRegionId,unitIds){
   const roots=formationRoots(s)
-  const validIds=[...new Set(unitIds)].filter(id=>roots.some(u=>u.id===id)&&!formationActivity(s,id))
+  const validIds=[...new Set(unitIds)].filter(id=>roots.some(u=>u.id===id)&&!formationActivity(s,id,isBaseGarrison(s,id)))
   if(!validIds.length)return {ok:false,message:'没有可撤退的存活部队'}
   const target=findRetreatSite(s,originRegionId)
   const base=mapBase(s)
@@ -241,16 +273,21 @@ export function startRetreatMarch(s,originRegionId,unitIds){
   return {ok:true,order,target:marchDest,message:`幸存部队正撤往${marchDest.name}`}
 }
 
-// 驻军撤回总部（或分队撤回原上级所在地点）：非原地则走大地图行军动画返回。
+// 驻军撤回总部（或分队撤回原上级所在地点）：非原地则走大地图行军动画返回，抵达总部后直接驻守总部。
 export function startRecallMarch(s,originId,unitId){
   const origin=mapRegion(originId)
   if(!origin||!regionUnits(s,origin.id).some(unit=>unit.id===unitId))return {ok:false,message:'该部队不在此处驻防'}
   if(formationActivity(s,unitId,true))return {ok:false,message:'请先结束该部队正在执行的任务'}
   const result=recallToStandby(s,unitId)
   if(!result.ok)return result
-  detachGarrison(s,origin.id,unitId)
   const base=mapBase(s)
   const originIsBase=origin.id===base.roadId||(s.baseVillageId!=null&&(origin.id===s.baseVillageId||origin.villageId===s.baseVillageId))
+  const unit=s.formations.find(u=>u.id===unitId)
+  const hasLivingParent=unit?.splitParent!==undefined&&s.formations.some(p=>p.id===unit.splitParent&&p.id!==unit.id)
+  if(originIsBase&&result.destination==='base'&&!hasLivingParent){
+    return {ok:true,immediate:true,destination:'base',message:'该部队已在总部驻守'}
+  }
+  detachGarrison(s,origin.id,unitId)
   const samePlace=result.waitingForParent||result.destination===origin.id||(result.destination==='base'&&originIsBase)
   if(samePlace){
     syncIdleBranches(s)
@@ -259,7 +296,6 @@ export function startRecallMarch(s,originId,unitId){
   const destId=result.destination
   const target=destId==='base'?base:mapLocation(destId,s)
   const kind=destId==='base'?'base':'recall'
-  const unit=s.formations.find(u=>u.id===unitId)
   if(unit&&unit.splitParent!==undefined)unit.splitOrigin=origin.id
   const order=queueMarch(s,kind,{...target,id:destId},[unitId],origin.id,{originStationed:true})
   syncIdleBranches(s)
@@ -330,6 +366,7 @@ function resolveRerouteTarget(s,kind,targetId){
 export function previewMarchReroute(s,orderId,kind,targetId){
   const order=(s.marchingOrders||[]).find(o=>o.id===orderId)
   if(!order)return {ok:false,message:'该行军部队已抵达或不存在'}
+  if(order.encounterId||order.supportId)return {ok:false,message:'部队正在参与遭遇战，请前往战况播报查看'}
   const resolved=resolveRerouteTarget(s,kind,targetId)
   if(!resolved.ok)return resolved
   const pos=marchPosition(order)
@@ -362,6 +399,7 @@ export function rerouteMarch(s,orderId,kind,targetId){
 export function returnMarchToOrigin(s,orderId){
   const order=(s.marchingOrders||[]).find(o=>o.id===orderId)
   if(!order)return {ok:false,message:'该行军部队已抵达或不存在'}
+  if(order.encounterId||order.supportId)return {ok:false,message:'部队正在参与遭遇战，请前往战况播报查看'}
   const info=marchOriginInfo(s,order)
   if(info.alreadyReturning)return {ok:false,message:'部队已在返回原本驻地的途中'}
   const pos=marchPosition(order)
@@ -409,6 +447,7 @@ export function normalizeMarches(s,raw){
     if(typeof order.originStationed==='boolean')restored.originStationed=order.originStationed
     if(order.status==='awaiting-battle'&&order.waitForAll===true)restored.waitForAll=true
     if(order.retreat===true)restored.retreat=true
+    if(order.retreat&&Array.isArray(order.escapedAlerts))restored.escapedAlerts=order.escapedAlerts.filter(Number.isSafeInteger)
     used.add(order.id);s.marchingOrders.push(restored)
   }
 }
@@ -417,16 +456,23 @@ export function advanceMarches(s,seconds){
   const arrived=[]
   if(!Number.isFinite(seconds)||seconds<0)return arrived
   for(const order of [...(s.marchingOrders||[])]){
+    if(order.encounterId)continue
     const length=routeLength(order.route),regionId=marchRegionId(order)
     if(order.status==='moving')order.travelled=Math.min(length,order.travelled+seconds*MARCH_SPEED*hungerStatus(s).speedMultiplier)
+    if(order.supportId){order.travelled=Math.min(order.travelled,order.supportDistance);continue}
     if(order.travelled<length-1e-7)continue
     if(order.kind==='base'||order.kind==='recall'){
       s.marchingOrders=s.marchingOrders.filter(o=>o!==order)
+      const baseId=baseGarrisonSiteId(s)
       for(const id of order.unitIds){
         const unit=s.formations.find(u=>u.id===id)
         if(!unit)continue
-        if(order.kind==='base'||order.targetId==='base')delete unit.splitOrigin
-        else unit.splitOrigin=order.targetId
+        if(order.kind==='base'||order.targetId==='base'){
+          delete unit.splitOrigin
+          const hasLivingParent=unit.splitParent!==undefined&&s.formations.some(p=>p.id===unit.splitParent&&p.id!==unit.id)
+          if(hasLivingParent){if(baseId!==null)unit.splitOrigin=baseId}
+          else stationAtBase(s,id)
+        }else unit.splitOrigin=order.targetId
       }
       syncIdleBranches(s)
       arrived.push({order,target:marchTarget(order,s),returnedHome:true,retreated:!!order.retreat})

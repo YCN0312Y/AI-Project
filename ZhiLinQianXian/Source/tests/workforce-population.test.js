@@ -14,7 +14,7 @@ import {Game} from '../js/game.js'
 
 function setup(id=1){const s=freshSave();assert(setFormation(s,'platoon',40).ok);assert(stationTroops(s,id,[1]).ok);s.cookedRice=1000;s.materials.ore=200;s.materials.wood=200;return s}
 const part=(troops,type='group')=>[{unitId:1,troops,type}]
-const farm=(s,n=7)=>startFarming(s,'help',0,MAP_FIELDS[0].crop,[1],MAP_FIELDS[0].id,part(n,'squad'))
+const farm=(s,n=10)=>startFarming(s,'help',0,MAP_FIELDS[0].crop,[1],MAP_FIELDS[0].id,part(n,'squad'))
 const clone=s=>normalizeSave(structuredClone(s))
 function game(s=setup()){
   const g=Object.create(Game.prototype);Object.assign(g,{save:s,scene:'world-map',buttons:[],modal:null,notify(message){this.message=message},persist(){}})
@@ -24,12 +24,28 @@ function game(s=setup()){
 const draw=g=>{g.buttons=[];g.drawModal();for(const b of g.buttons)assert(b.x>=270&&b.y>=130&&b.x+b.w<=1170&&b.y+b.h<=680,b.id)}
 const click=(g,id)=>{const b=g.buttons.find(b=>b.id===id);assert(b,id);b.fn()}
 
+test('派工按新班额限制，存档里的旧班额仍能继续代耕和生产',()=>{
+  const s=setup()
+  placeVillageFacility(s,'armory',1)
+  assert.equal(farm(s,9).ok,false)
+  assert.equal(farm(s,15).ok,false)
+  assert(farm(s,14).ok)
+  assert(startProduction(s,[1],'rifle',1,part(10,'squad')).ok)
+  for(const task of [farmTaskAt(s,MAP_FIELDS[0].id),s.armoryTasks.rifle]){
+    task.workers=task.allocations[0].troops=7
+  }
+  const restored=normalizeSave(s)
+  assert.equal(farmTaskAt(restored,MAP_FIELDS[0].id).workers,7)
+  assert.equal(restored.armoryTasks.rifle.workers,7)
+  assert.equal(availableWorkforce(restored,1),26)
+})
+
 test('同一驻军可派班代耕并另派人员生产，余员守村，原人数和武器按实际编制结算',()=>{
   const s=setup();const original=structuredClone(s.formations[0]),weapons=structuredClone(s.weaponCounts)
   placeVillageFacility(s,'armory',1);assert(farm(s).ok);assert(startProduction(s,[1],'rifle',1,part(14)).ok)
-  assert.equal(availableWorkforce(s,1),19);assert.deepEqual(s.formations[0],original);assert.deepEqual(s.weaponCounts,weapons)
+  assert.equal(availableWorkforce(s,1),16);assert.deepEqual(s.formations[0],original);assert.deepEqual(s.weaponCounts,weapons)
   assert.equal(recallGarrison(s,1,1).ok,false)
-  const loaded=clone(s);assert.deepEqual(loaded,s);assert.equal(availableWorkforce(loaded,1),19)
+  const loaded=clone(s);assert.deepEqual(loaded,s);assert.equal(availableWorkforce(loaded,1),16)
   advanceEconomy(loaded,70,()=>0);assert.equal(farmTaskAt(loaded,MAP_FIELDS[0].id),null);assert.equal(availableWorkforce(loaded,1),26);assert.equal(villageOfFormation(loaded,1),1)
   assert.equal(loaded.villagePopulation[1],199);assert.equal(loaded.troops,121)
   advanceEconomy(loaded,230,()=>1);assert.equal(loaded.productionTotals.rifle,5)
@@ -54,7 +70,7 @@ test('派遣拒绝重复人员、人数区间错误、过高级编制和伪造�
   assert(startProduction(s,[1],'rifle',1,part(14)).ok)
   for(const changes of [{workers:15},{allocations:part(35)},{unitIds:[999]},{unitIds:undefined},{villageId:2}]){
     const raw=structuredClone(s);Object.assign(raw.armoryTasks.rifle,changes);const loaded=clone(raw)
-    assert.equal(loaded.armoryTasks.rifle,undefined);assert(farmTaskAt(loaded,MAP_FIELDS[0].id));assert.equal(availableWorkforce(loaded,1),33);assert.equal(loaded.troops,120)
+    assert.equal(loaded.armoryTasks.rifle,undefined);assert(farmTaskAt(loaded,MAP_FIELDS[0].id));assert.equal(availableWorkforce(loaded,1),30);assert.equal(loaded.troops,120)
   }
   const missing=structuredClone(s);delete farmTaskAt(missing,MAP_FIELDS[0].id).unitIds;assert.equal(farmTaskAt(clone(missing),MAP_FIELDS[0].id),null)
 })
@@ -110,27 +126,27 @@ test('地图村名下展示多支驻军，村庄人口可见；分遣班耕田�
   assert(row>=0);assert.equal(labels[row+1],'1班 10人')
   g.openVillage(1);draw(g);assert(labels.some(value=>value.includes('村民 200 / 200')))
   g.openMapField(MAP_FIELDS[0].id);draw(g);click(g,'farm-detach');draw(g);click(g,'work-root-1');draw(g);click(g,'work-type-squad');draw(g);click(g,'work-confirm')
-  assert.equal(farmTaskAt(s,MAP_FIELDS[0].id).workers,7);assert.equal(farmTaskAt(s,MAP_FIELDS[0].id).allocations[0].type,'squad');assert.equal(s.formations[0].troops,40)
+  assert.equal(farmTaskAt(s,MAP_FIELDS[0].id).workers,10);assert.equal(farmTaskAt(s,MAP_FIELDS[0].id).allocations[0].type,'squad');assert.equal(s.formations[0].troops,40)
   g.openVillage(1);draw(g);click(g,'village-armory');draw(g);click(g,'facility-detach');draw(g);click(g,'work-root-1');draw(g);click(g,'work-confirm')
-  assert.equal(s.armoryTasks.rifle.workers,10);assert.equal(availableWorkforce(s,1),23);assert.equal(g.modal,'base-armory')
+  assert.equal(s.armoryTasks.rifle.workers,10);assert.equal(availableWorkforce(s,1),20);assert.equal(g.modal,'base-armory')
 })
 
 test('兵工厂分遣可选临时人员小组，取消窗口不占兵，村庄驻军不限一支',()=>{
-  const s=freshSave();for(let i=0;i<10;i++)setFormation(s,'squad',7)
+  const s=freshSave();for(let i=0;i<10;i++)setFormation(s,'squad',10)
   s.materials.ore=100;s.materials.wood=100
   assert(stationTroops(s,2,s.formations.map(u=>u.id)).ok);assert.equal(s.garrisons[2].length,10)
   const g=game(s);g.openVillage(2);draw(g);click(g,'village-armory');draw(g);click(g,'factory-product-bullets');draw(g)
   click(g,'facility-detach');draw(g);click(g,'work-root-1');draw(g);click(g,'work-back')
-  assert.equal(availableWorkforce(s,1),7);assert.equal(s.armoryTasks.bullets,undefined)
+  assert.equal(availableWorkforce(s,1),10);assert.equal(s.armoryTasks.bullets,undefined)
   draw(g);click(g,'work-root-1');draw(g)
   const previousWx=globalThis.wx;let dialog;globalThis.wx={showModal:options=>{dialog=options}}
-  try{click(g,'work-count');assert.equal(dialog.maxValue,7);dialog.success({confirm:true,content:'2'})}finally{if(previousWx===undefined)delete globalThis.wx;else globalThis.wx=previousWx}
+  try{click(g,'work-count');assert.equal(dialog.maxValue,10);dialog.success({confirm:true,content:'2'})}finally{if(previousWx===undefined)delete globalThis.wx;else globalThis.wx=previousWx}
   click(g,'work-add');draw(g);click(g,'work-root-2');draw(g);g.workCount=2;click(g,'work-confirm')
-  assert.equal(s.armoryTasks.bullets.workers,4);assert.equal(availableWorkforce(s,1),5);assert.equal(availableWorkforce(s,2),5)
+  assert.equal(s.armoryTasks.bullets.workers,4);assert.equal(availableWorkforce(s,1),8);assert.equal(availableWorkforce(s,2),8)
   assert.deepEqual(clone(s),s)
 })
 
-const garrisonAll=s=>{for(const v of MAP_SITES){assert(setFormation(s,'squad',7).ok);assert(stationTroops(s,v.id,[s.formations.at(-1).id]).ok)}}
+const garrisonAll=s=>{for(const v of MAP_SITES){assert(setFormation(s,'squad',10).ok);assert(stationTroops(s,v.id,[s.formations.at(-1).id]).ok)}}
 test('统一动员继承旧村储备进度，全部驻军村庄参与，任一入口暂停都作用于全村',()=>{
   const s=freshSave();garrisonAll(s);s.rice=30;donateFood(s,'rice',10,2);advanceLogistics(s,3,()=>0)
   assert(enableAllVillageMobilization(s));assert.equal(enableAllVillageMobilization(s),false)
@@ -149,12 +165,12 @@ test('统一动员继承旧村储备进度，全部驻军村庄参与，任一�
 
 test('统一赠送仅扣一份总数量，共用储备供各驻军村招募，没有额外全局第七路报名；未驻军村不参与动员',()=>{
   const s=freshSave();s.millet=100;assert.equal(donateAllVillages(s,'millet',30).ok,false);assert.equal(s.millet,100)
-  for(let i=1;i<=5;i++){assert(setFormation(s,'squad',7).ok);assert(stationTroops(s,i,[s.formations.at(-1).id]).ok)}
+  for(let i=1;i<=5;i++){assert(setFormation(s,'squad',10).ok);assert(stationTroops(s,i,[s.formations.at(-1).id]).ok)}
   assert(donateAllVillages(s,'millet',30).ok);assert.equal(mobilizationStatus(s,6),'未驻军')
   assert.equal(s.millet,70);assert.equal(s.mobilizationFood,30)
   advanceLogistics(s,10,()=>0);assert.equal(s.recruitedTroops,13);assert.equal(s.troops,133)
   assert.equal(mobilizationRecord(s,6).recruitedTroops,0)
-  assert(setFormation(s,'squad',7).ok);assert(stationTroops(s,6,[s.formations.at(-1).id]).ok)
+  assert(setFormation(s,'squad',10).ok);assert(stationTroops(s,6,[s.formations.at(-1).id]).ok)
   const before=structuredClone(s);assert.equal(donateAllVillages(s,'millet',10000).ok,false);assert.deepEqual(s,before)
   setAllVillagesMobilizing(s,false);assert.deepEqual(clone(s),s)
 })

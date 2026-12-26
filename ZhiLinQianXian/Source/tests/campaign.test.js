@@ -1,7 +1,9 @@
+import {loadLegacyUnit} from './legacy-formation.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { freshSave,normalizeSave,setFormation,mergeFormations,unmergeFormation,settle,applyBattleLosses,formation,formationMinimum,reinforcementCapacity,reinforcementWeapons,reinforceFormation,validateReinforcement,purchaseWeapon } from '../js/state.js'
-import { campaignDeployment,CampaignBattle,enemyUnitSpec } from '../js/campaign.js'
+import { freshSave,normalizeSave,setFormation,mergeFormations,unmergeFormation,settle,applyBattleLosses,formation,formationMinimum,reinforcementCapacity,reinforcementWeapons,reinforceFormation,validateReinforcement,purchaseWeapon,splitGarrisonUnit } from '../js/state.js'
+import { campaignDeployment,combatGroups,CampaignBattle,enemyUnitSpec } from '../js/campaign.js'
+import { stationTroops } from '../js/villages.js'
 import { Game } from '../js/game.js'
 import {fitCamera} from '../js/world-map.js'
 import {autoDefendRaid,resolveRaidAutomatically} from '../js/raids.js'
@@ -195,7 +197,7 @@ test('只部署选中的独立部队，合编下属不重复参战，保留各�
 test('原战役部署仍支持空选保护、滚动、全选、清空、取消及重新部署，村庄不作关卡',()=>{
   const s=freshSave();s.stage=2;for(let i=0;i<6;i++)assert(setFormation(s,'squad',10).ok)
   const g=game(s),before=JSON.stringify(s)
-  g.open('campaign');fitCamera(g.mapCamera);drawModal(g);click(g,'map-site-3');assert.equal(g.modal,'village-station');g.openWorldMap()
+  g.open('campaign');fitCamera(g.mapCamera);drawModal(g);click(g,'map-site-3');assert.equal(g.modal,'region');drawModal(g);click(g,'region-dispatch');assert.equal(g.modal,'campaign-deploy');g.openWorldMap()
   g.start('campaign',3);assert.equal(g.modal,null);assert.equal(g.scene,'world-map')
   g.start('campaign',1);assert.equal(g.modal,'campaign-deploy');assert.equal(g.scene,'world-map');assert.equal(g.battle,undefined)
   drawModal(g);click(g,'deployment-confirm');assert.equal(g.scene,'world-map')
@@ -361,20 +363,20 @@ test('部分战损不会让异常合编存档通过共享下属、重复下属�
 })
 
 function damagedSquad(){
-  const s=freshSave();assert(setFormation(s,'squad',7).ok)
+  const s=freshSave();assert(loadLegacyUnit(s,'squad',7).ok)
   const b=new CampaignBattle(1,campaignDeployment(s,[1]).units);b.units[0].hp=3;settle(s,b)
   return s
 }
 
-test('原有3人最多补9人到班上限12，超额失败不修改，原士兵和武器保留',()=>{
+test('原有3人最多补11人到班上限14，超额失败不修改，原士兵和武器保留',()=>{
   const s=damagedSquad(),before=JSON.stringify(s),troops=s.troops
-  assert.equal(reinforcementCapacity(s,1).capacity,9)
+  assert.equal(reinforcementCapacity(s,1).capacity,11)
   assert.equal(reinforceFormation(s,1,12).ok,false);assert.equal(JSON.stringify(s),before)
   for(const count of [-1,1.5,NaN])assert.equal(reinforceFormation(s,1,count).ok,false)
   assert.equal(JSON.stringify(s),before)
-  assert(reinforceFormation(s,1,9).ok);assert.equal(s.formations[0].troops,12)
-  assert.equal(s.formations[0].weapons.rifle,12);assert.equal(s.weaponCounts.rifle,116)
-  assert.equal(s.troops,troops);assert.equal(formation(s).unassignedTroops,104)
+  assert(reinforceFormation(s,1,11).ok);assert.equal(s.formations[0].troops,14)
+  assert.equal(s.formations[0].weapons.rifle,14);assert.equal(s.weaponCounts.rifle,116)
+  assert.equal(s.troops,troops);assert.equal(formation(s).unassignedTroops,102)
   assert.equal(reinforcementCapacity(s,1).capacity,0);assert.equal(reinforceFormation(s,1,1).ok,false)
   assert.deepEqual(normalizeSave(JSON.parse(JSON.stringify(s))),s)
 })
@@ -407,16 +409,16 @@ test('已有编制输入新增人数，原有3人不被覆盖，超额提示、�
   const originalWx=globalThis.wx;let modal
   globalThis.wx={showModal:options=>{modal=options}}
   try{
-    g.inputFormationTroops();assert.equal(modal.inputLabel,'补员人数');assert.equal(modal.minValue,0);assert.equal(modal.maxValue,9)
-    modal.success({confirm:true,content:'12'});assert.equal(g.formationDraft.troops,3);assert(g.formationError.includes('最多可补 9'))
-    modal.success({confirm:true,content:'9'});assert.equal(g.formationDraft.troops,12);assert.equal(s.formations[0].troops,3)
-    drawModal(g);click(g,'formation-save');assert.equal(s.formations[0].troops,12);assert.equal(g.modal,'formation-detail')
-    g.editFormation(s.formations[0]);drawModal(g);click(g,'formation-minus');assert.equal(g.formationDraft.reinforcements,0);assert.equal(g.formationDraft.troops,12)
+    g.inputFormationTroops();assert.equal(modal.inputLabel,'补员人数');assert.equal(modal.minValue,0);assert.equal(modal.maxValue,11)
+    modal.success({confirm:true,content:'12'});assert.equal(g.formationDraft.troops,3);assert(g.formationError.includes('最多可补 11'))
+    modal.success({confirm:true,content:'11'});assert.equal(g.formationDraft.troops,14);assert.equal(s.formations[0].troops,3)
+    drawModal(g);click(g,'formation-save');assert.equal(s.formations[0].troops,14);assert.equal(g.modal,'formation-detail')
+    g.editFormation(s.formations[0]);drawModal(g);click(g,'formation-minus');assert.equal(g.formationDraft.reinforcements,0);assert.equal(g.formationDraft.troops,14)
   }finally{if(originalWx===undefined)delete globalThis.wx;else globalThis.wx=originalWx}
 })
 
 test('原有9人9把枪，补3人只新增3把，保存后12人12把且不重配现有士兵武器',()=>{
-  const s=freshSave();assert(setFormation(s,'squad',9).ok)
+  const s=freshSave();assert(loadLegacyUnit(s,'squad',9).ok)
   assert(validateReinforcement(s,1,3,{rifle:3}).ok)
   assert.equal(validateReinforcement(s,1,3,{rifle:12}).ok,false)
   const missing=validateReinforcement(s,1,3,{rifle:0});assert(missing.ok)
@@ -428,8 +430,8 @@ test('原有9人9把枪，补3人只新增3把，保存后12人12把且不重配
 
 test('新增配发仅占用空闲武器，不挪用现有士兵或其他部队，原有混合武器保持不变',()=>{
   const s=freshSave();s.weaponCounts={rifle:16,pistol:3,machinegun:3,sniper:0,mortar:0}
-  assert(setFormation(s,'squad',9,null,{rifle:6,machinegun:3}).ok);assert(setFormation(s,'squad',10).ok)
-  assert.equal(reinforcementCapacity(s,1).capacity,3)
+  assert(loadLegacyUnit(s,'squad',9,null,{rifle:6,machinegun:3}).ok);assert(loadLegacyUnit(s,'squad',10).ok)
+  assert.equal(reinforcementCapacity(s,1).capacity,5)
   assert.equal(validateReinforcement(s,1,3,{rifle:3}).ok,false)
   assert.equal(validateReinforcement(s,1,3,{rifle:-1,pistol:4}).ok,false)
   assert(reinforceFormation(s,1,3,{pistol:3}).ok)
@@ -438,7 +440,7 @@ test('新增配发仅占用空闲武器，不挪用现有士兵或其他部队�
 })
 
 test('补员界面武器表示最终总数，原有9把补3人默认共12把，输入和保存不重复配发',()=>{
-  const s=freshSave();assert(setFormation(s,'squad',9).ok)
+  const s=freshSave();assert(loadLegacyUnit(s,'squad',9).ok)
   const g=game(s),texts=[]
   g.ctx=new Proxy({fillText:value=>texts.push(String(value))},{get:(object,key)=>object[key]??(()=>{}),set:(object,key,value)=>(object[key]=value,true)})
   g.editFormation(s.formations[0]);assert.equal(g.formationDraft.baseWeapons.rifle,9);assert.equal(g.formationDraft.weapons.rifle,9)
@@ -455,7 +457,7 @@ test('补员界面武器表示最终总数，原有9把补3人默认共12把，�
 })
 
 test('敌方以具名编制入场，兵力符合对应范围，击溃后按整支人数记录歼敌',()=>{
-  for(const [level,type,min,max] of [[1,'squad',7,12],[4,'platoon',25,40],[7,'company',100,150],[10,'battalion',400,1000]]){
+  for(const [level,type,min,max] of [[1,'squad',10,14],[4,'platoon',35,45],[7,'company',120,150],[10,'battalion',450,600]]){
     for(let index=0;index<20;index++){
       const spec=enemyUnitSpec(level,2,index)
       assert.equal(spec.type,type);assert(spec.troops>=min&&spec.troops<=max);assert(spec.name.startsWith('敌'))
@@ -615,12 +617,22 @@ test('作战栏只显示三类弹药，库存变化和极度饥饿均保留数�
   assert.deepEqual(labels,['子弹：0 发','迫击炮弹：2 发','手榴弹：3 枚'])
 })
 
-test('战斗部队卡片跨页可点选，死亡单位不接收命令，暂停时不接收地图操作',()=>{
-  const g=game();g.battle=new CampaignBattle(1,roster(6,10));g.scene='battle';g.battleRosterPage=0
-  const draw=()=>{g.buttons=[];g.drawBattle();for(const button of g.buttons)assert(button.x>=0&&button.y>=0&&button.x+button.w<=1440&&button.y+button.h<=810,button.id)}
-  draw();click(g,'battle-roster-next');draw();click(g,'battle-unit-5');assert.equal(g.battle.selectedUnitId,5)
+test('战斗部队卡片横向滚动可点选，死亡单位不接收命令，暂停时不接收地图操作',()=>{
+  const g=game();g.battle=new CampaignBattle(1,roster(6,10));g.scene='battle';g.battleRosterScroll=0;g.scale=1;g.ox=0;g.oy=0
+  const draw=()=>{g.buttons=[];g.rosterScroll=null;g.drawBattle();for(const button of g.buttons)assert(button.x>=0&&button.y>=0&&button.x+button.w<=1440&&button.y+button.h<=810,button.id)}
+  draw()
+  assert(!g.buttons.some(b=>b.id==='battle-roster-prev'||b.id==='battle-roster-next'))
+  assert(!g.buttons.some(b=>b.id==='battle-unit-6'))
+  assert(g.rosterScroll?.axis==='x'&&g.rosterScroll.max>0)
+  // 滚轮横向滚动到底
+  assert(g.mouseWheel({clientX:200,clientY:750,deltaY:400,deltaMode:0}));draw()
+  assert.equal(g.battleRosterScroll,g.rosterScroll.max)
+  click(g,'battle-unit-5');assert.equal(g.battle.selectedUnitId,5)
   g.battle.units[5].hp=0;click(g,'battle-unit-6');assert.equal(g.battle.selectedUnitId,5)
-  g.scale=1;g.ox=0;g.oy=0;click(g,'pause');drawModal(g)
+  // 触屏左滑/右滑滚动条复位
+  g.touch({touches:[{clientX:200,clientY:750}]});g.touchMove({touches:[{clientX:500,clientY:750}]});g.touchEnd({touches:[],changedTouches:[{clientX:500,clientY:750}]});draw()
+  assert.equal(g.battleRosterScroll,0)
+  click(g,'pause');drawModal(g)
   const target=JSON.stringify(g.battle.selectedUnit.target);g.touch({touches:[{clientX:900,clientY:250}]});assert.equal(JSON.stringify(g.battle.selectedUnit.target),target)
 })
 
@@ -628,14 +640,14 @@ test('战斗分遣卡片紧跟原部队，地图上的 Actor 列表顺序保持�
   const g=game(),units=roster(3,25)
   units[0].type='platoon';g.battle=new CampaignBattle(1,units)
   assert(g.battle.selectUnit(1))
-  const result=g.battle.splitSelected('squad',7);assert(result.ok)
+  const result=g.battle.splitSelected('squad',10);assert(result.ok)
   const actorIds=g.battle.units.map(unit=>unit.id);g.buttons=[];g.drawCampaignRoster()
   const cardIds=g.buttons.filter(button=>button.id.startsWith('battle-unit-')).map(button=>button.id)
   assert.deepEqual(cardIds,['battle-unit-1','battle-unit-det-1','battle-unit-2','battle-unit-3'])
   assert.deepEqual(g.battle.units.map(unit=>unit.id),actorIds)
 })
 
-test('攻城战中其他城墙守军跨拐角驰援失守城墙时持续增援，不在巡逻与增援间来回抖动',()=>{
+test('攻城战中其他城门受袭甚至城墙失守时，其余城墙守军始终坚守本门城墙绝不跨角楼支援，也不抖动',()=>{
   const s=freshSave();s.bullets=5000
   const enemies=[
     {name:'东墙守军',type:'company',weapon:'rifle',troops:120},
@@ -650,22 +662,117 @@ test('攻城战中其他城墙守军跨拐角驰援失守城墙时持续增援�
   for(const e of battle.enemies)if(e.onWall&&(e.homeWall==='east'||e.wallSide==='east'))e.hp=0
   const northGuard=battle.enemies.find(e=>e.hp>0&&e.onWall&&e.homeWall==='north')
   assert(northGuard)
-  // 把我方放在东门外侧远端，持续刷新东门受袭警报，迫使北墙守军绕过东北角走上东墙
   const player=battle.units[0]
   player.x=eastGate.outerX+220;player.y=eastGate.y;player.target={x:player.x,y:player.y}
-  // 将北墙守军放到紧贴东北拐角处，复现跨墙面瞬间的状态切换
-  const corner=battle.wallRoute.at(battle.siege.right-battle.siege.left-battle.siege.wallThick-6)
-  Object.assign(northGuard,corner)
-  let flips=0,prevMode=null,crossedEast=false
+  let flips=0,prevMode=null
   for(let i=0;i<180;i++){
     battle.markGateAttacked(eastGate,player)
     battle.update(1/30)
     const mode=northGuard.patrol?.mode
-    if(northGuard.wallSide==='east')crossedEast=true
+    assert.equal(northGuard.wallSide,'north','东门受袭时北墙守军绝不能离开北墙支援东门')
     if(prevMode&&mode!==prevMode&&['patrol','support'].includes(prevMode)&&['patrol','support'].includes(mode))flips++
     prevMode=mode
   }
-  assert.equal(crossedEast,true,'北墙守军应顺利绕过拐角登上东墙')
-  assert(flips<=1,`不应在巡逻与增援间反复抖动，实际来回切换 ${flips} 次`)
-  assert.notEqual(northGuard.patrol?.mode,'patrol')
+  assert.equal(flips,0,`北墙守军不应在巡逻与增援间来回切换，实际切换 ${flips} 次`)
+  assert.equal(northGuard.patrol?.mode,'patrol')
+})
+
+test('迫击炮兵可兼配自卫枪械：未架炮与炮弹耗尽后自动改用枪械射击，不退化为纯近战',()=>{
+  const s=freshSave()
+  s.troops=100;s.bullets=200;s.mortarAmmo=1
+  s.weaponCounts={rifle:20,pistol:15,machinegun:0,sniper:0,mortar:12}
+  // 10 人班可同时配 10 门迫击炮 + 10 把手枪，但枪械或迫击炮单独都不能超过 10 人
+  assert.equal(setFormation(s,'squad',10,null,{pistol:11,mortar:10}).ok,false)
+  assert.equal(setFormation(s,'squad',10,null,{pistol:10,mortar:11}).ok,false)
+  assert(setFormation(s,'squad',10,null,{pistol:10,mortar:10}).ok)
+  assert.equal(formation(s).armedTroops,10)
+  assert.deepEqual(normalizeSave(JSON.parse(JSON.stringify(s))),s)
+
+  // 混编 4 门迫击炮 + 4 把手枪 + 6 把步枪：手枪优先配给炮兵作为副枪
+  assert.deepEqual(combatGroups({rifle:6,pistol:4,mortar:4},10),[
+    {weapon:'rifle',troops:6},
+    {weapon:'mortar',sidearm:'pistol',troops:4},
+  ])
+
+  const b=new CampaignBattle(1,campaignDeployment(s,[1]).units,[],s)
+  const actor=b.units[0]
+  b.covers=[];b.enemies=[{x:actor.x+240,y:actor.y,hp:1000,maxHp:1000,cool:100}]
+  // 1) 未架炮时自动用所配手枪射击（消耗子弹，不耗炮弹，射程 320）
+  assert.equal(b.fireBlocked(actor,'bullets'),'')
+  assert.equal(b.attackRange(actor),320)
+  b.update(.25)
+  assert(s.bullets<200,'未架炮时炮兵应使用副手枪消耗子弹射击')
+  assert.equal(s.mortarAmmo,1,'未架炮时不应消耗迫击炮弹')
+  assert(b.enemies[0].hp<1000)
+
+  // 2) 架设迫击炮后改打迫击炮，炮弹打完自动收炮并无缝切回手枪继续射击
+  const bulletsBeforeMortar=s.bullets
+  assert(b.toggleFire('mortarAmmo'))
+  assert.equal(b.attackRange(actor),560)
+  b.update(.3)
+  assert.equal(s.mortarAmmo,0,'架炮后应发射迫击炮弹')
+  assert.equal(actor.fire.mortarAmmo,false,'炮弹打光后应自动收炮')
+  assert.equal(s.bullets,bulletsBeforeMortar,'开炮当轮不应重复用副手枪双倍开火')
+  assert.equal(b.attackRange(actor),320,'炮弹耗尽后仍保持副手枪射程而非近战 34')
+  b.update(1.2)
+  assert(s.bullets<bulletsBeforeMortar,'炮弹耗尽后炮兵应自动切回手枪射击')
+  assert.equal(b.meleeTroops(actor),0)
+
+  // 3) 子弹也耗尽后才退化为近战
+  s.bullets=0
+  assert.equal(b.attackRange(actor),34)
+  assert.equal(b.meleeTroops(actor),10)
+})
+
+test('兼配副枪的迫击炮兵伤亡、回收、战场分遣归队与驻军分兵均严格守恒',()=>{
+  const s=freshSave()
+  s.troops=100;s.bullets=500;s.mortarAmmo=10;s.equippedWeapon='pistol'
+  s.weaponCounts={rifle:0,pistol:40,machinegun:0,sniper:0,mortar:40}
+  assert(loadLegacyUnit(s,'platoon',30,null,{pistol:30,mortar:30}).ok)
+
+  // 1) 战中分遣再归队保留副枪
+  const b=new CampaignBattle(1,campaignDeployment(s,[1]).units,[],s)
+  assert(b.splitSelected('squad',10).ok)
+  const det=b.units.find(u=>u.id==='det-1')
+  assert.equal(det.groups[0].weapon.id,'mortar')
+  assert.equal(det.groups[0].sidearm.id,'pistol')
+  b.joinUnit(det,b.units[0])
+  assert.equal(b.units.length,1)
+  assert.equal(b.units[0].groups[0].troops,30)
+  assert.equal(b.units[0].groups[0].sidearm.id,'pistol')
+
+  // 2) 阵亡 10 名炮兵：总兵力仅扣 10（绝不扣 20），同时掉落 10 门炮 + 10 把手枪；战败扣库，胜利全额回收
+  const defeatSave=structuredClone(s)
+  const bLose=new CampaignBattle(1,campaignDeployment(defeatSave,[1]).units,[],defeatSave)
+  bLose.units[0].hp=20;bLose.done=true;bLose.won=false
+  const loseRes=settle(defeatSave,bLose)
+  assert.equal(loseRes.lostTroops,10)
+  assert.equal(defeatSave.troops,90)
+  assert.equal(defeatSave.formations[0].troops,20)
+  assert.equal(defeatSave.formations[0].weapons.mortar,20)
+  assert.equal(defeatSave.formations[0].weapons.pistol,20)
+  assert.equal(defeatSave.weaponCounts.mortar,30)
+  assert.equal(defeatSave.weaponCounts.pistol,30)
+
+  const winSave=structuredClone(s)
+  const bWin=new CampaignBattle(1,campaignDeployment(winSave,[1]).units,[],winSave)
+  bWin.units[0].hp=20;bWin.done=true;bWin.won=true
+  const winRes=settle(winSave,bWin)
+  assert.equal(winRes.lostTroops,10)
+  assert.equal(winRes.recoveredWeapons.mortar,10)
+  assert.equal(winRes.recoveredWeapons.pistol,10)
+  assert.equal(winSave.weaponCounts.mortar,40)
+  assert.equal(winSave.weaponCounts.pistol,40)
+
+  // 3) 驻军分兵时迫击炮与副枪均按比例切分且不超过各自人数
+  assert(stationTroops(s,1,[1]).ok)
+  const sp=splitGarrisonUnit(s,1,'squad',10)
+  assert(sp.ok,sp.message)
+  assert.equal(s.formations[0].troops,20)
+  assert.equal(s.formations[0].weapons.mortar,20)
+  assert.equal(s.formations[0].weapons.pistol,20)
+  assert.equal(sp.unit.troops,10)
+  assert.equal(sp.unit.weapons.mortar,10)
+  assert.equal(sp.unit.weapons.pistol,10)
+  assert.deepEqual(normalizeSave(JSON.parse(JSON.stringify(s))),s)
 })
