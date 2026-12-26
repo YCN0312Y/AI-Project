@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark"><head><meta charset="utf-8"><title>YCNTokens · 用量看板</title>
+<script>
+try {
+  if(localStorage.getItem('ycntokens-theme')==='light') document.documentElement.dataset.theme='light';
+} catch {}
+</script>
+<meta name="viewport" content="width=device-width,initial-scale=1"><style>/*STYLE*/</style></head>
+<body><header><div class="wrap header">
+<div class="brand"><img width="42" height="42" src="data:image/png;base64,/*RURI*/" alt="">YCNTokens</div>
+<div class="actions"><span id="sync"></span>
+<button id="theme" type="button">
+  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4L19 5"/></g>
+    <path class="moon" d="M20.8 14A9 9 0 0 1 10 3.2 9 9 0 1 0 20.8 14Z"/>
+  </svg><span></span>
+</button>
+<button id="update" title="重新读取本机数据">↻ 刷新</button><button id="prices">单价设置</button><button id="export" class="primary">↓ 导出 CSV</button></div>
+</div></header>
+<main class="wrap">
+<div class="row top"><div><h1>用量看板</h1><div id="subtitle" class="muted"></div></div>
+<div class="actions filters"><select id="tool" aria-label="工具"></select><select id="currency" aria-label="币种"><option value="USD">USD $</option><option value="CNY">CNY ¥</option></select></div></div>
+<div class="row dates"><div class="tabs" id="ranges"><button data-range="0">今天</button><button data-range="-1">昨天</button><button data-range="7">近 7 天</button><button data-range="30">近 30 天</button><button data-range="month">本月</button><button data-range="all">全部</button></div><div class="actions"><input type="date" id="start" aria-label="开始日期"> 至 <input type="date" id="end" aria-label="结束日期"></div></div>
+<div id="metrics"></div>
+<div id="quotas" aria-label="当前订阅额度"></div>
+<div class="charts">
+<section><div class="row"><h2>每日趋势</h2><div class="tabs" id="mode"><button data-view="total">Token</button><button data-view="cost">估算费用</button></div></div>
+<div id="chart"></div><div class="row small"><span id="legend"></span><span>点击柱形查看当天</span></div></section>
+<section><div class="row"><h2>工具用量</h2><button class="link" id="status">数据来源 ↗</button></div><div id="tools"></div></section>
+</div>
+<section class="details"><div class="row"><h2>用量明细</h2><div id="group" class="tabs"><button data-by="detail">每日 × 模型</button><button data-by="date">按日期</button><button data-by="model">按模型</button></div></div>
+<p id="notice"></p><div class="scroll"><table id="table"></table></div>
+<div id="foot" class="row small"></div></section>
+<footer>仅在此设备上处理 · 按电脑本地日期统计 · API 估算不代表订阅扣款或实际账单</footer>
+</main>
+<dialog id="dialog"><div class="row"><h2 id="title"></h2><button id="close" aria-label="关闭">✕</button></div><div id="content"></div></dialog>
+<div id="tip" hidden></div>
+<script>const initial=/*DATA*/;
+/*QUOTA*/
+/*APP*/</script></body></html>

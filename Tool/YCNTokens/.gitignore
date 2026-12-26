@@ -1,0 +1,8 @@
+.local/
+*.csv
+Desktop/bin/
+Desktop/obj/
+Launcher/bin/
+Launcher/obj/
+App/
+/YCNTokens.lnk

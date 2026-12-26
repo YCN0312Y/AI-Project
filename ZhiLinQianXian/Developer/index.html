@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>指临前线 · 开发者模式</title>
+  <link rel="stylesheet" href="editor.css">
+  <link rel="icon" href="data:,">
+</head>
+<body>
+  <button id="open" title="打开开发者面板 (F2)" aria-label="开发者面板" disabled>
+    <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 6h4m4 0h10M3 12h11m4 0h3M3 18h6m4 0h8"/><circle cx="9" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="11" cy="18" r="2"/></svg>
+    <span>调数</span><kbd>F2</kbd>
+  </button>
+  <button id="trigger-raid" title="立即触发一次敌军进攻我方据点 (F3)" aria-label="触发敌袭" disabled>
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20l7-7m0 0L6 8l12-4-4 12-5-5zm8 2l3 3m-5-1l3 3"/></svg>
+    <span>敌袭</span><kbd>F3</kbd>
+  </button>
+  <dialog id="panel" aria-labelledby="title">
+    <header>
+      <div><small>指临前线　/　独立存档</small><h1 id="title">开发者模式</h1></div>
+      <span id="paused">游戏已暂停</span>
+      <button id="close" aria-label="关闭并放弃修改" title="关闭并放弃修改 (Esc)">×</button>
+    </header>
+    <nav aria-label="调整类别">
+      <button data-tab="stock">资源仓库</button>
+      <button data-tab="shop">商城库存</button>
+      <button data-tab="sites">地图据点</button>
+      <button data-tab="weapon">武器参数</button>
+      <button data-tab="sandbox">战场演练</button>
+    </nav>
+    <section>
+      <div class="tools">
+        <input id="search" type="search" placeholder="搜索物品" aria-label="搜索">
+        <select id="filter" aria-label="筛选据点" hidden><option>全部据点</option><option>敌占</option><option>中立</option><option>我方</option><option>村庄</option><option>城池</option><option>河流</option><option>山地</option><option>树林</option></select>
+        <button id="defaults">恢复默认</button>
+      </div>
+      <p id="help"></p>
+    </section>
+    <main id="list"></main>
+    <footer>
+      <div id="status" role="status"></div>
+      <button id="undo">撤销修改</button>
+      <button id="apply">应用并返回</button>
+    </footer>
+  </dialog>
+  <script src="Source/preview/wx-shim.js"></script>
+  <script type="module" src="editor.js"></script>
+</body>
+</html>

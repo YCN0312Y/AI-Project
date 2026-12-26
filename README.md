@@ -1,85 +1,110 @@
 # AI 项目集
 
-这是一个以 AI 辅助开发的个人项目集合，目前包含两个完整项目：一个 Python/Pygame 中国象棋，和一个原生 Canvas 2D 微信小游戏《扩编战争》。
+渝常念的 AI 辅助创作项目集，收录 5 款游戏、Windows 开发与效率工具，以及短剧、MV 和配乐作品。
 
-《扩编战争》已上线网页版，浏览器直接打开即可游玩：<https://ycn0312y.github.io/AI-Project/>
+## 游戏一览
 
-## 项目一览
-
-| 项目 | 技术 | 类型 | 说明 |
+| 游戏 | 玩法 | 平台与技术 | 游玩入口 |
 | --- | --- | --- | --- |
-| [中国象棋](XiangQi/README.md) | Python + Pygame | 桌面棋类游戏 | 完整象棋规则、人机 AI、悔棋、提示、存档、计时 |
-| [扩编战争](KuoBianZhanZheng/README.md) | 原生微信小游戏 API + Canvas 2D | 竖屏单机小游戏 / 网页游戏 | 50 关、编制合成、随机敌军基地、武器与草丛系统；[在线游玩](https://ycn0312y.github.io/AI-Project/) |
+| [指临前线](ZhiLinQianXian/README.md) | 经营根据地、招募部队，沿道路派兵驻防，在遭遇战中实时指挥 | 横屏网页 / 微信小游戏 · JavaScript、Canvas 2D | [在线游玩](https://ycn0312y.github.io/AI-Project/) |
+| [鬼新娘](GuiXinNiang/) | 第一人称探索沈府，借红盖头寻找三件信物，躲避追捕并逃离老宅 | 电脑 / 手机网页 · TypeScript、Three.js、Vite | [在线游玩](https://ycn0312y.github.io/AI-Project/GuiXinNiang/) |
+| [缅因猫抚摸模拟器](Cat/README.md) | 抚摸、喂食、翻身、踩奶，切换八个视角看猫 | 电脑 / 手机网页 · JavaScript、WebGL 2 | [在线游玩](https://ycn0312y.github.io/AI-Project/Cat/) |
+| [扩编战争](KuoBianZhanZheng/README.md) | 拖动部队自动作战，三支同级部队合并升级，从班扩编到方面军，挑战 50 关 | 竖屏网页 / 微信小游戏 · JavaScript、Canvas 2D | [本地预览与微信导入](#扩编战争) |
+| [中国象棋](XiangQi/README.md) | 本地双人或三档难度人机对弈，支持悔棋、走法推荐、计时、存档和逐手复盘 | 桌面 · Python、Pygame、NumPy | [本地运行](#中国象棋) |
 
----
+## 本地运行
 
-## 中国象棋
+各项目独立运行。以下命令均从仓库根目录开始，按需选择一组执行。网页开发使用 Node.js，涉及 npm 的项目需在各自目录安装依赖。
 
-一个功能完整的中国象棋项目，支持本地双人和人机对战。
+### 指临前线
 
-- 标准 32 子棋盘，完整走法、将死、困毙和照面判定
-- 人机 AI：迭代加深 Negamax + Alpha-Beta + 静态搜索，三档难度
-- 悔棋、合法落点提示、AI 推荐走法、吃子记录、双方 15 分钟计时
-- 存档/读档、程序生成音效、棋子移动动画
-- 紫檀木桌面、木纹棋盘和象牙棋子界面
+Windows 可双击 `ZhiLinQianXian/启动游戏.cmd`。使用命令行启动后，访问 <http://localhost:8136/>。
 
-运行：
+```sh
+cd ZhiLinQianXian
+npm ci
+npm start
+```
 
-```bash
+在 `ZhiLinQianXian/` 下运行 `npm test` 可执行游戏逻辑测试。双击 [启动开发者模式.cmd](ZhiLinQianXian/启动开发者模式.cmd) 可打开[调试面板](ZhiLinQianXian/Developer/)，按 `F2` 调整参数，按 `F3` 触发敌袭。
+
+| 目标 | 命令 | 输出 |
+| --- | --- | --- |
+| 静态网站 | `npm run build:web` | `Builds/Website/` |
+| 手机单文件离线版 | `npm run build:mobile` | `Builds/WebSave/指临前线-手机版.html` |
+| 微信小游戏 | `npm run build:minigame` | `Builds/WeChatVersion/`，可导入微信开发者工具 |
+
+### 鬼新娘
+
+```sh
+cd GuiXinNiang
+npm ci
+npm run dev
+```
+
+打开终端显示的地址，默认是 <http://localhost:5173/>。电脑端用 `WASD` 移动，`E` 交互，`F` 切换红盖头，`Shift` 屏息。手机端建议横屏，左手移动、右手转向。
+
+运行 `npm run build` 进行类型检查并生成 `dist/`，再用 `npm run preview` 预览发布版。
+
+### 缅因猫抚摸模拟器
+
+用支持 WebGL 2 的浏览器直接打开 [Cat/Source/index.html](Cat/Source/index.html) 即可离线游玩。Windows 也可双击 `Cat/启动猫猫模拟器.cmd`。如需本地服务，运行以下命令后访问 <http://127.0.0.1:8148/>。
+
+```sh
+cd Cat
+node serve.cjs 8148
+```
+
+本地预览和 GitHub Pages 都加载 [Cat/Source/js/](Cat/Source/js/) 中的脚本。[Cat/js/](Cat/js/) 另存了一组布局、物理和渲染脚本，修改它们不会改变当前网页。
+
+### 扩编战争
+
+```sh
+cd KuoBianZhanZheng
+node dev/serve.js 8124
+```
+
+- **开发预览**　打开 <http://localhost:8124/dev/index.html>。游戏逻辑、素材和网页适配层位于 [Source/](KuoBianZhanZheng/Source/)。
+- **发布版预览**　在同一项目目录另开终端，运行 `node tools/build-web.cjs`，再访问 <http://localhost:8124/site/index.html>。
+- **微信小游戏**　在微信开发者工具中导入 `KuoBianZhanZheng/Source/`。本地 `Package/` 下的 `KuoBianZhanZheng-Development` 保留测试入口，`KuoBianZhanZheng-WeChat-Game` 用于正式上传。
+
+网页版将进度保存在当前浏览器中，清除站点数据会丢失进度。微信版使用微信本地存储。
+
+### 中国象棋
+
+```sh
 cd XiangQi
-pip install -r requirements.txt
-python main.py
+python -m pip install -r requirements.txt
+python Source/main.py
 ```
 
-更多说明见 [XiangQi/README.md](XiangQi/README.md)。
+对局存档保存在 `XiangQi/saves/`。在 `XiangQi/` 下运行 `python -m unittest discover -s Source/tests` 可检查走棋规则、AI 和复盘功能。
 
----
+## 工具
 
-## 扩编战争
+| 工具 | 用途 | 入口 |
+| --- | --- | --- |
+| [YCN UE Tools](Tool/UEAutoInclude/) | Visual Studio 2022 插件，为 UE5 C++ 代码补全头文件引用和前向声明 | [构建指南](Tool/UEAutoInclude/PLUGIN_ARCHITECTURE.md) · [安装说明](Tool/UEAutoInclude/安装说明.txt) |
+| [YCNTokens](Tool/YCNTokens/README.md) | Windows 桌面看板，读取本机日志，按日期、工具和模型统计 Token 用量与费用，支持导出 CSV | [桌面端源码](Tool/YCNTokens/Desktop/) · [构建脚本](Tool/YCNTokens/Build-Launcher.ps1) |
+| 文件批量重命名 | 批量删除文件名中的指定文字，保留扩展名，执行前检查重名冲突 | [PowerShell 脚本](Tool/重命名批处理文本.ps1)，加 `-PreviewOnly` 可仅预览 |
 
-一款竖屏单机微信小游戏，同时提供无需登录、无需下载的网页版。你从一个小班起步，拖动部队自动战斗，招募新编制并三合一扩编，从班一路打到方面军，攻下 50 个随机生成的敌军基地。
+仓库提供工具源码。首次使用时，在 Visual Studio 2022 中以 Release 配置构建 [UEAutoInclude.csproj](Tool/UEAutoInclude/src/UEAutoInclude.csproj) 即可生成 VSIX 安装包。构建 YCNTokens 需要 Windows、.NET 9 SDK、WebView2 和 Node.js 24，在 `Tool/YCNTokens/` 下用 PowerShell 运行 `.\Build-Launcher.ps1`，然后打开 `YCNTokens.exe`。
 
-在线游玩：<https://ycn0312y.github.io/AI-Project/>
+## 视频与音频
 
-- 10 级编制：班 / 排 / 连 / 营 / 团 / 旅 / 师 / 军 / 军团 / 方面军
-- 3 个同等级我方单位自动合体，兵力相加，可连锁升级
-- 50 关逐关推进，敌军基地的房间、走廊、大门和墙体每局随机
-- 墙体阻挡移动、子弹和视线；草丛可隐蔽，敌人不能进入草丛
-- 机枪、手雷、迫击炮三种限时武器；金币可兑换军功
-- 自动存档，每关开场保存快照，战败可回到本关初始状态重试
-- 两首原创 BGM，可分别开关背景音乐和战斗音效
+- **[《我乘着风飞过来》MV](Video/MV/WoChengZheFengGuoLai/)**　包含 [MP4 成片](Video/MV/WoChengZheFengGuoLai/WoChengZheFengGuoLai_MV.mp4)、HTML 动画、音乐素材和 [PowerShell 导出脚本](Video/MV/WoChengZheFengGuoLai/Export-MV.ps1)。
+- **AI 小短剧《加班后的便利店：老大管不住大肥鱼了》**　`Video/AI小短剧/` 收录剧本、角色素材和参考图。
+- **《鬼新娘》预告片**　`GuiXinNiang/` 下的 `GhostBride_Trailer_Rescored.mp4` 为重新配乐版，另有 MP3 和 WAV 格式的配乐。
+- **背景音乐**　`Video/AIBGM.m4a`。
 
-网页版使用浏览器本地存档，清理站点数据会丢失进度；微信小游戏版使用微信本地存储。
+> AI 小短剧、AIBGM 和《鬼新娘》重新配乐版预告片及其配乐仅保存在本地工作区，克隆仓库时不包含这些文件。
 
-微信开发者工具导入：
+## GitHub Pages 部署
 
-`KuoBianZhanZheng/Package/KuoBianZhanZheng-WeChat-Game`（正式包，无测试关卡）
+[默认发布流程](.github/workflows/deploy-zhilinqianxian.yml)将《指临前线》发布到站点首页，同时将缅因猫模拟器和《鬼新娘》分别发布到 `/Cat/` 和 `/GuiXinNiang/` 子目录。向 `main` 推送这三个项目或该工作流的改动会触发部署。仅修改根目录 README 不会触发部署。
 
-开发调试使用：
-
-`KuoBianZhanZheng/Package/KuoBianZhanZheng-Development`（保留测试关卡）
-
-更多说明见 [KuoBianZhanZheng/README.md](KuoBianZhanZheng/README.md)。
-
----
-
-## 项目结构
-
-```
-AIProject/
-├─ XiangQi/                 # Python + Pygame 中国象棋
-├─ KuoBianZhanZheng/        # 微信小游戏《扩编战争》
-│  ├─ js/                   # 游戏源代码
-│  ├─ assets/               # 图片与音频
-│  ├─ web/                  # 网站外壳与生产版 wx 适配层
-│  ├─ dev/                  # 浏览器预览
-│  └─ Package/              # 微信小游戏导入目录
-├─ WuZiQi/                  # 其他实验项目
-└─ README.md
-```
-
-两个项目均为单机运行，不依赖服务器；《扩编战争》使用微信本地存档，中国象棋使用本地 JSON 存档。
+[《扩编战争》发布流程](.github/workflows/deploy-kuobianzhanzheng.yml)需手动触发。它与默认流程共用同一个站点，**发布后会将首页切换为《扩编战争》**，两个子目录仍会保留。
 
 ## 作者
 
-渝常念 · 反馈/建议：ycn2182651251@gmail.com
+渝常念 · [ycn2182651251@gmail.com](mailto:ycn2182651251@gmail.com)

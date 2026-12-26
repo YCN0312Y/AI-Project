@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="utf-8"?>
+<CommandTable xmlns="http://schemas.microsoft.com/VisualStudio/2005-10-18/CommandTable" xmlns:xs="http://www.w3.org/2001/XMLSchema">
+
+  <Extern href="stdidcmd.h"/>
+  <Extern href="vsshlids.h"/>
+
+  <Commands package="guidUEAutoIncludePackage">
+    <Menus>
+      <!-- "YCN" submenu in Code Editor Right-Click Context Menu -->
+      <Menu guid="guidUEAutoIncludePackageCmdSet" id="YcnEditorSubMenu" priority="0x0100" type="Menu">
+        <Parent guid="guidUEAutoIncludePackageCmdSet" id="EditorContextMenuGroup" />
+        <Strings>
+          <ButtonText>YCN</ButtonText>
+        </Strings>
+      </Menu>
+
+      <!-- "YCN" submenu in top Tools Menu -->
+      <Menu guid="guidUEAutoIncludePackageCmdSet" id="YcnToolsSubMenu" priority="0x0600" type="Menu">
+        <Parent guid="guidUEAutoIncludePackageCmdSet" id="ToolsMenuGroup" />
+        <Strings>
+          <ButtonText>YCN</ButtonText>
+        </Strings>
+      </Menu>
+    </Menus>
+
+    <Groups>
+      <!-- Host groups inside VS Tools menu & Code Window context menu -->
+      <Group guid="guidUEAutoIncludePackageCmdSet" id="ToolsMenuGroup" priority="0x0600">
+        <Parent guid="guidSHLMainMenu" id="IDM_VS_MENU_TOOLS"/>
+      </Group>
+      <Group guid="guidUEAutoIncludePackageCmdSet" id="EditorContextMenuGroup" priority="0x0100">
+        <Parent guid="guidSHLMainMenu" id="IDM_VS_CTXT_CODEWIN"/>
+      </Group>
+
+      <!-- Items group inside the "YCN" submenus -->
+      <Group guid="guidUEAutoIncludePackageCmdSet" id="YcnSubMenuPrimaryGroup" priority="0x0100">
+        <Parent guid="guidUEAutoIncludePackageCmdSet" id="YcnEditorSubMenu" />
+      </Group>
+      <Group guid="guidUEAutoIncludePackageCmdSet" id="YcnSubMenuUtilityGroup" priority="0x0200">
+        <Parent guid="guidUEAutoIncludePackageCmdSet" id="YcnEditorSubMenu" />
+      </Group>
+    </Groups>
+
+    <Buttons>
+      <Button guid="guidUEAutoIncludePackageCmdSet" id="AddIncludeCommandId" priority="0x0100" type="Button">
+        <Parent guid="guidUEAutoIncludePackageCmdSet" id="YcnSubMenuPrimaryGroup" />
+        <Strings>
+          <ButtonText>Add #include for Symbol</ButtonText>
+          <CommandName>YCN.AddInclude</CommandName>
+        </Strings>
+      </Button>
+
+      <Button guid="guidUEAutoIncludePackageCmdSet" id="AddForwardDeclCommandId" priority="0x0101" type="Button">
+        <Parent guid="guidUEAutoIncludePackageCmdSet" id="YcnSubMenuPrimaryGroup" />
+        <Strings>
+          <ButtonText>Add Forward Declaration (class/struct)</ButtonText>
+          <CommandName>YCN.AddForwardDeclaration</CommandName>
+        </Strings>
+      </Button>
+
+      <Button guid="guidUEAutoIncludePackageCmdSet" id="RefreshIndexCommandId" priority="0x0100" type="Button">
+        <Parent guid="guidUEAutoIncludePackageCmdSet" id="YcnSubMenuUtilityGroup" />
+        <Strings>
+          <ButtonText>Refresh Header Index</ButtonText>
+          <CommandName>YCN.RefreshIndex</CommandName>
+        </Strings>
+      </Button>
+    </Buttons>
+  </Commands>
+
+  <CommandPlacements>
+    <!-- Mirror the exact same two groups into Tools -> YCN -->
+    <CommandPlacement guid="guidUEAutoIncludePackageCmdSet" id="YcnSubMenuPrimaryGroup" priority="0x0100">
+      <Parent guid="guidUEAutoIncludePackageCmdSet" id="YcnToolsSubMenu" />
+    </CommandPlacement>
+    <CommandPlacement guid="guidUEAutoIncludePackageCmdSet" id="YcnSubMenuUtilityGroup" priority="0x0200">
+      <Parent guid="guidUEAutoIncludePackageCmdSet" id="YcnToolsSubMenu" />
+    </CommandPlacement>
+  </CommandPlacements>
+
+  <KeyBindings>
+    <KeyBinding guid="guidUEAutoIncludePackageCmdSet" id="AddIncludeCommandId" editor="guidTextEditor" key1="I" mod1="Alt Shift" />
+    <KeyBinding guid="guidUEAutoIncludePackageCmdSet" id="AddForwardDeclCommandId" editor="guidTextEditor" key1="F" mod1="Alt Shift" />
+  </KeyBindings>
+
+  <Symbols>
+    <GuidSymbol name="guidUEAutoIncludePackage" value="{7E42B91D-5A8C-4F12-9B3E-81C6E4D2F0A5}" />
+
+    <GuidSymbol name="guidUEAutoIncludePackageCmdSet" value="{A3F51C8E-2D94-4B76-8E1A-6C4D9F20B812}">
+      <IDSymbol name="ToolsMenuGroup" value="0x1020" />
+      <IDSymbol name="EditorContextMenuGroup" value="0x1021" />
+      <IDSymbol name="YcnEditorSubMenu" value="0x1030" />
+      <IDSymbol name="YcnToolsSubMenu" value="0x1031" />
+      <IDSymbol name="YcnSubMenuPrimaryGroup" value="0x1040" />
+      <IDSymbol name="YcnSubMenuUtilityGroup" value="0x1041" />
+
+      <IDSymbol name="AddIncludeCommandId" value="0x0100" />
+      <IDSymbol name="RefreshIndexCommandId" value="0x0101" />
+      <IDSymbol name="AddForwardDeclCommandId" value="0x0102" />
+    </GuidSymbol>
+
+    <!-- Text Editor scope GUID -->
+    <GuidSymbol name="guidTextEditor" value="{8B382828-6202-11D1-8870-0000F87579D2}" />
+  </Symbols>
+</CommandTable>

@@ -1,0 +1,144 @@
+'use strict';
+const assert=require('node:assert/strict');
+const {chromium}=require('playwright');
+const {serve}=require('../src/server.cjs');
+const {local}=require('../src/collect.cjs');
+const path=require('node:path'),fs=require('node:fs');
+const server=require('node:http').createServer(serve);
+(async()=>{
+  const browser=await chromium.launch({channel:'chrome',headless:true});
+  try {
+    await new Promise((resolve,reject)=>server.once('error',reject).listen(47831,'127.0.0.1',resolve));
+    const page=await browser.newPage({viewport:{width:1440,height:980}});
+    const errors=[];
+    page.on('pageerror',e=>errors.push(e.message));
+    page.on('console',e=>{if(e.type()==='error'&&!e.text().includes('404'))errors.push(e.text())});
+    page.setDefaultTimeout(4500);
+    await page.goto('http://127.0.0.1:47831/');
+    const foreign=await fetch('http://127.0.0.1:47831/usage',{headers:{Origin:'https://example.org'}});
+    assert.equal(foreign.status,403);
+    assert.deepEqual(errors,[]);
+    assert.equal(await page.locator('.metric').count(),4);
+    assert.equal(await page.locator('.qcell').count(),4);
+    const liveQuota=await page.evaluate(()=>quotaCards().map(card=>periods.map(([m])=>quotaValue(card,m))));
+    console.log('quota estimates',liveQuota);
+    const examples=await page.evaluate(()=>{
+      const at=Date.now(), reset=at+7200000;
+      const sample={at,windows:{300:{reset,remaining:60}}};
+      const card={key:'fixture',tool:'fixture',group:'Gemini Models',sample};
+      data.quotas.usage.fixture=[
+        [reset-18000001,'Gemini Neon',1e6,0,0,0,false],
+        [reset-18000000,'Gemini Neon',1e6,0,0,0,false],
+        [at,'Claude Opus',1e6,0,0,0,false],
+        [at+1,'Gemini Neon',1e6,0,0,0,false]
+      ];
+      pref.rates['Gemini Neon']=[4,0,0,0];
+      pref.rates['Claude Opus']=[10,0,0,0];
+      const amount=quotaValue(card,300).usd;
+      sample.windows[300].remaining=100;
+      const pending=quotaValue(card,300).usd==null;
+      sample.windows[300].reset=at-1000;
+      const expired=quotaCell(card,300,'测试').includes('重置时间已过');
+      delete pref.rates['Gemini Neon'];delete pref.rates['Claude Opus'];delete data.quotas.usage.fixture;
+      return {amount,pending,expired};
+    });
+    assert.deepEqual(examples,{amount:6,pending:true,expired:true});
+    const stable=await page.locator('.quota').first().locator('strong').allTextContents();
+    await page.click('[data-range="0"]');
+    assert.deepEqual(await page.locator('.quota').first().locator('strong').allTextContents(),stable);
+    await page.click('[data-range="30"]');
+    if(await page.locator('#qgroup option').count()>1){
+      await page.selectOption('#qgroup',{index:1});
+      assert.equal(await page.evaluate(()=>quotaCards()[1].group),await page.inputValue('#qgroup'));
+      await page.selectOption('#qgroup',{index:0});
+    }
+    await page.click('[data-quota="1"]');
+    await page.fill('#budget300','100');
+    await page.fill('#left300','25');
+    await page.fill('#reset300',await page.evaluate(()=>{let d=new Date(Date.now()+3600000);return new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,16)}));
+    await page.click('#qform button');
+    assert.match(await page.innerText('.quota.ag'),/\$25\.00/);
+    await page.selectOption('#currency','CNY');
+    assert.match(await page.innerText('.quota.ag'),/¥175\.00/);
+    await page.selectOption('#currency','USD');
+    await page.click('[data-quota="1"]');
+    for(const id of ['#budget300','#left300','#reset300'])await page.fill(id,'');
+    await page.click('#qform button');
+    assert.equal(await page.evaluate(()=>quotaValue(quotaCards()[1],300).manual),false);
+    assert.match(await page.title(),/^YCNTokens/);
+    assert.equal((await page.innerText('.brand')).trim(),'YCNTokens');
+    const theme=()=>page.evaluate(()=>getComputedStyle(document.documentElement).colorScheme);
+    assert.equal(await theme(),'dark');
+    await page.screenshot({path:path.join(local,'desktop.png')});
+    await page.click('#theme');
+    assert.equal(await theme(),'light');
+    await page.reload();
+    assert.equal(await theme(),'light');
+    await page.screenshot({path:path.join(local,'light.png')});
+    await page.click('#status');
+    const lightPanel=await page.locator('dialog').evaluate(e=>getComputedStyle(e).backgroundColor);
+    await page.click('#close');
+    await page.click('#theme');
+    await page.reload();
+    assert.equal(await theme(),'dark');
+    await page.click('#prices');
+    assert.notEqual(await page.locator('dialog').evaluate(e=>getComputedStyle(e).backgroundColor),lightPanel);
+    await page.click('#close');
+    await page.click('[data-range="all"]');
+    const stats=await page.evaluate(()=>({first:details.at(-1).date,amount:sum(details),today:sum(details.filter(r=>r.date===data.today)),models:new Set(details.map(r=>r.model)).size,missing:[...new Set(details.filter(r=>r.unknown).map(r=>r.model))]}));
+    console.log(stats);
+    await page.click('[data-by="date"]');
+    await page.click('[data-by="model"]');
+    await page.click('[data-by="detail"]');
+    await page.click('[data-view="cost"]');
+    const sample=await page.evaluate(()=>details.find(r=>r.kind==='rate'&&r.total>0));
+    assert.ok(sample,'No local usage data found for price tests');
+    await page.selectOption('#tool',sample.tool);
+    assert.equal(await page.locator('#model').count(),0);
+    assert.deepEqual(await page.locator('#tool option').allTextContents(),['全部工具','Codex','Claude Code','Antigravity','DeepSeek Harness','OpenCode','WorkBuddy']);
+    assert.ok(await page.evaluate(tool=>details.every(r=>r.tool===tool),sample.tool));
+    await page.locator('.date').first().click();
+    assert.equal(await page.locator('.bar').count(),1);
+    await page.click('.bill');
+    await page.fill('#value','1.25');
+    await page.click('#save');
+    assert.match(await page.innerText('#metrics'),/1.25/);
+    await page.click('#prices');
+    await page.fill('#fx','7.2');
+    const tr=page.locator('dialog tr').filter({hasText:sample.model}).first();
+    for(let i=0;i<4;i++)await tr.locator('input').nth(i).fill('1');
+    await page.click('#save');
+    assert.ok(await page.evaluate(()=>details[0].cost>=details[0].total/1e6-1e-8 && details[0].source==='自定义'));
+    await page.selectOption('#currency','CNY');
+    assert.match(await page.innerText('#metrics'),/¥9.00/);
+    await page.reload();
+    await page.click('[data-range="all"]');
+    assert.match(await page.innerText('#metrics'),/¥9.00/);
+    const download=page.waitForEvent('download');
+    await page.click('#export');
+    assert.match((await download).suggestedFilename(),/^YCNTokens-/);
+    const csv=fs.readFileSync(await (await download).path(),'utf8');
+    assert.ok(csv.includes(sample.model)&&csv.includes('1.25000000'));
+    await page.click('#status');await page.click('#close');
+    await page.click('#update');await page.waitForSelector('#update:enabled');
+    await page.click('.bar:last-child');
+    const emptyTool=await page.evaluate(()=>data.status.find(s=>!details.some(r=>r.tool===s.tool))?.tool);
+    if(emptyTool){
+      await page.selectOption('#tool',emptyTool);
+      assert.equal(await page.locator('.empty').count(),1);
+    }
+    await page.goto(require('node:url').pathToFileURL(path.join(local,'用量看板.html')).href);
+    assert.equal(await page.locator('.bar').count(),30);
+    await page.setViewportSize({width:390,height:844});
+    assert.equal(await page.locator('.qcell').count(),4);
+    await page.screenshot({path:path.join(local,'mobile.png'),fullPage:true});
+    assert.ok(await page.evaluate(()=>document.body.scrollWidth<=innerWidth));
+    await page.click('#theme');
+    await page.reload();
+    assert.equal(await theme(),'light');
+    await page.click('#theme');
+    assert.equal(await theme(),'dark');
+    assert.deepEqual(errors,[]);
+    console.log('Dashboard verification passed');
+  } finally {await browser.close();server.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

@@ -1,0 +1,24 @@
+#quotas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-bottom:16px}
+.quota{--bar:#377cf4;padding:17px 22px 14px;background:linear-gradient(115deg,color-mix(in srgb,var(--bar) 6%,transparent),transparent 70%),var(--panel)}
+.quota.ag{--bar:#0baaca}
+.quota h2{display:flex;align-items:center;gap:9px}
+.quota h2:before{content:"";height:16px;width:4px;border-radius:2px;background:var(--bar)}
+.quota h2 span{font-weight:600;color:var(--accent);font-size:12px;background:var(--soft);padding:2px 8px;border-radius:6px;text-transform:capitalize}
+.quota select{font-size:12px;max-width:180px;min-height:28px;padding:3px 6px}
+.qbody{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;margin:13px 0 11px}
+.qcell{padding-right:19px;min-width:0}.qcell+.qcell{border-left:1px solid var(--divider);padding:0 0 0 19px}
+.qcell .row{gap:3px;font-size:13px;color:var(--secondary);align-items:baseline}
+.qcell strong{font-size:23px;letter-spacing:-.5px;line-height:1.25;color:var(--ink)}
+.qcell .track{margin:8px 0 10px;height:6px;background:var(--grid);overflow:hidden}
+.qcell .track i{background:linear-gradient(90deg,var(--bar),color-mix(in srgb,var(--bar),#93d7ff 42%))}
+.qcell.low strong,.qcell.low b{color:var(--warn)}.qcell.low .track i{background:var(--warn)}
+.qcell b{font-size:16px;color:var(--accent);font-weight:600}.qcell small{display:block;margin-top:3px;line-height:1.65}
+.qfoot{border-top:1px solid var(--divider);padding-top:8px;font-size:12px;color:var(--light);gap:5px}
+.qfoot button{font-size:12px}.qfoot .qmsg{flex:1;min-width:130px}
+.qsetup{margin:8px 0;display:grid;grid-template-columns:80px repeat(3,minmax(0,1fr));gap:10px;align-items:center}
+.qsetup input{min-width:0;width:100%}.qsetup label{font-size:12px;color:var(--light)}
+#content .qsetup input[type=datetime-local]{width:100%;font-size:12px}
+#content .qhelp{color:var(--light);font-size:13px}
+@media(max-width:1100px){#quotas{gap:10px}.quota{padding:15px}.qcell{padding-right:12px}.qcell+.qcell{padding-left:12px}}
+@media(max-width:930px){#quotas{grid-template-columns:1fr}}
+@media(max-width:640px){#quotas{margin-bottom:10px}.quota{padding:14px}.qcell .row{font-size:12px}.qcell strong{font-size:20px}.qcell b{font-size:14px}.qcell small{font-size:11px}.qsetup{grid-template-columns:1fr 1fr}.quota select{max-width:135px}}
