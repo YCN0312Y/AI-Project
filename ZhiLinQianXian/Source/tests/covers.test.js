@@ -540,7 +540,7 @@ test('我方被袭时来袭部队保持进攻，无需先发现目标',()=>{
 })
 
 test('近代中国四面城池攻城战：敌军登城墙居高打击来犯者，破门后杀入城内八大建筑街区巷战',()=>{
-  const s=freshSave();s.troops=2000;s.weaponCounts.rifle=2000;s.bullets=20000;setFormation(s,'regiment',2000)
+  const s=freshSave();s.troops=10000;s.weaponCounts.rifle=10000;s.bullets=200000;setFormation(s,'division',10000)
   const city=MAP_CITIES[0]
   const g=Object.create(Game.prototype)
   Object.assign(g,{save:s,scene:'world-map',modal:null,buttons:[],battleRosterScroll:0,persist(){},notify(){}})
@@ -551,7 +551,7 @@ test('近代中国四面城池攻城战：敌军登城墙居高打击来犯者�
   assert.equal(b.arena.expanded,true);assert.equal(b.arena.w,3400);assert.equal(b.arena.h,1700)
   assert(siege&&!siege.breached&&siege.gates.length===4&&siege.buildings.length>=12)
   assert(siege.top>=400&&b.arena.h-siege.bottom>=400,'城池上下城外阵地应足够宽阔')
-  // 不同城池按地理特征区分护城河：北关城等山关/内陆城无护城河，锦河城/南川城等临水城有护城河
+  // 不同城池按地理特征区分护城河：北关城等山关/内陆城无护城河，锦河城/南川县等临水城有护城河
   assert.equal(siege.hasMoat,false)
   const riverCity=MAP_CITIES.find(c=>c.name==='锦河城')
   const moatBattle=new CampaignBattle(1,[roster(1000)],[{name:'敌1营',troops:400,weapon:'rifle'}],null,'region:'+riverCity.id,'city')
@@ -590,7 +590,7 @@ test('近代中国四面城池攻城战：敌军登城墙居高打击来犯者�
   // 恢复开火压制并攻破西门
   unit.x=siege.gate.outerX;unit.y=siege.gate.outerY;unit.target={x:unit.x,y:unit.y}
   b.toggleFire('bullets')
-  for(let i=0;i<160&&!siege.breached;i++)b.update(.1)
+  for(let i=0;i<600&&!siege.breached;i++)b.update(.1)
   assert.equal(siege.breached,true);assert.equal(siege.gate.hp,0);assert.equal(siege.gate.breached,true)
   g.drawBattle()
   // 多支守军部署时，同时包含城墙垛口守军与城内街道守军

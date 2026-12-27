@@ -1,17 +1,17 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {freshSave,normalizeSave,setFormation,mergeFormations,settle,applyBattleLosses} from '../js/state.js'
-import {autoCookMeal,advanceLogistics,FOODS,DISHES,RATIONS,cookDish,rationStock} from '../js/logistics.js'
+import {autoCookMeal,advanceLogistics,FOODS,DISHES,nextMeal,cookDish,rationStock} from '../js/logistics.js'
 import {advanceEconomy} from '../js/economy.js'
 import {CampaignBattle,campaignDeployment} from '../js/campaign.js'
 import {Game} from '../js/game.js'
 
 test('自动灶房只在饭点做本餐缺口并立即供餐，已有熟食足够时不动原料',()=>{
-  const s=freshSave();s.rice=100;s.cookedRice=5
-  advanceLogistics(s,299.9);assert.equal(s.rice,100);assert.equal(s.cookedRice,5)
+  const s=freshSave();s.materials.grass=100;s.rice=100;s.cookedRice=5
+  advanceLogistics(s,nextMeal(s).seconds-.1);assert.equal(s.rice,100);assert.equal(s.cookedRice,5)
   const result=advanceLogistics(s,.1)
   assert.equal(result.consumed,12);assert.equal(s.rice,93);assert.equal(s.cookedRice,0);assert.equal(s.dishesCooked,7);assert.equal(s.hungerDebt,0)
-  s.cookedCorn=20;advanceLogistics(s,300);assert.equal(s.rice,93);assert.equal(s.cookedCorn,8)
+  s.cookedCorn=20;advanceLogistics(s,nextMeal(s).seconds);assert.equal(s.rice,93);assert.equal(s.cookedCorn,8)
   const loaded=normalizeSave(JSON.parse(JSON.stringify(s)));assert.deepEqual(loaded,s)
   advanceLogistics(loaded,0);assert.deepEqual(loaded,s)
 })
@@ -19,21 +19,21 @@ test('自动灶房只在饭点做本餐缺口并立即供餐，已有熟食足�
 test('自动灶房只随机选择饼、炒米、玉米，原料不足时先供现有份量',()=>{
   const allowed=['cookedMillet','cookedRice','cookedCorn']
   for(let i=0;i<allowed.length;i++){
-    const s=freshSave();s.troops=100
+    const s=freshSave();s.materials.grass=100;s.troops=100
     for(const food of FOODS)s[food.id]=100
     const dish=DISHES.find(dish=>dish.id===allowed[i]),cooked=autoCookMeal(s,()=>i/allowed.length+.001)
     assert.deepEqual(cooked,{[dish.id]:Math.ceil(10/dish.output)*dish.output})
     for(const [id,count] of Object.entries(dish.input))assert.equal(s[id],100-count*Math.ceil(10/dish.output))
     assert(rationStock(s)>=10&&rationStock(s)<=12);assert.equal(s.foodConsumed,0)
   }
-  const s=freshSave();s.rice=2;s.pork=100
-  const result=advanceLogistics(s,300)
+  const s=freshSave();s.materials.grass=100;s.rice=2;s.pork=100
+  const result=advanceLogistics(s,nextMeal(s).seconds)
   assert.equal(result.consumed,2);assert.equal(result.shortage,10);assert.equal(s.pork,100);assert.equal(s.rice,0)
   const empty=freshSave();advanceLogistics(empty,900);assert.equal(empty.dishesCooked,0);assert.equal(empty.hungerDebt,3)
 })
 
 test('自动开关保存，关闭后仍可手工做饭，无兵力不消耗原料',()=>{
-  const s=freshSave();assert.equal(normalizeSave({}).autoCooking,true)
+  const s=freshSave();s.materials.grass=100;assert.equal(normalizeSave({}).autoCooking,true)
   s.autoCooking=false;s.rice=50;const loaded=normalizeSave(s)
   advanceLogistics(loaded,300);assert.equal(loaded.rice,50);assert.equal(loaded.dishesCooked,0)
   assert(cookDish(loaded,'cookedRice',12).ok)
@@ -49,11 +49,11 @@ test('只剩肉蛋和调料时自动供餐跳过，整步与分步一致，不�
 })
 
 test('荷包蛋和熟猪肉保留手动制作，已有成品仍可正常供餐',()=>{
-  const s=freshSave();s.oil=10;s.salt=10;s.pork=10;s.eggs=10
+  const s=freshSave();s.materials.grass=100;s.oil=10;s.salt=10;s.pork=10;s.eggs=10
   assert.deepEqual(autoCookMeal(s),{})
   assert(cookDish(s,'cookedPork',1).ok);assert(cookDish(s,'cookedEgg',1).ok)
   assert.equal(s.cookedPork,3);assert.equal(s.cookedEgg,3)
-  const meal=advanceLogistics(s,300);assert.equal(meal.consumed,6);assert.equal(meal.shortage,6)
+  const meal=advanceLogistics(s,nextMeal(s).seconds);assert.equal(meal.consumed,6);assert.equal(meal.shortage,6)
   assert.equal(s.oil,8);assert.equal(s.salt,8);assert.equal(s.pork,9);assert.equal(s.eggs,9)
 })
 
@@ -161,6 +161,7 @@ test('战场分遣界面可选下级、调人数、确认和召回，灶房自�
   g.ctx=new Proxy({},{get:(o,k)=>o[k]??(()=>{}),set:(o,k,v)=>(o[k]=v,true)})
   const draw=()=>{g.buttons=[];g.drawModal();for(const item of g.buttons)assert(item.x>=270&&item.x+item.w<=1170&&item.y>=130&&item.y+item.h<=680,item.id)}
   const click=id=>{const item=g.buttons.find(item=>item.id===id);assert(item,id);item.fn()}
+  g.drawCampaignRoster();click('battle-tab-units');g.buttons=[]
   g.drawCampaignRoster();click('battle-split');draw();click('split-type-platoon');draw();click('split-plus');click('split-confirm')
   assert.equal(b.units.length,2);assert.equal(b.selectedUnit.type,'platoon');assert.equal(b.selectedUnit.hp,36);assert.equal(g.modal,null)
   g.buttons=[];g.drawCampaignRoster();click('battle-recall');assert.equal(b.selectedUnit.returningTo,1)

@@ -3,9 +3,11 @@ import {baseForces,baseGarrisonSiteId,detachGarrison,formationRoots,garrisonSite
 import {activityLabel,formationActivity} from './base.js'
 import {regionDispatch,regionLocalUnits,regionUnits,regionEnemyTroops,occupyRegion} from './regions.js'
 import {stationTroops} from './villages.js'
-import {hungerStatus} from './logistics.js'
+import {DAY_SECONDS} from './world-time.js'
+import {hungerStatus,RATIONS} from './logistics.js'
+import {registerRoad,travelPlan,columnSpeed,marchMode} from './march-time.js'
+export {MARCH_SPEED} from './march-time.js'
 
-export const MARCH_SPEED=160
 export const MARCH_COLUMN_SPACING=96
 export const freshMarches=()=>({marchingOrders:[],encounters:[],encounterReports:[]})
 const distance=(a,b)=>Math.hypot(b.x-a.x,b.y-a.y)
@@ -20,8 +22,12 @@ function roadCurvePoints(road){
   if(cached)return cached
   const a=mapLocation(road.from),b=mapLocation(road.to),[x1,y1,x2,y2]=road.controls
   cached=Array.from({length:25},(_,i)=>{const t=i/24,u=1-t;return {x:u*u*u*a.x+3*u*u*t*x1+3*u*t*t*x2+t*t*t*b.x,y:u*u*u*a.y+3*u*u*t*y1+3*u*t*t*y2+t*t*t*b.y}})
+  registerRoad(cached,a.type,b.type)
   roadPointsCache.set(road,cached)
   return cached
+}
+function registerMapRoads(){
+  if(roadPointsCache.size!==ALL_ROADS.length)for(const road of ALL_ROADS)roadCurvePoints(road)
 }
 function dedupeRoute(points){
   const out=[]
@@ -169,11 +175,45 @@ export function marchOrigin(s,id){
   return origin!==undefined&&(ALL_VILLAGES.some(v=>(v.regionId||v.id)===origin)||mapRegion(origin))?origin:'base'
 }
 const isValidOriginId=id=>id==='base'||!!mapRegion(id)||ALL_VILLAGES.some(v=>v.id===id)
+export function playerTravel(s,order,seconds=Infinity,end=order.supportDistance??Infinity){
+  const units=order.unitIds.map(id=>s.formations.find(u=>u.id===id))
+  const v=columnSpeed(units,order.mode)*hungerStatus(s).speedMultiplier
+  return travelPlan(s,order.route,v,order.travelled,end,seconds)
+}
+export function recordMarchFood(s,order,seconds){
+  const extra=marchMode(order.mode).food-1
+  if(extra<=0||seconds<=0)return
+  const troops=order.unitIds.reduce((n,id)=>n+(s.formations.find(u=>u.id===id)?.troops||0),0)
+  s.marchRations=(s.marchRations||0)+troops*extra*seconds/(RATIONS.soldiersPerPortion*DAY_SECONDS)
+}
+function groupByOrigin(s,ids){
+  const groups=new Map()
+  for(const id of ids){
+    const key=marchOrigin(s,id)
+    if(!groups.has(key))groups.set(key,[])
+    groups.get(key).push(id)
+  }
+  return groups
+}
+const previewRoutes=new Map()
+export function previewDispatch(s,target,ids,mode,from=null){
+  const groups=from===null?groupByOrigin(s,ids):new Map([[from,ids]])
+  return [...groups].map(([origin,unitIds])=>{
+    const start=origin==='base'?mapBase(s).roadId:origin
+    const key=start+'|'+(target.roadId??target.regionId??target.id)
+    if(!previewRoutes.has(key)){
+      if(previewRoutes.size>=256)previewRoutes.clear()
+      previewRoutes.set(key,marchRoute(target,start))
+    }
+    const route=previewRoutes.get(key)
+    return {...playerTravel(s,{route,unitIds,mode,travelled:0}),origin}
+  })
+}
 export function queueMarch(s,kind,target,unitIds,origin,extra=null){
   s.marchingOrders||=[]
   const order={
     id:s.marchingOrders.reduce((n,o)=>Math.max(n,o.id),0)+1,
-    kind,targetId:target.id,unitIds,
+    kind,targetId:target.id,unitIds,mode:marchMode(extra?.mode).id,
     originId:origin,
     originStationed:Boolean(extra?.originStationed),
     route:marchRoute(target,origin==='base'?mapBase(s).roadId:origin),
@@ -183,15 +223,15 @@ export function queueMarch(s,kind,target,unitIds,origin,extra=null){
   s.marchingOrders.push(order)
   return order
 }
-export function startMarch(s,kind,targetId,unitIds){
+export function startMarch(s,kind,targetId,unitIds,mode='normal'){
   const target=kind==='region'?mapRegion(targetId):kind==='village'?ALL_VILLAGES.find(v=>v.id===targetId):null
   if(!target)return {ok:false,message:'请选择有效的行军目标'}
   const regionId=kind==='region'?targetId:target.regionId??target.id
   if(Array.isArray(unitIds)&&unitIds.some(id=>garrisonSite(s,id)===regionId))return {ok:false,message:'所选部队已驻防在该地点'}
   const check=regionDispatch(s,regionId,unitIds,true);if(!check.ok)return check
   // 不同出发地的部队分别成队，各走各的路；无论目标有无敌军，均可直接从原驻地整支调派。
-  const groups=new Map();for(const id of unitIds){const key=marchOrigin(s,id);groups.set(key,[...(groups.get(key)||[]),id])}
-  const orders=[...groups].map(([origin,ids])=>queueMarch(s,kind,target,ids,origin,{originStationed:origin!=='base'&&ids.some(id=>garrisonSite(s,id)!==null)}))
+  const groups=groupByOrigin(s,unitIds)
+  const orders=[...groups].map(([origin,ids])=>queueMarch(s,kind,target,ids,origin,{mode,originStationed:origin!=='base'&&ids.some(id=>garrisonSite(s,id)!==null)}))
   for(const [origin,ids] of groups)if(origin!=='base')for(const id of ids)detachGarrison(s,origin,id)
   const names=[...groups.keys()].map(origin=>mapLocation(origin,s).name).join('、')
   return {ok:true,order:orders[0],orders,message:`部队已从${names}出发，正在前往${target.name}`}
@@ -204,7 +244,7 @@ export function transferUnitsAt(s,originId){
   if(s.baseVillageId==null||mapBase(s).roadId!==originId)return local
   return [...new Set([...local,...baseForces(s).units])]
 }
-export function startGarrisonTransfer(s,selection,originId,targetId){
+export function startGarrisonTransfer(s,selection,originId,targetId,mode='normal'){
   const ids=Array.isArray(selection)?[...selection]:[selection]
   const origin=mapRegion(originId),target=mapRegion(targetId)
   if(!ids.length||new Set(ids).size!==ids.length)return {ok:false,message:'请选择要转移的部队，不能重复选择'}
@@ -223,7 +263,7 @@ export function startGarrisonTransfer(s,selection,originId,targetId){
     const retained=occupyRegion(s,originId,stay.map(u=>u.id))
     if(!retained.ok)return retained
   }
-  const order=queueMarch(s,'region',target,ids,origin.id,{originStationed:stationed})
+  const order=queueMarch(s,'region',target,ids,origin.id,{mode,originStationed:stationed})
   for(const id of ids)detachGarrison(s,origin.id,id)
   return {ok:true,order,message:`${ids.length} 支部队已从${origin.name}出发，前往${target.name}${regionEnemyTroops(s,targetId)>0?'交战':'驻防'}`}
 }
@@ -260,7 +300,7 @@ export function findRetreatSite(s,originRegionId){
   return mapBase(s)
 }
 
-export function startRetreatMarch(s,originRegionId,unitIds){
+export function startRetreatMarch(s,originRegionId,unitIds,mode='quick'){
   const roots=formationRoots(s)
   const validIds=[...new Set(unitIds)].filter(id=>roots.some(u=>u.id===id)&&!formationActivity(s,id,isBaseGarrison(s,id)))
   if(!validIds.length)return {ok:false,message:'没有可撤退的存活部队'}
@@ -269,7 +309,7 @@ export function startRetreatMarch(s,originRegionId,unitIds){
   const isBase=target.id==='base'||(s.baseVillageId!=null&&(target.id===s.baseVillageId||target.villageId===s.baseVillageId||target.roadId===base.roadId))
   const kind=isBase?'base':target.villageId?'village':'region'
   const marchDest=isBase?base:target.villageId?ALL_VILLAGES.find(v=>v.id===target.villageId)||target:target
-  const order=queueMarch(s,kind,marchDest,validIds,originRegionId,{retreat:true,originStationed:false})
+  const order=queueMarch(s,kind,marchDest,validIds,originRegionId,{mode,retreat:true,originStationed:false})
   return {ok:true,order,target:marchDest,message:`幸存部队正撤往${marchDest.name}`}
 }
 
@@ -363,7 +403,7 @@ function resolveRerouteTarget(s,kind,targetId){
   return {ok:false,message:'请选择有效的行军目标'}
 }
 
-export function previewMarchReroute(s,orderId,kind,targetId){
+export function previewMarchReroute(s,orderId,kind,targetId,mode){
   const order=(s.marchingOrders||[]).find(o=>o.id===orderId)
   if(!order)return {ok:false,message:'该行军部队已抵达或不存在'}
   if(order.encounterId||order.supportId)return {ok:false,message:'部队正在参与遭遇战，请前往战况播报查看'}
@@ -371,7 +411,7 @@ export function previewMarchReroute(s,orderId,kind,targetId){
   if(!resolved.ok)return resolved
   const pos=marchPosition(order)
   const route=marchRouteFromPoint(pos,resolved.target)
-  const eta=Math.ceil(routeLength(route)/(MARCH_SPEED*hungerStatus(s).speedMultiplier))
+  const eta=playerTravel(s,{...order,route,travelled:0,mode:mode??order.mode}).seconds
   const sameDest=order.status==='moving'&&(
     (resolved.destKind==='base'&&order.kind==='base')||
     (resolved.destKind!=='base'&&order.kind===resolved.destKind&&order.targetId===resolved.destId)||
@@ -380,11 +420,12 @@ export function previewMarchReroute(s,orderId,kind,targetId){
   return {ok:true,order,...resolved,route,eta,sameDest}
 }
 
-export function rerouteMarch(s,orderId,kind,targetId){
+export function rerouteMarch(s,orderId,kind,targetId,mode){
   const preview=previewMarchReroute(s,orderId,kind,targetId)
   if(!preview.ok)return preview
   if(preview.sameDest)return {ok:false,message:'部队当前已前往该目的地'}
   const {order,destKind,destId,target,route,enemies}=preview
+  order.mode=marchMode(mode??order.mode).id
   order.kind=destKind
   order.targetId=destId
   order.route=route
@@ -428,7 +469,8 @@ export function returnMarchToOrigin(s,orderId){
 
 export function normalizeMarches(s,raw){
   s.marchingOrders=[]
-  if(!Array.isArray(raw?.marchingOrders))return
+  if(!Array.isArray(raw?.marchingOrders)||!raw.marchingOrders.length)return
+  registerMapRoads()
   const roots=formationRoots(s),used=new Set()
   for(const order of raw.marchingOrders){
     if(!order||!['region','village','base','recall'].includes(order.kind)||!marchTarget(order,s)||!Number.isSafeInteger(order.id)||order.id<1||used.has(order.id)||!['moving','awaiting-battle'].includes(order.status))continue
@@ -442,7 +484,7 @@ export function normalizeMarches(s,raw){
       if(end.x!==target.x||end.y!==target.y)restoredRoute.push({x:target.x,y:target.y})
     }
     const travelled=order.status==='awaiting-battle'?routeLength(restoredRoute):Math.min(order.travelled,routeLength(route))
-    const restored={id:order.id,kind:order.kind,targetId:order.targetId,unitIds:[...ids],route:restoredRoute,travelled,status:order.status}
+    const restored={id:order.id,kind:order.kind,mode:marchMode(order.mode).id,targetId:order.targetId,unitIds:[...ids],route:restoredRoute,travelled,status:order.status}
     if(order.originId!==undefined&&isValidOriginId(order.originId))restored.originId=order.originId
     if(typeof order.originStationed==='boolean')restored.originStationed=order.originStationed
     if(order.status==='awaiting-battle'&&order.waitForAll===true)restored.waitForAll=true
@@ -452,13 +494,21 @@ export function normalizeMarches(s,raw){
   }
 }
 
-export function advanceMarches(s,seconds){
+export function advanceMarches(s,seconds,onlyArrivalsAt=null){
   const arrived=[]
   if(!Number.isFinite(seconds)||seconds<0)return arrived
   for(const order of [...(s.marchingOrders||[])]){
     if(order.encounterId)continue
-    const length=routeLength(order.route),regionId=marchRegionId(order)
-    if(order.status==='moving')order.travelled=Math.min(length,order.travelled+seconds*MARCH_SPEED*hungerStatus(s).speedMultiplier)
+    const regionId=marchRegionId(order)
+    if(onlyArrivalsAt!==null&&(regionId!==onlyArrivalsAt||order.status!=='moving'||order.retreat||order.supportId))continue
+    const length=routeLength(order.route)
+    if(order.status==='moving'){
+      const progress=playerTravel(s,order,seconds),next=progress.distance
+      // 同帧到达与守城结算时，只提前处理赶得上的援军，其余部队仍由常规行军更新一次。
+      if(onlyArrivalsAt!==null&&next<length-1e-7)continue
+      recordMarchFood(s,order,progress.seconds)
+      order.travelled=next
+    }
     if(order.supportId){order.travelled=Math.min(order.travelled,order.supportDistance);continue}
     if(order.travelled<length-1e-7)continue
     if(order.kind==='base'||order.kind==='recall'){

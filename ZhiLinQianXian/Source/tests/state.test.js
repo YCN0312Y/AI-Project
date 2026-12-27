@@ -732,10 +732,10 @@ test('网页版主界面支持加密 JSON 密码导入、继续本机存档与�
     assert.equal(startOpts.existingSave.coins,2468)
 
     // 停留在主界面期间不推进时间
-    const mealBefore=g.save.mealElapsed
+    const mealBefore=g.save.worldSeconds
     g.last=1000
     g.tick(9000)
-    assert.equal(g.save.mealElapsed,mealBefore)
+    assert.equal(g.save.worldSeconds,mealBefore)
 
     // 密码错误不会关闭主界面也不覆盖存档
     const bad=startOpts.onImport(encryptedJson,'wrongpass')

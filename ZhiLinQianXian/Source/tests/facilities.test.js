@@ -2,7 +2,7 @@ import {loadLegacyUnit} from './legacy-formation.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {freshSave,normalizeSave,setFormation,mergeFormations,unmergeFormation,removeFormation,reinforceFormation,splitGarrisonUnit,baseForces} from '../js/state.js'
-import {donateFood,advanceLogistics,recruitmentInterval,validateDonation} from '../js/logistics.js'
+import {donateFood,advanceLogistics,validateDonation} from '../js/logistics.js'
 import {armoryTaskKey,startProduction,recallFacility,advanceFacilities} from '../js/facilities.js'
 import {formationActivity,startFarming,cancelFarming} from '../js/base.js'
 import {advanceEconomy} from '../js/economy.js'
@@ -53,7 +53,7 @@ test('村城各一座兵工厂同时生产同种武器，保留存档和迁址�
   assert.equal(s.productionTotals.rifle,2)
   advanceEconomy(s,14,()=>0)
   assert.deepEqual(normalizeSave(s),s)
-  g.openRegion(id);draw(g);click(g,'region-transfer-armory')
+  g.openRegion(id);draw(g);click(g,'region-armory');draw(g);click(g,'armory-transfer')
   fitCamera(g.mapCamera);g.buttons=[];g.drawWorldMap();click(g,'map-site-2')
   g.buttons=[];g.drawWorldMap();click(g,'armory-transfer-confirm')
   assert.equal(g.modal,'village');assert.deepEqual(armorySiteIds(s),[1,2])
@@ -67,25 +67,25 @@ test('村城各一座兵工厂同时生产同种武器，保留存档和迁址�
   assert.equal(s.productionTotals.rifle,3)
 })
 
-test('金币赠送先扣金币存入支持，等待10秒报名，不立即购买士兵，也不动食物',()=>{
+test('金币赠送先扣金币存入支持，等到早八点报名，不立即购买士兵，也不动食物',()=>{
   const s=freshSave(),troops=s.troops;assert(donateFood(s,'coins',20).ok)
   assert.equal(s.coins,580);assert.equal(s.mobilizationCoins,20);assert.equal(s.mobilizationFood,0);assert.equal(s.troops,troops)
-  assert.equal(recruitmentInterval(s),10);advanceLogistics(s,9.9);assert.equal(s.troops,troops)
+  advanceLogistics(s,24.9);assert.equal(s.troops,troops)
   advanceLogistics(s,.1);assert.equal(s.troops,troops+5);assert.equal(s.mobilizationCoins,15);assert.equal(s.coins,580)
   assert.deepEqual(normalizeSave(JSON.parse(JSON.stringify(s))),s)
   const before=JSON.stringify(s);for(const count of [0,-1,1.5,10001,Infinity])assert.equal(donateFood(s,'coins',count).ok,false)
   assert.equal(validateDonation(s,'coins',581).ok,false);assert.equal(JSON.stringify(s),before)
 })
 
-test('赠金币与食物支持可合并、享受代耕减耗，切换报名速度保留进度且不绕过口味规则',()=>{
+test('赠金币与食物支持可合并、享受代耕减耗，中途补给不提前报名且不绕过口味规则',()=>{
   const s=freshSave();s.millet=20;donateFood(s,'millet',5);donateFood(s,'millet',5)
   donateFood(s,'coins',10);assert.equal(s.donationStreak,2);assert.equal(validateDonation(s,'millet',1).ok,false)
-  s.mobilizationFood=1;s.mobilizationCoins=0;advanceLogistics(s,10);assert.equal(s.recruitElapsed,10)
-  donateFood(s,'coins',4);assert.equal(s.recruitElapsed,5);assert.equal(recruitmentInterval(s),10)
-  advanceLogistics(s,5);assert.equal(s.mobilizationFood,0);assert.equal(s.mobilizationCoins,0)
-  s.mobilizationDiscounts=1;donateFood(s,'coins',3);advanceLogistics(s,10)
+  s.mobilizationFood=1;s.mobilizationCoins=0;advanceLogistics(s,10);assert.equal(s.recruitedTroops,0)
+  donateFood(s,'coins',4);assert.equal(s.recruitedTroops,0)
+  advanceLogistics(s,15);assert.equal(s.mobilizationFood,0);assert.equal(s.mobilizationCoins,0)
+  s.mobilizationDiscounts=1;donateFood(s,'coins',3);advanceLogistics(s,300)
   assert.equal(s.mobilizationCoins,0);assert.equal(s.mobilizationDiscounts,0)
-  const old=normalizeSave({mobilizationCoins:10,recruitElapsed:7});assert.equal(old.recruitElapsed,7)
+  const old=normalizeSave({mobilizationCoins:10,recruitElapsed:7});assert.equal(old.recruitElapsed,undefined);assert.equal(old.mobilizationCoins,10)
 })
 
 test('工厂每分钟按10人步枪、5人手枪、3人手榴弹和2人子弹生产，产出不占商城限额',()=>{

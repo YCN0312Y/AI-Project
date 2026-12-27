@@ -1,4 +1,6 @@
+import {gateMaxHp as cityGateMaxHp} from './city-gates.js'
 import { Battle } from './battle.js'
+import {battleWeather,worldClock} from './world-time.js'
 import { formationRoots, formationName, FORMATION_TYPES, isBaseGarrison } from './state.js'
 import { mapBaseSite } from './world-map.js'
 import { GRENADE,WEAPONS,FIREARM_WEAPONS,weaponById } from './weapons.js'
@@ -6,20 +8,20 @@ import { formationActivity,activityLabel } from './base.js'
 import { makeCovers,makeSiegeCovers,makeSiegeBuildings,coverAt,coverReduction,COVER_ZONE,RIVER_BRIDGES,FIELD_STRUCTURES,fieldVariant,transformFieldPoint,fieldStructuresFor,riverBridgesFor } from './covers.js'
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value))
+export const MELEE_ORDERS=[
+  {id:'hold',name:'原地还击',hint:'保持位置，敌人贴身时才近战'},
+  {id:'charge',name:'主动近战',hint:'没有远程火力时主动接近敌人'},
+  {id:'off',name:'原地待命',hint:'不追敌、不近战，仍可手动移动和远程开火'}
+]
 const MELEE={id:'melee',range:34,interval:.65,damage:.42}
 export const BATTLE_STANCES=[
   {id:'standard',name:'稳步推进',short:'稳步',speedMult:1,fireIntervalMult:1,damageMult:1,ammoMult:1,takenMult:1,suppressBonus:0,desc:'均衡攻防移速，标准耗弹'},
   {id:'suppress',name:'火力压制',short:'压制',speedMult:.85,fireIntervalMult:.8,damageMult:.9,ammoMult:1.35,takenMult:1,suppressBonus:.34,desc:'射速+25% 压低敌军射速与移速'},
   {id:'rush',name:'急行穿插',short:'穿插',speedMult:1.45,fireIntervalMult:1,damageMult:.85,ammoMult:1,takenMult:1.18,suppressBonus:0,desc:'移速+45% 抢点包抄（受击+18%）'},
 ]
-export const BATTLE_WEATHERS=[
-  {id:'clear',name:'晴朗',icon:'☀',sightMult:1,rangeMult:1,speedMult:1,nightBonus:1,desc:'标准射程与视野'},
-  {id:'rain',name:'阴雨',icon:'🌧',sightMult:.95,rangeMult:.92,speedMult:.9,nightBonus:1,desc:'移速-10% · 射程-8%'},
-  {id:'fog',name:'大雾',icon:'🌫',sightMult:.7,rangeMult:.78,speedMult:1,nightBonus:1,desc:'敌视-30% · 直射-22%'},
-  {id:'night',name:'夜战',icon:'☾',sightMult:.65,rangeMult:.82,speedMult:1,nightBonus:1.2,desc:'夜袭+20% · 敌视-35%'},
-]
+export {BATTLE_WEATHERS,battleWeather} from './world-time.js'
 export const battleStance=id=>BATTLE_STANCES.find(s=>s.id===id)||BATTLE_STANCES[0]
-export const battleWeather=id=>BATTLE_WEATHERS.find(w=>w.id===id)||BATTLE_WEATHERS[0]
+// 仅供独立演练抽取固定天气，正式战斗始终跟随战局时钟。
 export function pickBattleWeather(seed='battle'){
   let h=2166136261
   for(const ch of String(seed)){h^=ch.codePointAt(0);h=Math.imul(h,16777619)>>>0}
@@ -345,11 +347,11 @@ function buildSiegeGarrison(queue){
     return {name:post.label,type:kind.id,troops,weapon,onWall:post.onWall,slot:post.slot}
   }).filter(u=>u.troops>0)
 }
-function makeSiegeLayout(enemyTroops,coverSeed='city'){
+function makeSiegeLayout(enemyTroops,coverSeed='city',damage=null){
   const left=1140,right=2540,top=420,bottom=1280,wallThick=60
   const innerLeft=left+wallThick,innerRight=right-wallThick,innerTop=top+wallThick,innerBottom=bottom-wallThick
   const cx=(left+right)/2,cy=(top+bottom)/2
-  const gateMaxHp=Math.max(500,Math.min(12000,Math.round(enemyTroops*.8)))
+  const gateMaxHp=damage?.maxHp??cityGateMaxHp(enemyTroops)
   const gates=[
     {id:'gate-west',side:'west',name:'西门',x:left+wallThick/2,y:cy,half:62,outerX:left-34,outerY:cy,innerX:innerLeft+34,innerY:cy,hp:gateMaxHp,maxHp:gateMaxHp,isGate:true,breached:false,sortieOpen:false},
     {id:'gate-north',side:'north',name:'北门',x:cx,y:top+wallThick/2,half:62,outerX:cx,outerY:top-34,innerX:cx,innerY:innerTop+34,hp:gateMaxHp,maxHp:gateMaxHp,isGate:true,breached:false,sortieOpen:false},
@@ -362,6 +364,11 @@ function makeSiegeLayout(enemyTroops,coverSeed='city'){
     innerLeft,innerRight,innerTop,innerBottom,cx,cy,hasMoat:cityHasMoat(coverSeed),
     gates,gate:gates[0],buildings:[],
     breached:false,breachedName:'',breachNotice:0,sortieNotice:0,sortieGateName:'',
+  }
+  if(damage)for(const gate of gates){
+    gate.hp=damage[gate.side]??gate.maxHp
+    gate.breached=gate.hp===0
+    if(gate.breached){siege.breached=true;siege.breachedName=gate.name}
   }
   siege.buildings=makeSiegeBuildings(coverSeed,siege)
   return siege
@@ -445,10 +452,10 @@ export function defaultCityDefensePositions(units,siege,obstacles=[],savedPlan=n
     return placed.ok?{x:placed.x,y:placed.y,onWall:placed.onWall,wallSide:placed.wallSide}:{x:cx,y:cy,onWall:false,wallSide:null}
   })
 }
-export function createCityDefensePreview(cityId,units,savedPlan=null){
+export function createCityDefensePreview(cityId,units,savedPlan=null,damage=null){
   const totalTroops=units.reduce((sum,u)=>sum+(u.troops||0),0)
   const citySeed='region:'+cityId
-  const siege=makeSiegeLayout(Math.max(600,totalTroops),citySeed)
+  const siege=makeSiegeLayout(Math.max(600,totalTroops),citySeed,damage)
   siege.defender='player'
   siege.preview=true
   const covers=makeSiegeCovers(citySeed,siege,siege.buildings)
@@ -706,11 +713,15 @@ export function findBattlePath(nav,sx,sy,gx,gy,siege=null){
 }
 
 export class CampaignBattle extends Battle {
-  constructor(level, roster, regionEnemies=null, ammoStock=null, coverSeed=`campaign:${level}`, terrain=null, weather='clear', cityDefense=null) {
+  get weather(){
+    return this.fixedWeather??worldClock(this.world).weather
+  }
+  constructor(level, roster, regionEnemies=null, ammoStock=null, coverSeed=`campaign:${level}`, terrain=null, weather=null, cityDefense=null, world=ammoStock) {
     const troops = roster.reduce((sum, unit) => sum + unit.troops, 0)
     super('campaign', level, troops)
     this.terrain=terrain
-    this.weather=battleWeather(weather)
+    this.world=world
+    this.fixedWeather=weather==null&&Number.isFinite(world?.worldSeconds)?null:battleWeather(weather)
     // 保留原始战斗标识判断攻守，地形只认本局种子和村庄的统一编号。
     this.coverSeed=coverSeed
     if(terrain==='village'){
@@ -752,7 +763,8 @@ export class CampaignBattle extends Battle {
     if(regionEnemies){this.regionEnemyQueue=regionEnemies.map(u=>({...u}));this.goal=1;this.pending=this.regionEnemyQueue.length}
     this.enemyTroops=regionEnemies?regionEnemies.reduce((sum,unit)=>sum+unit.troops,0):enemyWaveTroops(level,this.wave,0,this.pending)
     if(isSiege){
-      this.siege=makeSiegeLayout(this.enemyTroops,coverSeed)
+      const cityKey=String(coverSeed).match(/^region:(.+)$/)?.[1]
+      this.siege=makeSiegeLayout(this.enemyTroops,coverSeed,ammoStock?.mapRegions?.[cityKey]?.gateDamage)
       this.wallRoute=wallRoute(this.siege)
       this.siege.originalGarrison=this.regionEnemyQueue.map(u=>({name:u.name,type:u.type,weapon:u.weapon||'rifle',troops:u.troops}))
       this.covers=makeSiegeCovers(coverSeed,this.siege,this.siege.buildings)
@@ -782,7 +794,7 @@ export class CampaignBattle extends Battle {
       const cityKey=cityDefense?.siteId||String(coverSeed).replace(/^raid:/,'')
       const citySeed='region:'+cityKey
       this.coverSeed=citySeed
-      this.siege=makeSiegeLayout(Math.max(troops,this.enemyTroops),citySeed)
+      this.siege=makeSiegeLayout(Math.max(troops,this.enemyTroops),citySeed,ammoStock?.mapRegions?.[cityKey]?.gateDamage)
       this.siege.defender='player'
       this.siege.attackSides=cityDefense?.attackSides?.length?[...cityDefense.attackSides]:['east']
       this.wallRoute=wallRoute(this.siege)
@@ -1117,7 +1129,7 @@ export class CampaignBattle extends Battle {
     return true
   }
   guardSight(rangeBonus=0){
-    const mult=this.autoRaidExchange?1:(this.weather?.sightMult??1)
+    const mult=this.weather.sightMult
     return GUARD_SIGHT*mult+rangeBonus
   }
   enemyVision(guard){
@@ -1143,7 +1155,8 @@ export class CampaignBattle extends Battle {
   }
   effectiveRange(weapon,rangeBonus=0){
     if(!weapon||weapon===MELEE||weapon===GRENADE||weapon.id==='melee'||weapon.id==='grenade')return (weapon?.range||MELEE.range)+rangeBonus
-    const mult=this.autoRaidExchange?1:weapon.id==='mortar'?(this.weather?.id==='rain'?.92:1):(this.weather?.rangeMult??1)
+    const weather=this.weather
+    const mult=weapon.id==='mortar'?((weather.skyId??weather.id)==='rain'?.92:1):weather.rangeMult
     return weapon.range*mult+rangeBonus
   }
   spotTarget(guard,alive){
@@ -1622,6 +1635,7 @@ export class CampaignBattle extends Battle {
     const a=this.arena,sequence=++this.detachmentSequence
     const x=clamp(parent.x+(parent.x>a.maxX-90?-70:70),a.minX,a.maxX),y=clamp(parent.y+(parent.y>a.maxY-55?-55:55),a.minY,a.maxY)
     const unit={id:'det-'+sequence,rootId:parent.rootId,parentActorId:parent.id,type,name:`分遣${sequence}${kind.name}`,maxHp:troops,hp:troops,x,y,target:{x,y},stance:'standard',focusTarget:null,groups}
+    unit.meleeOrder=this.meleeOrder(parent)
     unit.lastThrow=parent.lastThrow
     if(this.siege?.defender==='player'&&parent.onWall&&this.wallRoute){
       const pos=this.wallRoute.at(this.wallRoute.project(parent)+64)
@@ -1911,28 +1925,41 @@ export class CampaignBattle extends Battle {
   canFire(group){
     return this.canFireWeapon(group.weapon)||this.canFireWeapon(group.sidearm)
   }
+  meleeOrder(unit){
+    return unit?.meleeOrder??this.defenseOrder??(this.raidId||this.encounterId?'hold':'charge')
+  }
+  allowAutoAdvance(unit){
+    return this.meleeOrder(unit)==='charge'||unit.groups.some(group=>group.troops>0&&this.canFire(group))
+  }
+  setMeleeOrder(id){
+    const unit=this.selectedUnit
+    if(!unit||unit.hp<=0||this.done||!MELEE_ORDERS.some(order=>order.id===id))return false
+    unit.meleeOrder=id
+    return true
+  }
   activeWeapon(unit,group){
+    const melee=this.meleeOrder(unit)==='off'?null:MELEE
     if(group.weapon){
       if(group.weapon.id==='mortar'){
         // 迫击炮架设且有炮弹时优先开炮；未架炮或炮弹耗尽时，配有自卫枪械且开启子弹火力则改用枪械射击。
         if(unit.fire.mortarAmmo&&this.canFireWeapon(group.weapon))return group.weapon
         if(group.sidearm){
           if(this.canFireWeapon(group.sidearm))return unit.fire.bullets?group.sidearm:null
-          return MELEE
+          return melee
         }
-        return this.canFireWeapon(group.weapon)?null:MELEE
+        return this.canFireWeapon(group.weapon)?null:melee
       }
       if(this.canFireWeapon(group.weapon))return unit.fire[group.weapon.ammo]?group.weapon:null
-      return MELEE
+      return melee
     }
-    return MELEE
+    return melee
   }
   attackRange(unit){
     const bonus=unit?.onWall?WALL_RANGE_BONUS:0
-    return Math.max(MELEE.range,unit.fire.grenades&&this.ammoStock?.grenades>0?GRENADE.range:0,
+    return Math.max(0,unit.fire.grenades&&this.ammoStock?.grenades>0?GRENADE.range:0,
       ...unit.groups.map(group=>{
         const w=this.activeWeapon(unit,group)
-        return w&&w!==MELEE?this.effectiveRange(w,bonus):MELEE.range
+        return w?this.effectiveRange(w,bonus):0
       }))
   }
   siegeTargets(unit){
@@ -1997,6 +2024,7 @@ export class CampaignBattle extends Battle {
   }
   openGateFromInside(gate){
     if(!this.siege||!gate||gate.breached)return false
+    gate.hpBeforeOpening=gate.hp
     gate.hp=0;gate.breached=true;gate.openedInside=true;gate.sortieOpen=false
     this.siege.breached=true;this.siege.breachedName=gate.name;this.siege.breachNotice=5;this.siege.breachReason='opened'
     this.invalidateNav()
@@ -2020,7 +2048,7 @@ export class CampaignBattle extends Battle {
     // 每个战场单位只投一轮，按存活人数计算，避免混编时重复计入。
     const capacity=Math.max(1,Math.floor(Math.ceil(unit.hp)/GRENADE.troopsPerThrow))
     let remaining=Math.min(stock.grenades,capacity)
-    const nightMult=this.autoRaidExchange?1:(this.weather?.nightBonus??1)
+    const nightMult=this.weather.nightBonus
     while(remaining>0){
       const targets=this.siegeTargets(unit)
       const focused=this.validFocusTarget(unit,targets)
@@ -2069,7 +2097,7 @@ export class CampaignBattle extends Battle {
     if(!target)return false
     const capacity=Math.max(1,Math.min(5,Math.floor(Math.ceil(enemy.hp)/(GRENADE.troopsPerThrow*3))))
     const count=Math.min(this.enemyGrenades,capacity)
-    const nightMult=this.autoRaidExchange?1:(this.weather?.nightBonus??1)
+    const nightMult=this.weather.nightBonus
     let damage=0
     for(let i=0;i<count;i++){
       damage+=(GRENADE.minDamage+Math.floor(Math.random()*(GRENADE.maxDamage-GRENADE.minDamage+1)))*nightMult
@@ -2114,7 +2142,7 @@ export class CampaignBattle extends Battle {
     const stance=!hostile?battleStance(unit.stance):BATTLE_STANCES[0]
     const ammo=!hostile&&weapon!==MELEE?this.ammoStock:null
     const damageMultiplier=hostile?1:this.damageMultiplier
-    const nightMult=!this.autoRaidExchange&&weapon===MELEE?(this.weather?.nightBonus??1):1
+    const nightMult=weapon===MELEE?this.weather.nightBonus:1
     const distance=Math.hypot(target.x-unit.x,target.y-unit.y)
     const {base,damage:rawDamage}=formationVolleyDamage(unit,group.troops,weapon,hp,distance)
     const drawShot=dest=>this.shots.push({x:unit.x,y:unit.y,tx:dest.x,ty:dest.y,life:weapon.splash ? .25 : .12,hostile,kind:weapon.id,suppress:!hostile&&stance.id==='suppress'})
@@ -2210,7 +2238,7 @@ export class CampaignBattle extends Battle {
       enemy.suppression=Math.max(0,(enemy.suppression||0)-.22*dt)
       if(checkFlank)enemy.flanked=isFlankedBy(enemy,aliveFriendlies)
     }
-    const weatherSpeed=this.autoRaidExchange?1:(this.weather?.speedMult??1)
+    const weatherSpeed=this.weather.speedMult
     const playerCity=siege?.defender==='player'
     for (const unit of this.units) {
       if (unit.hp <= 0||this.mortarDeployed(unit)) continue
@@ -2252,7 +2280,7 @@ export class CampaignBattle extends Battle {
       }
       let tx=unit.target.x,ty=unit.target.y
       // 没有远程火力时先进入投掷/破门范围，耗尽后继续接近。移动命令和召回优先。
-      const autoApproach=!parent&&!unit.climbGoal&&Math.hypot(tx-unit.x,ty-unit.y)<=1&&!unit.groups.some(group=>this.canFire(group)&&unit.fire[group.weapon?.ammo||group.sidearm?.ammo])
+      const autoApproach=this.meleeOrder(unit)==='charge'&&!parent&&!unit.climbGoal&&Math.hypot(tx-unit.x,ty-unit.y)<=1&&!unit.groups.some(group=>{const weapon=this.activeWeapon(unit,group);return weapon&&weapon!==MELEE})
       if(autoApproach){
         // 未接敌时不因缺弹或关闭射击而自行冲向远处的巡逻队。
         const pool=this.siegeTargets(unit)

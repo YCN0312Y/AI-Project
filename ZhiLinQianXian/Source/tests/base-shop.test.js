@@ -75,12 +75,12 @@ test('耕作期间可组建和补员，解散后恢复可用未编人数，零�
   for(const n of [0,-1,1.5,101,NaN,'5'])assert.equal(startFarming(zero,'self',n).ok,false)
 })
 
-test('代耕获得动员减耗资格，按3份招5人，使用后恢复5份，缺粮慢速不消耗资格',()=>{
+test('代耕获得动员减耗资格，按3份招5人，使用后恢复5份，储备不足不消耗资格',()=>{
   const s=freshSave();assert(startFarming(s,'help',2).ok);assert.equal(advanceFarming(s,60).amount,0);assert.equal(s.mobilizationDiscounts,2)
   s.millet=20;donateFood(s,'millet',11);assert.equal(recruitmentFoodCost(s),3)
-  advanceLogistics(s,20);assert.equal(s.recruitedTroops,15);assert.equal(s.mobilizationFood,5);assert.equal(s.mobilizationDiscounts,0)
-  advanceLogistics(s,10);assert.equal(s.recruitedTroops,20);assert.equal(s.mobilizationFood,0)
-  s.mobilizationDiscounts=1;advanceLogistics(s,20);assert.equal(s.recruitedTroops,25);assert.equal(s.mobilizationDiscounts,1)
+  advanceLogistics(s,325);assert.equal(s.recruitedTroops,15);assert.equal(s.mobilizationFood,5);assert.equal(s.mobilizationDiscounts,0)
+  advanceLogistics(s,300);assert.equal(s.recruitedTroops,20);assert.equal(s.mobilizationFood,0)
+  s.mobilizationDiscounts=1;advanceLogistics(s,300);assert.equal(s.recruitedTroops,25);assert.equal(s.mobilizationDiscounts,1)
 })
 
 test('饥饿失能暂停耕作并禁止开工，供餐后继续；组合时钟分步与整步一致',()=>{
@@ -93,14 +93,14 @@ test('饥饿失能暂停耕作并禁止开工，供餐后继续；组合时钟�
   const blocked=freshSave();blocked.hungerDebt=3;assert.equal(startFarming(blocked,'self',1).ok,false)
 })
 
-test('按实际帧间隔耕作不会在边界卡住，代耕完成当刻正确切换动员计时',()=>{
+test('按实际帧间隔耕作不会在边界卡住，代耕完成后下个招募日使用减耗',()=>{
   const s=freshSave();s.cookedRice=200;startFarming(s,'self',5,'corn')
   for(let i=0;i<7201;i++)advanceEconomy(s,1/60)
   assert.equal(s.corn,15);assert.equal(s.farmTask,null)
   const t=freshSave();t.mobilizationActive=true;t.mobilizationFood=3;startFarming(t,'help',1)
-  advanceEconomy(t,59);assert.equal(t.recruitElapsed,19);assert.equal(t.mobilizationFood,3)
-  advanceEconomy(t,1);assert.equal(t.mobilizationDiscounts,1);assert.equal(t.recruitElapsed,0)
-  assert.equal(advanceEconomy(t,10).recruited,5);assert.equal(t.mobilizationFood,0);assert.equal(t.mobilizationDiscounts,0)
+  advanceEconomy(t,59);assert.equal(t.recruitedTroops,5);assert.equal(t.mobilizationFood,3)
+  advanceEconomy(t,1);assert.equal(t.mobilizationDiscounts,1);assert.equal(t.recruitedTroops,10)
+  assert.equal(advanceEconomy(t,265).recruited,5);assert.equal(t.mobilizationFood,0);assert.equal(t.mobilizationDiscounts,0)
 })
 
 test('根据地移除四项事务入口，田地继续从地图点击派人代耕',()=>{
@@ -110,9 +110,9 @@ test('根据地移除四项事务入口，田地继续从地图点击派人代�
   const click=id=>{const b=g.buttons.find(b=>b.id===id);assert(b,id);b.fn()}
   assert(MODES.some(m=>m.id==='base'));assert.equal(MODES.some(m=>m.id==='training'),false)
   g.buttons=[];g.drawLobby();click('map-base');draw()
-  for(const id of ['base-training','base-farm','base-base-armory','base-base-medical'])assert.equal(g.buttons.some(b=>b.id===id),false)
+  for(const id of ['base-training','base-farm','base-base-armory','base-base-medical','base-transfer','base-home','base-map'])assert.equal(g.buttons.some(b=>b.id===id),false)
   setFormation(g.save,'squad',10);stationTroops(g.save,1,[1])
-  click('base-map');assert.equal(g.scene,'world-map');fitCamera(g.mapCamera);g.buttons=[];g.drawWorldMap();click('map-field-field-1');draw()
+  click('close');g.openWorldMap();assert.equal(g.scene,'world-map');fitCamera(g.mapCamera);g.buttons=[];g.drawWorldMap();click('map-field-field-1');draw()
   assert.equal(g.buttons.some(b=>b.id==='farm-self'||b.id==='farm-source-reserve'),false);click('farm-unit-1');draw();click('farm-start')
   assert.equal(farmTaskAt(g.save,'field-1').type,'help');assert.equal(farmTaskAt(g.save,'field-1').fieldId,'field-1');draw();click('farm-cancel');g.updateLogistics(1);assert.equal(farmTaskAt(g.save,'field-1'),null)
   g.open('shop');draw();assert(labels.some(label=>label.includes('下次补货')))

@@ -58,9 +58,7 @@ test('旧本村代耕任务迁移为田间耕作并返村，整段与逐秒推�
   const loaded=normalizeSave(s);assert.equal(farmTaskAt(loaded,field.id).phase,'working');assert.equal(farmTaskAt(loaded,field.id).elapsed,59)
   step(loaded,1);assert.equal(farmTaskAt(loaded,field.id).phase,'returning');step(loaded,10);assert.equal(availableWorkforce(loaded,1),40)
   const a=setup();begin(a);const b=structuredClone(a);step(a,70);for(let i=0;i<70;i++)step(b,1)
-  for(const key of ['mealElapsed','populationClock']){
-    assert(Math.abs(a[key]-b[key])<1e-8);a[key]=b[key]
-  }
+  assert(Math.abs(a.worldSeconds-b.worldSeconds)<1e-8);a.worldSeconds=b.worldSeconds
   assert(Math.abs(a.fieldCooldowns[field.id]-b.fieldCooldowns[field.id])<1e-8)
   a.fieldCooldowns[field.id]=b.fieldCooldowns[field.id]
   assert.deepEqual(a,b)

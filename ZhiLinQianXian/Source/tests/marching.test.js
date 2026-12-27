@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {freshSave,setFormation,normalizeSave,removeFormation,mergeFormations,baseForces} from '../js/state.js'
 import {MAP_BASE,MAP_SITES,MAP_FIELDS,MAP_REGIONS,MAP_ROADS,MAP_REGION_ROADS,fitCamera,mapBase,mapRegion} from '../js/world-map.js'
-import {startMarch,startGarrisonTransfer,startRetreatMarch,startRecallMarch,marchOriginInfo,previewMarchReroute,rerouteMarch,returnMarchToOrigin,findRetreatSite,RETREAT_PRIORITY,advanceMarches,marchPosition,marchPositionAt,marchUnitPositions,MARCH_COLUMN_SPACING,routeLength,normalizeMarches,MARCH_SPEED} from '../js/marching.js'
+import {startMarch,startGarrisonTransfer,startRetreatMarch,startRecallMarch,marchOriginInfo,previewMarchReroute,rerouteMarch,returnMarchToOrigin,findRetreatSite,RETREAT_PRIORITY,advanceMarches,marchPosition,marchPositionAt,marchUnitPositions,MARCH_COLUMN_SPACING,routeLength,normalizeMarches,MARCH_SPEED,playerTravel} from '../js/marching.js'
 import {formationActivity,startFarming} from '../js/base.js'
 import {villageUnits,stationTroops} from '../js/villages.js'
 import {occupyRegion,regionUnits,regionOwner,regionEnemyTroops} from '../js/regions.js'
@@ -30,7 +30,7 @@ test('派驻先生成行军而非瞬移，沿路移动，到达一次性销毁Ac
   assert.equal(villageUnits(s,1).length,0);assert.deepEqual(marchPosition(r.order),{x:1600,y:950})
   assert.equal(formationActivity(s,1),'march');assert.equal(removeFormation(s,1),false);assert.equal(startMarch(s,'village',2,[1]).ok,false)
   assert.equal(startFarming(s,'help',0,'millet',[1]).ok,false);assert.equal(mergeFormations(s,[1,2,3]).ok,false)
-  advanceMarches(s,1);near(r.order.travelled,MARCH_SPEED);assert.notDeepEqual(marchPosition(r.order),{x:1600,y:950});assert.equal(villageUnits(s,1).length,0)
+  advanceMarches(s,1);near(r.order.travelled,MARCH_SPEED*1.15*.65);assert.notDeepEqual(marchPosition(r.order),{x:1600,y:950});assert.equal(villageUnits(s,1).length,0)
   assert.equal(advanceMarches(s,10000).length,1);assert.equal(s.marchingOrders.length,0);assert.equal(villageUnits(s,1).length,2)
   assert.equal(formationActivity(s,1),'garrison');assert.equal(advanceMarches(s,10000).length,0)
   assert.equal(s.troops,before.troops);assert.deepEqual(s.weaponCounts,before.weaponCounts);assert.deepEqual(s.formations,before.formations)
@@ -115,9 +115,9 @@ function convergeOnEnemy(){
   const g=game(),s=g.save,target=MAP_REGIONS.find(site=>site.enemyTroops)
   assert(stationTroops(s,1,[1]).ok);assert(stationTroops(s,5,[2]).ok)
   g.dispatchRegion(target.id,[1,2]);assert.equal(s.marchingOrders.length,2)
-  const [near,far]=[...s.marchingOrders].sort((a,b)=>routeLength(a.route)-routeLength(b.route))
-  assert(routeLength(far.route)>routeLength(near.route))
-  g.updateMapMarches(routeLength(near.route)/MARCH_SPEED)
+  const [near,far]=[...s.marchingOrders].sort((a,b)=>playerTravel(s,a).seconds-playerTravel(s,b).seconds)
+  assert(playerTravel(s,far).seconds>playerTravel(s,near).seconds)
+  g.updateMapMarches(playerTravel(s,near).seconds)
   assert.equal(g.modal,'march-attack');assert.equal(g.battle,undefined)
   assert.equal(near.status,'awaiting-battle');assert.equal(far.status,'moving')
   g.drawModal()
@@ -198,7 +198,7 @@ test('多支部队按选择顺序沿道路排成单列纵队依次跟随，而�
 })
 
 test('非法和跨任务行军记录不会复制人员，饥饿降低行军速度但不会禁止出发',()=>{
-  const s=setup();s.hungerDebt=3;assert(startMarch(s,'village',1,[1]).ok);advanceMarches(s,1);near(s.marchingOrders[0].travelled,MARCH_SPEED*.7)
+  const s=setup();s.hungerDebt=3;assert(startMarch(s,'village',1,[1]).ok);advanceMarches(s,1);near(s.marchingOrders[0].travelled,MARCH_SPEED*1.15*.65*.7)
   const bad=structuredClone(s);bad.marchingOrders.push({...structuredClone(bad.marchingOrders[0]),id:2})
   bad.marchingOrders.push({...structuredClone(bad.marchingOrders[0]),id:3,targetId:999})
   assert.equal(normalizeSave(bad).marchingOrders.length,1)
@@ -226,7 +226,10 @@ test('进攻敌占据点后撤退：幸存部队沿道路行军撤往周围无�
   assert.equal(formationActivity(s,1),'march')
   assert.equal(formationActivity(s,2),'march')
   // 回到大地图绘制撤退行军 Actor 与文字
-  g.home();assert.equal(g.scene,'world-map')
+  g.buttons=[];g.drawModal()
+  assert(labels.includes('已撤退')&&labels.includes('幸存部队撤往'+g.result.retreat.target.name+'。'))
+  assert(labels.includes('查看撤退行军')&&!labels.includes('缴获军粮'))
+  g.buttons.find(b=>b.id==='next').fn();assert.equal(g.scene,'world-map')
   const actors=[];g.drawTacticalUnit=unit=>actors.push(unit)
   fitCamera(g.mapCamera);labels.length=0;g.drawMapMarches()
   assert.equal(actors.length,2)

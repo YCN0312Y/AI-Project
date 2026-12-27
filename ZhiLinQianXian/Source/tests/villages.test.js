@@ -8,7 +8,7 @@ import {startProduction} from '../js/facilities.js'
 import {campaignDeployment} from '../js/campaign.js'
 import {advanceEconomy} from '../js/economy.js'
 import {Game} from '../js/game.js'
-import {donateFood,validateDonation,mobilizationRecord,donationTaste,setMobilizationActive,advanceLogistics,migrateVillageMobilization,recruitmentInterval,totalPersonnel} from '../js/logistics.js'
+import {donateFood,validateDonation,mobilizationRecord,donationTaste,setMobilizationActive,advanceLogistics,migrateVillageMobilization,totalPersonnel} from '../js/logistics.js'
 
 const setup=(n=6)=>{const s=freshSave();s.materials.ore=200;s.materials.wood=200;for(let i=0;i<n;i++)assert(setFormation(s,'squad',10).ok);return s}
 function game(s=setup()){
@@ -55,13 +55,14 @@ test('驻村合编通过下属补员，上级汇总自动更新并可返回本�
 
 test('村庄可把正在工作的兵工厂迁到我方新村，工作部队随迁继续生产，未工作驻军留守',()=>{
   const s=setup(),g=game(s)
+  s.cookedRice=100
   assert(stationTroops(s,1,[1,3]).ok);assert(stationTroops(s,2,[2]).ok)
   assert(placeVillageFacility(s,'armory',1).ok)
   assert(startProduction(s,[1],'rifle').ok)
   advanceEconomy(s,75)
   const before=structuredClone(s)
   assert.equal(transferArmory(s,3).ok,false);assert.deepEqual(s,before)
-  g.openVillage(1);draw(g);click(g,'village-transfer-armory')
+  g.openVillage(1);draw(g);click(g,'village-armory');draw(g);click(g,'armory-transfer')
   fitCamera(g.mapCamera);g.buttons=[];g.drawWorldMap();click(g,'map-site-2')
   g.buttons=[];g.drawWorldMap();click(g,'armory-transfer-cancel')
   assert.equal(g.villageId,1);assert.equal(g.modal,'village');assert.deepEqual(s,before)
@@ -126,10 +127,11 @@ test('村庄可拆除正在工作的兵工厂，取消保留工单，确认返�
     assert(startProduction(s,[1],'rifle').ok);assert(startProduction(s,[2],'pistol').ok)
     advanceEconomy(s,75)
     const before=structuredClone(s)
-    g.openVillage(1);draw(g);click(g,'village-remove-armory')
+    g.openVillage(1);draw(g);click(g,'village-armory');draw(g);click(g,'armory-remove')
     assert.match(confirmation.content,/30 矿石 \+ 30 木头/)
     confirmation.success({confirm:false});assert.deepEqual(s,before)
-    click(g,'village-remove-armory');confirmation.success({confirm:true});draw(g)
+    click(g,'armory-remove');confirmation.success({confirm:true});draw(g)
+    assert.equal(g.modal,'village')
     assert.equal(s.facilityVillages.armory,null);assert.deepEqual(s.armoryTasks,{})
     for(const key of ['garrisons','weaponCounts','productionTotals','troops'])assert.deepEqual(s[key],before[key])
     assert.deepEqual(s.materials,{ore:before.materials.ore+30,wood:before.materials.wood+30,grass:before.materials.grass})
@@ -181,10 +183,10 @@ test('地图进入村庄先看地区情报再滚动选择驻军与选址，关�
 
 test('根据地不再提供帮助耕田、兵工厂、医疗部、训练场，地图田地仍可独立派兵',()=>{
   const g=game(),labels=[];g.ctx.fillText=value=>labels.push(String(value));g.open('base');draw(g)
-  for(const id of ['base-farm','base-base-armory','base-base-medical','base-training'])assert.equal(g.buttons.some(b=>b.id===id),false)
+  for(const id of ['base-farm','base-base-armory','base-base-medical','base-training','base-transfer','base-home','base-map'])assert.equal(g.buttons.some(b=>b.id===id),false)
   for(const label of ['帮助耕田','兵工厂','医疗部','训练场'])assert.equal(labels.includes(label),false)
   stationTroops(g.save,1,[2])
-  click(g,'base-map');fitCamera(g.mapCamera);g.buttons=[];g.drawWorldMap();click(g,'map-field-field-1');assert.equal(g.modal,'farm');draw(g)
+  click(g,'close');g.openWorldMap();fitCamera(g.mapCamera);g.buttons=[];g.drawWorldMap();click(g,'map-field-field-1');assert.equal(g.modal,'farm');draw(g)
   assert(!g.buttons.some(button=>button.id==='farm-unit-1'));click(g,'farm-unit-2');draw(g);click(g,'farm-start');assert.equal(farmTaskAt(g.save,'field-1').type,'help');assert.equal(farmTaskAt(g.save,'field-1').fieldId,'field-1')
 })
 
@@ -214,20 +216,21 @@ test('各村食物金币、口味与动员计时独立，失败不扣物资，�
   assert.equal(mobilizationRecord(s,1).mobilizationCoins,0);assert.equal(mobilizationRecord(s,2).mobilizationCoins,10)
   assert.equal(s.mobilizationFood,0);assert.equal(s.mobilizationActive,false)
   assert.equal(advanceLogistics(s,4,()=>0).recruited,0);setMobilizationActive(s,false,1)
-  assert.equal(advanceLogistics(s,6,()=>0).recruited,3);assert.equal(mobilizationRecord(s,1).recruitElapsed,4);assert.equal(mobilizationRecord(s,1).mobilizationFood,20)
-  setMobilizationActive(s,true,1);assert.equal(advanceLogistics(s,6,()=>0).recruited,1)
+  assert.equal(advanceLogistics(s,21,()=>0).recruited,3);assert.equal(mobilizationRecord(s,1).recruitedTroops,0);assert.equal(mobilizationRecord(s,1).mobilizationFood,20)
+  setMobilizationActive(s,true,1);setMobilizationActive(s,false,2);assert.equal(advanceLogistics(s,300,()=>0).recruited,1)
   assert.equal(mobilizationRecord(s,1).recruitedTroops,1);assert.equal(mobilizationRecord(s,2).recruitedTroops,3);assert.equal(s.recruitedTroops,4)
   const saved=structuredClone(s);assert.equal(validateDonation(s,'coins',100,99).ok,false);assert.deepEqual(s,saved)
 })
 
-test('多村同时报名共用总人数上限，其他村不白扣储备，满额进度可保存后继续',()=>{
+test('多村同时报名共用总人数上限，其他村不白扣储备，满额后次日继续',()=>{
   const s=freshSave();s.troops=9999999;s.autoCooking=false
   for(let id=1;id<=6;id++)assert(donateFood(s,'coins',10,id).ok)
-  assert.equal(advanceLogistics(s,10,()=>.99).recruited,1);assert.equal(totalPersonnel(s),10000000)
+  assert.equal(advanceLogistics(s,25,()=>.99).recruited,1);assert.equal(totalPersonnel(s),10000000)
   assert.equal(mobilizationRecord(s,1).mobilizationCoins,5)
-  for(let id=2;id<=6;id++){assert.equal(mobilizationRecord(s,id).mobilizationCoins,10);assert.equal(mobilizationRecord(s,id).recruitElapsed,10)}
+  for(let id=2;id<=6;id++){assert.equal(mobilizationRecord(s,id).mobilizationCoins,10);assert.equal(mobilizationRecord(s,id).recruitedTroops,0)}
   const loaded=normalizeSave(structuredClone(s));assert.deepEqual(loaded,s)
-  loaded.troops-=1;assert.equal(advanceLogistics(loaded,.01,()=>.99).recruited,1)
+  loaded.troops-=1;setMobilizationActive(loaded,false,1);assert.equal(advanceLogistics(loaded,.01,()=>.99).recruited,0)
+  assert.equal(advanceLogistics(loaded,299.99,()=>.99).recruited,1)
   assert.equal(mobilizationRecord(loaded,2).mobilizationCoins,5);assert.equal(mobilizationRecord(loaded,3).mobilizationCoins,10)
   assert.equal(advanceLogistics(loaded,20).recruited,0)
 })
@@ -242,15 +245,15 @@ test('多村动员、共享代耕减耗和口粮按相同边界推进，整段�
   assert.deepEqual(normalizeSave(structuredClone(a)),a)
 })
 
-test('旧全局动员一次迁入柳树村，赠送物资、进度和历史累计不丢失、不复制',()=>{
+test('旧全局动员一次迁入柳树村，赠送物资、时间和历史累计不丢失、不复制',()=>{
   const raw=freshSave();raw.millet=30;donateFood(raw,'millet',20);donateFood(raw,'coins',10);advanceLogistics(raw,7)
   raw.recruitedTroops=50;raw.recruitmentCount=10;delete raw.villageMobilizationVersion
   const loaded=normalizeSave(raw),before=structuredClone(loaded);assert.equal(loaded.villageMobilizationVersion,0)
   assert(migrateVillageMobilization(loaded));const first=mobilizationRecord(loaded,1)
-  assert.equal(first.mobilizationFood,20);assert.equal(first.mobilizationCoins,10);assert.equal(first.recruitElapsed,7);assert.equal(first.lastDonationFood,'millet')
+  assert.equal(first.mobilizationFood,20);assert.equal(first.mobilizationCoins,10);assert.equal(loaded.worldSeconds,before.worldSeconds);assert.equal(first.lastDonationFood,'millet')
   assert.equal(loaded.mobilizationFood,0);assert.equal(loaded.mobilizationCoins,0);assert.equal(loaded.mobilizationActive,false)
   assert.equal(loaded.millet,before.millet);assert.equal(loaded.coins,before.coins);assert.equal(loaded.recruitedTroops,50)
-  assert.equal(migrateVillageMobilization(loaded),false);assert.equal(advanceLogistics(loaded,3,()=>0).recruited,1)
+  assert.equal(migrateVillageMobilization(loaded),false);assert.equal(advanceLogistics(loaded,18,()=>0).recruited,1)
   assert.equal(loaded.recruitedTroops,51);assert.equal(first.recruitedTroops,1)
   const restored=normalizeSave(structuredClone(loaded));assert.equal(migrateVillageMobilization(restored),false);assert.deepEqual(restored,loaded)
 })
@@ -265,7 +268,7 @@ test('从不同村庄进入同一个统一动员窗口，赠送只扣一次，�
   assert.equal(g.save.mobilizationCoins,20);click(g,'close');assert.equal(g.modal,'village');assert.equal(g.villageId,1)
   g.openVillage(2);draw(g);click(g,'village-recruitment');draw(g);click(g,'recruit-food-millet');draw(g);click(g,'recruit-confirm')
   assert.equal(g.save.mobilizationFood,20);assert.equal(mobilizationRecord(g.save,2).mobilizationCoins,0)
-  g.updateLogistics(10,()=>0);assert.equal(g.save.recruitedTroops,18);draw(g);click(g,'recruit-toggle');click(g,'close');g.home();g.updateLogistics(10,()=>0)
+  g.updateLogistics(25,()=>0);assert.equal(g.save.recruitedTroops,18);draw(g);click(g,'recruit-toggle');click(g,'close');g.home();g.updateLogistics(10,()=>0)
   assert.equal(mobilizationRecord(g.save,1).recruitedTroops,1);assert.equal(mobilizationRecord(g.save,2).recruitedTroops,3);assert.equal(g.save.recruitedTroops,18)
   assert.equal(g.scene,'world-map');assert.equal(g.localVillage,null)
 })
@@ -280,6 +283,6 @@ test('实际构造即显示地图主页，自动迁移旧动员一次，返回�
     const g=new Game();assert.equal(g.scene,'world-map');assert.equal(g.modal,null);assert.equal(writes,1);assert.equal(stored.villageMobilization[1].mobilizationFood,10)
     g.render();assert(g.buttons.some(b=>b.id==='map-site-base'));assert(g.buttons.some(b=>b.id==='warehouse'));assert.equal(g.buttons.some(b=>b.id==='campaign'),false)
     g.openVillage(1);g.home();g.render();assert.equal(g.scene,'world-map');assert.equal(g.modal,null)
-    const again=new Game();assert.equal(writes,1);assert.equal(mobilizationRecord(again.save,1).mobilizationFood,10);assert.equal(mobilizationRecord(again.save,1).recruitElapsed,4)
+    const again=new Game();assert.equal(writes,1);assert.equal(mobilizationRecord(again.save,1).mobilizationFood,10);assert.equal(again.save.worldSeconds,raw.worldSeconds)
   }finally{if(oldWx===undefined)delete globalThis.wx;else globalThis.wx=oldWx;if(oldFrame===undefined)delete globalThis.requestAnimationFrame;else globalThis.requestAnimationFrame=oldFrame}
 })

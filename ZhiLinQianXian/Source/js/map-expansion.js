@@ -142,12 +142,12 @@ export const OUTER_REGIONS=[
 ]
 
 export const OUTER_CITIES=[
-  ["outer-c01","朔原城",-4180,-2300,"regiment",2100],
-  ["outer-c02","锦河城",1370,-2630,"brigade",4600],
-  ["outer-c03","宁海城",6700,-2460,"regiment",2700],
-  ["outer-c04","临沅城",-4160,4190,"brigade",5100],
-  ["outer-c05","云阳城",1570,4440,"division",11200],
-  ["outer-c06","安澜城",7120,4170,"division",9600]
+  ["outer-c01","朔原城",-4180,-2300,"small","division",16000],
+  ["outer-c02","锦河城",1370,-2630,"medium","army",28000],
+  ["outer-c03","宁海城",6700,-2460,"small","division",20000],
+  ["outer-c04","临沅城",-4160,4190,"medium","army",31000],
+  ["outer-c05","云阳县",1570,4440,"large","army",60000],
+  ["outer-c06","安澜县",7120,4170,"large","army",52000]
 ]
 
 export const OUTER_FIELDS=[

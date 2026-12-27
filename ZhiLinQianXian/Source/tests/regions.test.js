@@ -1,21 +1,22 @@
+import {timeAt} from '../js/march-time.js'
 import {loadLegacyUnit} from './legacy-formation.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {REGION_ZOOM,MAP_BASE,MAP_SITES,MAP_LOCAL_VILLAGES,ALL_VILLAGES,REGION_VILLAGES,MAP_FIELDS,MAP_REGIONS,MAP_CITIES,OCCUPIABLE_SITES,MAP_ROADS,MAP_REGION_ROADS,MAP_BOUNDS,MAP_SIZE,mapLocation,fitCamera,focusCamera,mapToScreen,REGION_KINDS,MAP_TERRAIN_STYLES,MAP_FLAG_COLORS} from '../js/world-map.js'
+import {REGION_ZOOM,MAP_BASE,MAP_SITES,MAP_LOCAL_VILLAGES,ALL_VILLAGES,REGION_VILLAGES,MAP_FIELDS,MAP_REGIONS,MAP_CITIES,CITY_GARRISON_RANGES,OCCUPIABLE_SITES,MAP_ROADS,MAP_REGION_ROADS,MAP_BOUNDS,MAP_SIZE,mapLocation,fitCamera,focusCamera,mapToScreen,REGION_KINDS,MAP_TERRAIN_STYLES,MAP_FLAG_COLORS} from '../js/world-map.js'
 import {LAYOUT_FIELDS,LAYOUT_REGIONS} from '../js/map-layout.js'
 import {FORMATION_TYPES,BASE_RESERVE_ACTOR_ID,createNewGameSave,freshSave,normalizeSave,setFormation,mergeFormations,unmergeFormation,removeFormation,splitGarrisonUnit,formation,formationName,rejoinFormation,formationOccupancy,reinforcementCapacity,reinforceFormation,baseForces,isBaseGarrison,garrisonSite,chooseStartingBase} from '../js/state.js'
 import {decomposeTroopsToFormations,buildEnemyUnitsByWeapons,buildEnemyUnitsByMix,enemyWeaponTierMix,isEnemyFormationListValid} from '../js/formation-types.js'
 import {WEAPONS,weaponById} from '../js/weapons.js'
 import {campaignDeployment} from '../js/campaign.js'
-import {occupyRegion,recallRegion,regionOwner,regionUnits,regionLocalUnits,regionDispatch,regionRecord,regionEnemyTroops} from '../js/regions.js'
+import {occupyRegion,recallRegion,repairCityGates,regionOwner,regionUnits,regionLocalUnits,regionDispatch,regionRecord,regionEnemyTroops} from '../js/regions.js'
 import {stationTroops,recallGarrison,placeVillageFacility,transferArmory,controlledVillages,villageUnits,ARMORY_BUILD_COST} from '../js/villages.js'
-import {startMarch,startRecallMarch,advanceMarches,marchOrigin,marchPosition,marchRoute,roadMarch,routeLength} from '../js/marching.js'
+import {MARCH_SPEED,startMarch,startGarrisonTransfer,startRecallMarch,advanceMarches,marchOrigin,marchPosition,marchRoute,roadMarch,routeLength} from '../js/marching.js'
 import {populationRule,villagePopulation} from '../js/population.js'
 import {farmTaskAt,formationActivity,startFarming} from '../js/base.js'
 import {Game} from '../js/game.js'
 import {startGathering,stopGathering} from '../js/gathering.js'
 import {controlRegionGeometry,regionContains} from '../js/control-regions.js'
-import {RAID_INTERVAL,RAID_RESPONSE_WINDOW,RAID_TRAVEL_SECONDS,ENEMY_OCCUPATION_INTERVAL,ENEMY_RECRUIT_INTERVAL,ENEMY_REINFORCE_INTERVAL,advanceRaids,advanceEnemyOccupation,advanceEnemyGrowth,enemyAlertStatus,raidSite,raidOrigin,raidOrigins,raidMarch,raidMarches,raidDeployment,makeRaidBattle,resolveRaidAutomatically,autoDefendRaid} from '../js/raids.js'
+import {RAID_INTERVAL,RAID_RESPONSE_WINDOW,RAID_TRAVEL_SECONDS,RAID_COMBAT_SECONDS,ENEMY_OCCUPATION_INTERVAL,ENEMY_RECRUIT_INTERVAL,ENEMY_REINFORCE_INTERVAL,advanceRaids,advanceEnemyOccupation,advanceEnemyGrowth,enemyAlertStatus,raidSite,raidOrigin,raidOrigins,raidMarch,raidMarches,raidDeployment,raidLiveStatus,raidInCombatAt,makeRaidBattle,resolveRaidAutomatically,autoDefendRaid} from '../js/raids.js'
 import {startProduction,recallFacility} from '../js/facilities.js'
 
 const neutral=MAP_REGIONS.find(v=>!v.enemyTroops),enemy=MAP_REGIONS.find(v=>v.enemyTroops&&v.enemyTroops<=24)
@@ -24,6 +25,7 @@ function buildArmory(s,id){
   for(const [material,amount] of Object.entries(ARMORY_BUILD_COST))s.materials[material]+=amount
   assert(placeVillageFacility(s,'armory',id).ok)
 }
+const reachTarget=(s,alert)=>advanceRaids(s,alert.responseSeconds-RAID_COMBAT_SECONDS,()=>0)
 function game(s=setup()){
   const g=Object.create(Game.prototype);Object.assign(g,{save:s,scene:'world-map',scale:1,ox:0,oy:0,buttons:[],modal:null,persist(){this.saved=structuredClone(this.save)},notify(message){this.message=message}})
   g.ctx=new Proxy({createLinearGradient:()=>({addColorStop(){}})},{get:(o,k)=>o[k]??(()=>{}),set:(o,k,v)=>(o[k]=v,true)})
@@ -53,13 +55,17 @@ test('新档随机改变敌占位置、现有守军和村民人口，保留可�
       const sites=OCCUPIABLE_SITES.filter(site=>site.type===type),guarded=occupied(save,sites)
       assert(guarded.length>0&&guarded.length<sites.length,type)
     }
+    const cityBySize={small:[],medium:[],large:[]}
     for(const city of occupied(save,MAP_CITIES)){
-      const enemies=regionRecord(save,city.id).enemies,kind=FORMATION_TYPES.find(type=>type.id===city.enemyType)
+      const enemies=regionRecord(save,city.id).enemies,range=CITY_GARRISON_RANGES[city.size]
       const total=regionEnemyTroops(save,city.id)
-      assert(total>=kind.min&&total<=kind.max,city.name)
+      assert(total>=range.min&&total<=range.max,`${city.name} 驻军 ${total} 应落在 ${range.min}–${range.max}`)
       assert(isEnemyFormationListValid(enemies),city.name)
       assert.deepEqual(new Set(enemies.map(u=>u.weapon)),new Set(['rifle','pistol','machinegun','mortar','sniper']),city.name)
+      cityBySize[city.size].push(total)
     }
+    if(cityBySize.small.length&&cityBySize.medium.length)assert(Math.max(...cityBySize.small)<Math.min(...cityBySize.medium),'中城池驻军应多于小城池')
+    if(cityBySize.medium.length&&cityBySize.large.length)assert(Math.max(...cityBySize.medium)<Math.min(...cityBySize.large),'大城池（县）驻军应多于中城池')
     for(const village of ALL_VILLAGES){
       const {cap}=populationRule(village.id),population=villagePopulation(save,village.id)
       assert(population>=Math.ceil(cap*.7)&&population<=cap,village.name)
@@ -231,6 +237,15 @@ test('敌占点需要进攻，无枪编制可出战，胜利后占领并缴获�
   assert.equal(s.stage,stage);assert.equal(s.weaponCounts.rifle,before+enemy.enemyTroops);assert.equal(g.result.region.occupied,true)
   assert.equal(g.result.capturedBullets,enemy.enemyTroops*2);assert.equal(s.bullets,g.result.capturedBullets)
   const snapshot=structuredClone(s);g.finish();assert.deepEqual(s,snapshot);assert.deepEqual(normalizeSave(s),s)
+  const labels=[];g.ctx.fillText=t=>labels.push(String(t));drawModal(g)
+  assert(labels.includes(enemy.name+' · 进攻战报')&&labels.includes('已占领据点'))
+  assert(labels.includes('敌方守军  '+enemy.enemyTroops+' 人')&&labels.includes('歼敌率 100%'))
+  assert(labels.includes('缴获军粮')&&labels.includes('+'+g.result.coins.toLocaleString()))
+  assert(labels.includes('含缴获 '+g.result.captureCoins.toLocaleString()+' 金币'))
+  assert(labels.includes(g.result.capturedBullets+' 发')&&labels.some(t=>t.includes('幸存部队已留驻')))
+  assert(!g.buttons.some(b=>b.id==='raid-report-delete'||b.id==='close'))
+  assert.deepEqual(s,snapshot)
+  tapButton(g,'next');assert.equal(g.scene,'world-map');assert.equal(g.modal,enemy.villageId?'village':'region')
 })
 
 test('进攻失败保留剩余敌军，不获得占领；全灭扣兵扣枪且无轻重伤',()=>{
@@ -240,6 +255,10 @@ test('进攻失败保留剩余敌军，不获得占领；全灭扣兵扣枪且�
   assert.equal(regionOwner(g.save,enemy.id),'enemy');assert.equal(regionEnemyTroops(g.save,enemy.id),enemy.enemyTroops-3)
   assert.equal(regionUnits(g.save,enemy.id).length,0);assert.equal(g.save.troops,110);assert.equal(g.save.weaponCounts.rifle,110)
   assert.equal(g.result.lostTroops,10)
+  const labels=[];g.ctx.fillText=t=>labels.push(String(t));drawModal(g)
+  assert(labels.includes('进攻失败')&&labels.includes('幸存 0 人'))
+  assert(labels.includes('我方出战部队全军覆没。')&&!labels.includes('缴获军粮'))
+  tapButton(g,'home');assert.equal(g.scene,'world-map')
 })
 
 test('获胜驻防只保留真实余员和武器，不自动补满战损编制',()=>{
@@ -248,6 +267,9 @@ test('获胜驻防只保留真实余员和武器，不自动补满战损编制',
   assert(b.won);b.units[0].hp=4;g.finish()
   const unit=regionUnits(g.save,enemy.id)[0];assert.equal(unit.troops,4);assert.equal(unit.weapons.rifle,4);assert.equal(g.save.troops,114)
   assert.equal(g.result.recoveredWeapons.rifle,6)
+  const labels=[];g.ctx.fillText=t=>labels.push(String(t));drawModal(g)
+  assert(labels.includes('幸存 4 人')&&labels.includes('伤亡率 60%'))
+  assert(labels.includes('我方回收')&&labels.includes('6'))
   assert.equal(g.save.weaponCounts.rifle,120+enemy.enemyTroops)
   assert.deepEqual(normalizeSave(g.save),g.save)
 })
@@ -314,7 +336,10 @@ test('十座城池相距至少2950单位，守军为团级以上真实编制，�
   const old=structuredClone(s);for(const city of MAP_CITIES)delete old.mapRegions[city.id]
   const restored=normalizeSave(old);for(const city of MAP_CITIES)assert.equal(regionEnemyTroops(restored,city.id),city.enemyTroops)
   const g=game(restored),city=MAP_CITIES[0];g.beginRegionBattle(city.id,[1]);g.battle.update(1.1)
-  assert.equal(g.battle.enemies.reduce((sum,e)=>sum+e.maxHp,0),1500)
+  assert.equal(g.battle.enemies.reduce((sum,e)=>sum+e.maxHp,0),city.enemyTroops)
+  for(const [smaller,bigger] of [['small','medium'],['medium','large']]){
+    assert(Math.max(...MAP_CITIES.filter(c=>c.size===smaller).map(c=>c.enemyTroops))<Math.min(...MAP_CITIES.filter(c=>c.size===bigger).map(c=>c.enemyTroops)))
+  }
   let remain=600
   for(const e of g.battle.enemies){const keep=Math.min(e.maxHp,remain);e.hp=keep;remain-=keep}
   g.battle.done=true;g.battle.won=false;g.finish()
@@ -368,17 +393,17 @@ test('城池地图标注分行显示城内人口和驻军',()=>{
   }
   record.enemies=[{name:'敌1团',type:'regiment',weapon:'rifle',troops:1234}]
   s.villagePopulation[city.id]=350
-  assert.deepEqual(cityLabels(4),['城池','人口 350人',`敌军 ${(1234).toLocaleString()}人`,'营级 · 敌1团'])
+  assert.deepEqual(cityLabels(4),['小城池','人口 350人',`敌军 ${(1234).toLocaleString()}人`,'营级 · 敌1团'])
   record.enemies=[{name:'敌1营',type:'battalion',weapon:'rifle',troops:790}]
-  assert.deepEqual(cityLabels(4),['城池','人口 350人','敌军 790人','营级 · 敌1营'])
+  assert.deepEqual(cityLabels(4),['小城池','人口 350人','敌军 790人','营级 · 敌1营'])
   record.enemies=[]
   assert(occupyRegion(s,city.id,[1,2]).ok)
-  assert.deepEqual(cityLabels(3),['城池','人口 350人','驻军 20人'])
+  assert.deepEqual(cityLabels(3),['小城池','人口 350人','驻军 20人'])
   s.villagePopulation[city.id]=345
   assert(recallRegion(s,city.id,1).ok)
-  assert.deepEqual(cityLabels(3),['城池','人口 345人','驻军 10人'])
+  assert.deepEqual(cityLabels(3),['小城池','人口 345人','驻军 10人'])
   assert(recallRegion(s,city.id,2).ok)
-  assert.deepEqual(cityLabels(3),['城池','人口 345人','无驻军'])
+  assert.deepEqual(cityLabels(3),['小城池','人口 345人','无驻军'])
 })
 
 test('地形颜色固定，原六村和外围村庄全黄；归属只用红蓝旗区分且随占领撤军更新',()=>{
@@ -632,17 +657,18 @@ test('地区驻防及各任务名单统一显示分出关系并支持滚动，�
   assert(loadLegacyUnit(s,'platoon',25).ok);assert(occupyRegion(s,mountain.id,[1,2,3,4,5,6]).ok)
   const child=splitGarrisonUnit(s,6,'squad',10).unit
   assert(occupyRegion(s,mountain.id,[child.id]).ok)
-  g.openRegion(mountain.id);draw();assert(!parentLabel()&&!childLabel())
+  g.openRegion(mountain.id);draw();assertHierarchy()
+  assert(!labels.some(label=>label.value==='5班'))
   assert(!g.buttons.some(b=>b.id==='region-prev'||b.id==='region-next'))
-  g.scrollRoster(g.rosterScroll.max);draw();assertHierarchy()
-  click(g,'region-gather');draw()
+  g.scrollRoster(g.rosterScroll.max);draw();assert(labels.some(label=>label.value==='5班'))
+  click(g,'region-gather');draw();assertHierarchy()
   assert(!g.buttons.some(b=>b.id==='facility-prev'||b.id==='facility-next'))
-  g.scrollRoster(g.rosterScroll.max);draw();assertHierarchy()
+  g.scrollRoster(g.rosterScroll.max);draw();assert(labels.some(label=>/^(☐ |☑ )?5班$/.test(label.value)))
   assert(startGathering(s,mountain.id,[child.id],'ore').ok)
-  g.openRegion(mountain.id);draw();g.scrollRoster(g.rosterScroll.max);draw()
+  g.openRegion(mountain.id);draw()
   assert(labels.some(label=>label.value==='采集矿石中'&&label.y===assertHierarchy().y))
-  assert(recallRegion(s,mountain.id,6).ok);g.openRegion(mountain.id);draw();g.scrollRoster(g.rosterScroll.max);draw()
-  assert(!parentLabel());assert.equal(childLabel()?.x,327)
+  assert(recallRegion(s,mountain.id,6).ok);g.openRegion(mountain.id);draw()
+  assert(!parentLabel());assert.equal(childLabel()?.x,329)
   assert(stopGathering(s,mountain.id,'ore'));assert(recallRegion(s,mountain.id,child.id).ok)
   assert(stationTroops(s,1,[child.id,6]).ok);buildArmory(s,1)
   g.openVillage(1);draw();assertHierarchy()
@@ -909,12 +935,12 @@ test('敌袭从敌占据点沿道路行军，显示来源和兵力，抵达后�
   drawMap();assert(labels.includes(`敌军 ${alert.force} 人`)&&labels.includes(`来自${origin.name}`))
   const markerId='map-raid-'+alert.id,first=g.buttons.find(button=>button.id===markerId)
   assert(first)
-  g.updateLogistics(RAID_TRAVEL_SECONDS/2,()=>0);drawMap()
+  g.updateLogistics(alert.march.duration/2,()=>0);drawMap()
   const middle=raidMarch(alert),moved=g.buttons.find(button=>button.id===markerId)
   assert.notDeepEqual(middle.position,start.position)
   assert(moved&&(moved.x!==first.x||moved.y!==first.y))
   assert.deepEqual(raidMarch(normalizeSave(s).raidAlerts[0]).position,middle.position)
-  g.updateLogistics(RAID_TRAVEL_SECONDS/2,()=>0);drawMap()
+  g.updateLogistics(alert.march.duration/2,()=>0);drawMap()
   assert.equal(raidMarch(alert),null)
   assert(!labels.includes(`敌军 ${alert.force} 人`));assert(labels.includes('交战中'))
   const last=g.buttons.find(button=>button.id===markerId),targetScreen=mapToScreen(g.mapCamera,destination)
@@ -934,14 +960,14 @@ test('敌袭按实际行军进度在第一个可应敌的沿路据点交战，�
   assert.equal(alert.siteId,target.id);assert.equal(alert.originId,origin.id)
   const {route,stops}=roadMarch(target,origin.id),[first,second]=stops
   assert.equal(first.siteId,'region-x71');assert.equal(second.siteId,5)
-  const crossing=RAID_TRAVEL_SECONDS*routeLength(route.slice(0,first.pointIndex+1))/routeLength(route)
+  const crossing=timeAt(raidMarches(alert)[0].plan,routeLength(route.slice(0,first.pointIndex+1)))
 
   assert(stationTroops(s,second.siteId,[2]).ok)
   assert(stationTroops(s,2,[3]).ok)
   g.openWorldMap();g.updateLogistics(crossing-.1,()=>0)
   assert.equal(alert.siteId,target.id);assert(raidMarch(alert))
   const noFirst=normalizeSave(s)
-  const later=advanceRaids(noFirst,RAID_TRAVEL_SECONDS,()=>0).intercepted[0]
+  const later=reachTarget(noFirst,noFirst.raidAlerts[0]).intercepted[0]
   assert.equal(later.siteId,second.siteId)
 
   assert(occupyRegion(s,first.siteId,[4,5]).ok)
@@ -978,6 +1004,7 @@ test('根据地中心遇袭时留守编制和未编人员全员出战，外派�
   assert.deepEqual(normalizeSave(s).raidAlerts,[alert])
   const {units,troops,unarmedTroops}=raidDeployment(s,alert.id)
   assert.deepEqual(units.map(unit=>unit.id),[1,4,5,6,BASE_RESERVE_ACTOR_ID]);assert.equal(troops,93);assert.equal(unarmedTroops,53)
+  reachTarget(g.save,g.save.raidAlerts.find(item=>item.id===alert.id))
   g.beginRaid(alert.id)
   assert.equal(g.battle.maxHp,93);assert.equal(formationActivity(s,4),'battle')
   assert.equal(formationActivity(s,2),'garrison');assert.equal(formationActivity(s,3),'march')
@@ -1003,7 +1030,7 @@ test('只有未编人员的根据地仍可自动应敌，失守后保留战损�
   assert(loadLegacyUnit(s,'company',119).ok);assert(stationTroops(s,2,[1]).ok)
   assert.equal(alert.siteId,home.id);assert.equal(raidDeployment(s,alert.id).troops,1)
   assert.equal(raidDeployment(s,alert.id).units[0].id,BASE_RESERVE_ACTOR_ID)
-  g.updateLogistics(RAID_RESPONSE_WINDOW,()=>0)
+  g.updateLogistics(s.raidAlerts[0].responseSeconds,()=>0)
   const [report]=s.raidReports
   assert.equal(report.outcome,'lost');assert.equal(report.deployedTroops,1);assert.equal(report.lostTroops,1)
   assert.equal(report.baseLost,true);assert.equal(s.troops,119);assert.equal(s.weaponCounts.rifle,120)
@@ -1060,13 +1087,13 @@ test('没有我方驻地时敌军也会向空据点进军，保存途中状态�
   click(g,'map-raid-'+order.id);assert.equal(g.regionId,regionId);assert.equal(g.modal,'region')
   g.openWorldMap()
 
-  g.updateLogistics(RAID_TRAVEL_SECONDS/2,()=>0)
+  g.updateLogistics(order.march.duration/2,()=>0)
   const restored=normalizeSave(s)
   assert.deepEqual(restored.enemyOccupation,order)
   assert.equal(regionEnemyTroops(restored,origin.id),before-order.force)
   assert(raidMarch(restored.enemyOccupation))
   assert(startMarch(restored,'region',regionId,[1]).ok)
-  g.save=restored;g.updateLogistics(RAID_TRAVEL_SECONDS/2,()=>0)
+  g.save=restored;g.updateLogistics(order.march.duration/2,()=>0)
   assert.equal(restored.enemyOccupation,null)
   assert.equal(regionOwner(restored,regionId),'enemy');assert.equal(regionEnemyTroops(restored,regionId),order.force)
   assert.equal(restored.raidAlerts.length,0);assert.equal(restored.raidReports.length,0)
@@ -1085,7 +1112,7 @@ test('我军赶在进驻部队前占据据点，敌军抵达时转为驻地警�
   const order=advanceEnemyOccupation(s,ENEMY_OCCUPATION_INTERVAL,()=>0).dispatched
   const site=raidSite(order.siteId),regionId=site.regionId||site.id
   assert(occupyRegion(s,regionId,[1]).ok)
-  const arrival=advanceEnemyOccupation(s,RAID_TRAVEL_SECONDS,()=>0)
+  const arrival=advanceEnemyOccupation(s,order.march.duration,()=>0)
   assert.equal(s.enemyOccupation,null);assert.equal(arrival.alert,order)
   assert.equal(regionOwner(s,regionId),'player')
   assert.equal(raidDeployment(s,order.id).troops,10);assert.equal(raidMarch(order),null)
@@ -1108,7 +1135,7 @@ test('撤空城池后优先进驻团级以上部队，派出人数从实际来�
   assert.equal(regionEnemyTroops(s,origin.id),24000);assert.equal(regionOwner(s,city.id),'neutral')
   const loaded=normalizeSave(s)
   assert.deepEqual(loaded.enemyOccupation,order)
-  assert.equal(advanceEnemyOccupation(loaded,RAID_TRAVEL_SECONDS,()=>0).occupied.force,8000)
+  assert.equal(advanceEnemyOccupation(loaded,loaded.enemyOccupation.march.duration,()=>0).occupied.force,8000)
   assert.equal(regionEnemyTroops(loaded,city.id),8000)
   assert(isEnemyFormationListValid(regionRecord(loaded,city.id).enemies),'城池守军每支编制人数须严格符合编制区间')
   assert(regionRecord(loaded,city.id).enemies.some(unit=>['regiment','brigade','division','army'].includes(unit.type)))
@@ -1128,7 +1155,7 @@ test('敌军兵力不足一团时跳过城池，旧存档中的小股进攻撤�
   assert(recallRegion(loaded,city.id,1).ok)
   const {dispatched}=advanceEnemyOccupation(loaded,ENEMY_OCCUPATION_INTERVAL,()=>0)
   assert.notEqual(raidSite(dispatched.siteId).type,'city')
-  advanceEnemyOccupation(loaded,RAID_TRAVEL_SECONDS,()=>0)
+  advanceEnemyOccupation(loaded,loaded.enemyOccupation.march.duration,()=>0)
   assert.equal(regionOwner(loaded,city.id),'neutral')
 })
 
@@ -1142,6 +1169,8 @@ test('左侧警报可接管本村全员防守，未配枪士兵也能出战',()=
   tapButton(g,'raid-alert-toggle');g.buttons=[];g.drawWorldMap()
   tapButton(g,'raid-alert-'+alert.id)
   assert.equal(g.modal,'raid');drawModal(g);tapButton(g,'raid-manual')
+  assert.equal(g.scene,'world-map','敌人还在行军时不可瞬移进入战斗')
+  reachTarget(s,alert);drawModal(g);tapButton(g,'raid-manual')
   const b=g.battle
   assert.equal(g.scene,'battle');assert.equal(b.raidId,alert.id)
   assert.deepEqual(b.units.map(unit=>unit.id),[1,2,3])
@@ -1149,7 +1178,7 @@ test('左侧警报可接管本村全员防守，未配枪士兵也能出战',()=
   assert.equal(formationActivity(s,1),'battle')
   assert.equal(formationActivity(s,2),'battle');assert.equal(formationActivity(s,3),'battle');assert.equal(formationActivity(s,4),'garrison')
   g.updateLogistics(RAID_RESPONSE_WINDOW+1,()=>0)
-  assert.equal(s.raidAlerts[0].responseSeconds,RAID_RESPONSE_WINDOW);assert.deepEqual(s.raidReports,[])
+  assert.equal(s.raidAlerts[0].responseSeconds,RAID_COMBAT_SECONDS);assert.deepEqual(s.raidReports,[])
   assert.equal(g.battle,b);assert.equal(g.modal,null)
   b.units[0].hp=7;b.units[1].hp=6;b.done=true;b.won=true;g.finish()
   assert.equal(g.result.lostTroops,7);assert.equal(s.formations[0].weapons.rifle,7)
@@ -1205,12 +1234,15 @@ test('敌袭默认倒计时并自动结算，手枪驻军可应敌，战报可�
   const alert=s.raidAlerts[0];assert.deepEqual(g.saved.raidAlerts,[alert])
   const simulated=makeRaidBattle(raidDeployment(s,alert.id),structuredClone(s));resolveRaidAutomatically(simulated)
   assert(simulated.units[0].x>340);assert(simulated.time<180)
-  g.updateLogistics(RAID_RESPONSE_WINDOW-1,()=>0)
-  assert.equal(alert.responseSeconds,1);assert.deepEqual(s.raidReports,[])
-  assert.equal(normalizeSave(s).raidAlerts[0].responseSeconds,1)
+  g.updateLogistics(alert.march.duration+2,()=>0)
+  assert.equal(alert.responseSeconds,RAID_COMBAT_SECONDS-2);assert.deepEqual(s.raidReports,[])
+  assert(alert.live&&alert.live.time>=1.9,'进入交战阶段后应开始实时推进自动应战')
+  assert.equal(normalizeSave(s).raidAlerts[0].responseSeconds,RAID_COMBAT_SECONDS-2)
+  assert.deepEqual(normalizeSave(s).raidAlerts[0].live,alert.live)
   const legacy=structuredClone(s);delete legacy.raidAlerts[0].responseSeconds
-  assert.equal(normalizeSave(legacy).raidAlerts[0].responseSeconds,RAID_RESPONSE_WINDOW)
-  g.updateLogistics(1,()=>0)
+  const reset=normalizeSave(legacy).raidAlerts[0]
+  assert.equal(reset.responseSeconds,reset.march.duration+RAID_COMBAT_SECONDS)
+  g.updateLogistics(RAID_COMBAT_SECONDS-2,()=>0)
   assert(!g.battle);assert.equal(g.scene,'world-map');assert.equal(g.modal,null)
   assert.deepEqual(s.raidAlerts,[]);assert.equal(s.stage,1)
   assert.equal(s.raidReports[0].id,alert.id);assert.notEqual(s.raidReports[0].outcome,'undefended')
@@ -1222,6 +1254,117 @@ test('敌袭默认倒计时并自动结算，手枪驻军可应敌，战报可�
   g.openWorldMap();g.drawWorldMap();tapButton(g,'raid-alert-toggle');g.buttons=[];g.drawWorldMap();tapButton(g,'raid-alert-'+alert.id)
   assert.equal(g.modal,'raid');drawModal(g)
   assert(!g.buttons.some(button=>button.id==='raid-manual'));tapButton(g,'raid-back');assert.equal(g.modal,null)
+})
+
+test('自动迎敌按道路时间行军，旧存档按原路程比例迁移，抵达后再计算交战倒计时',()=>{
+  const s=setup()
+  assert(stationTroops(s,1,[1]).ok)
+  const a=advanceRaids(s,RAID_INTERVAL,()=>0).alert
+  assert.equal(a.responseSeconds,a.march.duration+RAID_COMBAT_SECONDS)
+  assert(a.march.duration>12)
+  const legacy=structuredClone(s)
+  delete legacy.raidCombatSeconds
+  delete legacy.raidAlerts[0].march
+  legacy.raidAlerts[0].responseSeconds=14
+  const loaded=normalizeSave(legacy)
+  const col=raidMarches(loaded.raidAlerts[0])[0]
+  assert(Math.abs(col.travelled-routeLength(col.route)/2)<1e-6)
+  assert.deepEqual(reachTarget(loaded,loaded.raidAlerts[0]).due,[])
+  assert.equal(loaded.raidAlerts[0].responseSeconds,RAID_COMBAT_SECONDS)
+  assert.deepEqual(advanceRaids(loaded,RAID_COMBAT_SECONDS-1).due,[])
+  assert.deepEqual(advanceRaids(normalizeSave(loaded),1).due,[a.id])
+})
+
+test('自动迎敌时援军在失守后继续行军，刷新不掉队，抵达后按敌占状态反攻',t=>{
+  t.mock.method(Math,'random',()=>.5)
+  const g=game(),s=g.save
+  assert(stationTroops(s,1,[1]).ok)
+  assert(stationTroops(s,2,[2]).ok)
+  const order=startGarrisonTransfer(s,[2],2,1).order
+  s.bullets=0
+  s.raidAlerts=[{id:1,siteId:1,force:500,responseSeconds:1,meleeOrder:'off'}]
+  g.updateMapMarches(.5)
+  const distance=order.travelled
+  assert(distance>0)
+  g.updateLogistics(1,()=>0)
+  assert.equal(s.raidReports[0].outcome,'lost')
+  assert.equal(regionOwner(s,1),'enemy')
+  assert.equal(formationActivity(s,2),'march')
+  assert.equal(s.marchingOrders[0].travelled,distance)
+  g.save=normalizeSave(s)
+  assert.deepEqual(g.save.marchingOrders[0].route,order.route)
+  g.updateMapMarches(.1)
+  assert(g.save.marchingOrders[0].travelled>distance)
+  g.updateMapMarches(1000)
+  assert.equal(g.scene,'battle')
+  assert.equal(g.battle.regionId,1)
+  assert.deepEqual(g.battle.regionDeployedIds,[2])
+})
+
+test('援军赶在自动结算前抵达，地区驻防与增援一同参战',t=>{
+  t.mock.method(Math,'random',()=>.5)
+  const g=game(),s=g.save,site=MAP_REGIONS.find(r=>r.type==='mountain'&&!r.enemyTroops)
+  assert(occupyRegion(s,site.id,[1]).ok)
+  assert(stationTroops(s,1,[2]).ok)
+  assert(startGarrisonTransfer(s,[2],1,site.id).ok)
+  s.bullets=500;s.raidAlerts=[{id:1,siteId:site.id,force:4,responseSeconds:45}]
+  g.updateMapMarches(1000)
+  assert.equal(raidDeployment(s,1).troops,20)
+  g.updateLogistics(45,()=>0)
+  assert.equal(s.raidReports[0].deployedTroops,20)
+  assert.equal(s.raidReports[0].outcome,'won')
+})
+
+test('切回游戏时按结算时刻区分及时和迟到的两路援军，不提前推进迟到部队',t=>{
+  t.mock.method(Math,'random',()=>.5)
+  const g=game(),s=g.save
+  for(const id of [1,2,3])assert(stationTroops(s,id,[id]).ok)
+  const early=startGarrisonTransfer(s,[2],2,1).order
+  const late=startGarrisonTransfer(s,[3],3,1).order
+  early.travelled=routeLength(early.route)-.5*MARCH_SPEED
+  late.travelled=routeLength(late.route)-1.5*MARCH_SPEED
+  const distance=late.travelled
+  s.raidAlerts=[{id:1,siteId:1,force:500,responseSeconds:1,meleeOrder:'off'}]
+  g.updateLogistics(2,()=>0)
+  assert.equal(s.raidReports[0].deployedTroops,20)
+  assert.deepEqual(s.marchingOrders,[late])
+  assert.equal(late.travelled,distance)
+  g.updateMapMarches(2)
+  assert.deepEqual(g.battle.regionDeployedIds,[3])
+})
+
+test('警报选择近战策略后读档仍生效，手动接管可以逐队切换',()=>{
+  const g=game(),s=g.save
+  assert(stationTroops(s,1,[1,2]).ok)
+  s.bullets=0
+  const a=advanceRaids(s,RAID_INTERVAL,()=>0).alert
+  g.openWorldMap();g.openRaid(a.id);drawModal(g);click(g,'raid-melee-off')
+  g.save=normalizeSave(s)
+  assert.equal(g.save.raidAlerts[0].meleeOrder,'off')
+  reachTarget(g.save,g.save.raidAlerts.find(item=>item.id===a.id))
+  g.beginRaid(a.id)
+  const b=g.battle
+  assert(b.units.every(u=>!b.attackRange(u)))
+  assert(b.selectUnit(1))
+  g.buttons=[];g.drawCampaignRoster();click(g,'battle-melee-hold')
+  assert.equal(b.meleeOrder(b.units[0]),'hold')
+  assert.equal(b.meleeOrder(b.units[1]),'off')
+  assert.equal(b.attackRange(b.units[0]),34)
+})
+
+test('无武器守军自动迎敌默认不冲锋，选择主动近战才追击',t=>{
+  t.mock.method(Math,'random',()=>.5)
+  for(const mode of [undefined,'off','charge']){
+    const s=setup();s.formations[0].weapons.rifle=0;s.bullets=0
+    assert(stationTroops(s,1,[1]).ok)
+    s.raidAlerts=[{id:1,siteId:1,force:10,responseSeconds:0,meleeOrder:mode}]
+    const b=makeRaidBattle(raidDeployment(s,1),s)
+    const unit=b.units[0],pos={x:unit.x,y:unit.y}
+    resolveRaidAutomatically(b)
+    const moved=Math.hypot(unit.x-pos.x,unit.y-pos.y)
+    if(mode==='charge')assert(moved>100)
+    else assert(moved<1)
+  }
 })
 
 test('驻地无弹和无枪都能自动近战，伤亡比有弹防守更大',t=>{
@@ -1256,7 +1399,9 @@ test('两支有弹的10人班挡住18名来敌时，接近的兵力带来明显�
   assert.deepEqual(normalizeSave(s).raidReports[0],report)
   const g=game(s),labels=[]
   g.ctx.fillText=value=>labels.push(String(value));g.openWorldMap();g.openRaid(report.id);drawModal(g)
-  assert(labels.includes(`打扫战场 · 回收己方武器 · 步枪 ×${report.recoveredWeapons.rifle}`))
+  assert(labels.includes('我方回收')&&labels.includes('步枪')&&labels.includes(String(report.recoveredWeapons.rifle)))
+  assert(labels.includes('幸存 '+(report.deployedTroops-report.lostTroops)+' 人'))
+  assert(labels.includes('36 发')&&labels.includes('歼敌率 100%'))
   assert(!Object.hasOwn(report,'woundedLight'))
 })
 
@@ -1319,6 +1464,7 @@ test('山地遇袭时30人驻防和150人采集一起应敌，守住后幸存人
   assert.equal(report.deployedTroops,180)
   assert.equal(report.outcome,'won')
   assert.equal(automatic.gatheringTasks[mountain.id].ore.elapsed,20)
+  reachTarget(g.save,g.save.raidAlerts.find(item=>item.id===alert.id))
   g.beginRaid(alert.id);assert.equal(g.battle.maxHp,180)
   assert.equal(formationActivity(s,2),'battle')
   g.updateLogistics(50,()=>0);assert.equal(task.elapsed,20);assert.equal(s.materials.ore,0)
@@ -1334,6 +1480,7 @@ test('驻防主队阵亡时，守住据点的采集分队继续采集并保留�
   const branch=splitGarrisonUnit(s,1,'squad',10).unit
   assert(startGathering(s,mountain.id,[branch.id],'ore').ok)
   const alert=advanceRaids(s,RAID_INTERVAL,()=>.5).alert
+  reachTarget(g.save,g.save.raidAlerts.find(item=>item.id===alert.id))
   g.beginRaid(alert.id);assert.equal(g.battle.maxHp,40)
   g.battle.units[0].hp=0;g.battle.done=true;g.battle.won=true;g.finish()
   assert.equal(regionOwner(s,mountain.id),'player')
@@ -1349,7 +1496,7 @@ test('自动应敌可在玩家指挥另一场战斗时结算，保留原战斗�
   g.beginRegionBattle(enemy.id,[2,3]);const battle=g.battle
   battle.units[0].hp=0;g.updateBattle(.05)
   const losses=battle.lostTroops;assert.equal(losses,10)
-  g.updateLogistics(RAID_RESPONSE_WINDOW,()=>0)
+  g.updateLogistics(s.raidAlerts[0].responseSeconds,()=>0)
   assert.equal(g.battle,battle);assert.equal(g.scene,'battle');assert.equal(g.modal,null)
   assert.equal(battle.lostTroops,losses)
   assert.equal(formationActivity(s,3),'battle');assert.equal(s.raidReports[0].id,alert.id)
@@ -1361,7 +1508,7 @@ test('结算后的战报不再自动清除，可单条删除或在下拉菜单�
   const s=freshSave(),g=game(s)
   s.troops=150;s.weaponCounts.rifle=150;s.bullets=20000;s.cookedRice=100
   assert(setFormation(s,'company',150).ok);assert(stationTroops(s,1,[1]).ok)
-  g.updateLogistics(RAID_INTERVAL,()=>0);g.updateLogistics(RAID_RESPONSE_WINDOW,()=>0)
+  g.updateLogistics(RAID_INTERVAL,()=>0);g.updateLogistics(s.raidAlerts[0].responseSeconds,()=>0)
   const won=s.raidReports[0]
   assert.equal(won.outcome,'won')
   const lost={...won,id:2,outcome:'lost'}
@@ -1391,7 +1538,7 @@ test('村庄自动防守调动驻厂部队，失守时驻厂部队损失计入�
   const g=game(),s=g.save
   assert(stationTroops(s,1,[1]).ok)
   buildArmory(s,1);assert(startProduction(s,[1],'rifle',1).ok)
-  g.updateLogistics(RAID_INTERVAL,()=>0);g.updateLogistics(RAID_RESPONSE_WINDOW,()=>0)
+  g.updateLogistics(RAID_INTERVAL,()=>0);g.updateLogistics(s.raidAlerts[0].responseSeconds,()=>0)
   assert.deepEqual(s.raidAlerts,[]);assert.equal(s.raidReports[0].outcome,'lost')
   assert.equal(s.raidReports[0].deployedTroops,10);assert.equal(s.raidReports[0].lostTroops,10);assert(s.raidReports[0].occupied)
   assert.deepEqual(s.armoryTasks,{});assert.equal(s.facilityVillages.armory,null)
@@ -1416,7 +1563,7 @@ test('村庄自动应敌统计武装和无枪的驻厂分队，不重复计算�
   assert.deepEqual(deployment.units.map(unit=>[unit.id,unit.troops]),[[1,30],[2,100]])
   assert.equal(deployment.unarmedTroops,80)
   assert.deepEqual(deployment.units[1].groups.filter(group=>group.production).map(({weapon,troops})=>[weapon,troops]),[['rifle',2],[null,8]])
-  g.updateLogistics(RAID_RESPONSE_WINDOW,()=>0)
+  g.updateLogistics(s.raidAlerts[0].responseSeconds,()=>0)
   assert.equal(s.raidReports[0].deployedTroops,130)
   assert.equal(s.raidReports[0].unarmedTroops,80)
   const staffed=s.armoryTasks.rifle
@@ -1434,6 +1581,7 @@ test('亲自防守时驻厂全员出战，守住后按幸存人数从原进度�
   const alert=advanceRaids(s,RAID_INTERVAL,()=>.5).alert
   const deployment=raidDeployment(s,alert.id)
   assert.equal(deployment.troops,20);assert.equal(deployment.unarmedTroops,10)
+  reachTarget(g.save,g.save.raidAlerts.find(item=>item.id===alert.id))
   g.beginRaid(alert.id);g.updateLogistics(45,()=>.5)
   assert.equal(s.armoryTasks.rifle.elapsed,20);assert.equal(s.productionTotals.rifle,0)
   g.battle.units[0].hp=6;g.battle.units[1].hp=7;g.battle.won=true;g.battle.done=true;g.finish()
@@ -1469,6 +1617,7 @@ test('本村待命分队与上级一起防守，外出代耕人员避开战损�
   const field=MAP_FIELDS.find(field=>field.villageId===1)
   assert(startFarming(s,'help',7,field.crop,[1],field.id,[{unitId:1,troops:7,type:'group'}]).ok)
   const alert=advanceRaids(s,RAID_INTERVAL,()=>0).alert
+  reachTarget(g.save,g.save.raidAlerts.find(item=>item.id===alert.id))
   g.beginRaid(alert.id);const b=g.battle
   assert.deepEqual(b.units.map(unit=>[unit.id,unit.maxHp]),[[1,23],[branch.id,10]])
   assert.equal(farmTaskAt(s,field.id).workers,7)
@@ -1485,6 +1634,7 @@ test('驻军全灭扣兵扣枪且不产生伤员，清除据点驻防',()=>{
   const g=game(),s=g.save,mountain=MAP_REGIONS.find(site=>site.type==='mountain'&&!site.enemyTroops)
   assert(occupyRegion(s,mountain.id,[1]).ok)
   const alert=advanceRaids(s,RAID_INTERVAL,()=>0).alert
+  reachTarget(g.save,g.save.raidAlerts.find(item=>item.id===alert.id))
   g.beginRaid(alert.id)
   const b=g.battle;b.units[0].hp=0;b.done=true;b.won=false;g.finish()
   assert.equal(g.result.lostTroops,10)
@@ -1501,6 +1651,7 @@ test('原排与一个分队同时阵亡时，仍在别村生产的2班继承1排
   assert(stationTroops(s,1,[fallen.id]).ok);assert(stationTroops(s,2,[survivor.id]).ok)
   buildArmory(s,2);assert(startProduction(s,[survivor.id],'rifle',2).ok)
   const alert=advanceRaids(s,RAID_INTERVAL,()=>0).alert
+  reachTarget(g.save,g.save.raidAlerts.find(item=>item.id===alert.id))
   g.beginRaid(alert.id);const battle=g.battle
   assert.deepEqual(battle.units.map(unit=>unit.id),[1,fallen.id])
   for(const actor of battle.units)actor.hp=0
@@ -1519,6 +1670,7 @@ test('原编制阵亡而多个分队存活时，只继承一个番号，其余�
   assert(loadLegacyUnit(s,'platoon',30).ok);assert(stationTroops(s,1,[1]).ok)
   const first=splitGarrisonUnit(s,1,'squad',10).unit,second=splitGarrisonUnit(s,1,'squad',11).unit
   const alert=advanceRaids(s,RAID_INTERVAL,()=>0).alert
+  reachTarget(g.save,g.save.raidAlerts.find(item=>item.id===alert.id))
   g.beginRaid(alert.id);const battle=g.battle
   battle.units[0].hp=0;g.updateBattle(.05)
   assert.equal(battle.done,false);assert.equal(formationName(first),'1排');assert.equal(first.troops,10)
@@ -1533,16 +1685,18 @@ test('内圈村庄失守时摧毁兵工厂，刷新后可夺回但需重新建�
   buildArmory(s,village.id)
   assert(startMarch(s,'village',village.id,[3]).ok)
   const alert=advanceRaids(s,RAID_INTERVAL,()=>0).alert
+  reachTarget(g.save,g.save.raidAlerts.find(item=>item.id===alert.id))
   g.beginRaid(alert.id);const b=g.battle
   b.update(1.1);b.enemies[0].hp=3.2;b.units[0].hp=6
   g.open('retreat');drawModal(g);tapButton(g,'confirm-retreat')
   assert.equal(g.result.raid.occupied,true);assert.equal(regionEnemyTroops(s,village.id),4)
   assert.equal(g.saved.facilityVillages.armory,null)
   assert.deepEqual(g.saved.materials,{ore:0,wood:0,grass:0})
-  assert.equal(formationActivity(s,1),null);assert.equal(formationActivity(s,3),null)
+  assert.equal(formationActivity(s,1),null);assert.equal(formationActivity(s,3),'march')
   assert.equal(s.formations[0].troops,6);assert.equal(s.garrisons[village.id],undefined)
   assert.equal(stationTroops(s,village.id,[2]).ok,false)
   g.save=normalizeSave(g.saved);assert.equal(regionOwner(g.save,village.id),'enemy')
+  assert.deepEqual(g.save.marchingOrders[0].unitIds,[3])
   g.home();focusCamera(g.mapCamera,village);g.buttons=[];g.drawWorldMap()
   assert(painted.includes(MAP_FLAG_COLORS.enemy));assert(g.buttons.find(button=>button.id==='map-site-'+village.id).flagHit)
   tapButton(g,'map-site-'+village.id);assert.equal(g.modal,'region');drawModal(g)
@@ -1551,7 +1705,7 @@ test('内圈村庄失守时摧毁兵工厂，刷新后可夺回但需重新建�
   g.updateMapMarches(1000);assert.equal(g.battle.regionId,village.id);assert.equal(g.battle.pending,1)
   for(let i=0;i<20&&!g.battle.done;i++){for(const unit of g.battle.enemies)unit.hp=0;g.battle.update(.5)}
   assert(g.battle.won);g.finish()
-  assert.equal(regionOwner(g.save,village.id),'player');assert.deepEqual(g.save.garrisons[village.id],[2])
+  assert.equal(regionOwner(g.save,village.id),'player');assert.deepEqual([...g.save.garrisons[village.id]].sort(),[2,3])
   assert.equal(regionOwner(normalizeSave(g.save),village.id),'player')
   assert.equal(g.save.facilityVillages.armory,null);assert.deepEqual(g.save.armoryTasks,{})
   assert.equal(placeVillageFacility(g.save,'armory',village.id).ok,false)
@@ -1562,7 +1716,7 @@ test('自动防守战败后，来袭部队占领原据点并保存实际剩余�
   const g=game(),s=g.save
   assert(stationTroops(s,1,[1]).ok);s.formations[0].weapons.rifle=0
   buildArmory(s,1)
-  g.updateLogistics(RAID_INTERVAL,()=>0);g.updateLogistics(RAID_RESPONSE_WINDOW,()=>0)
+  g.updateLogistics(RAID_INTERVAL,()=>0);g.updateLogistics(s.raidAlerts[0].responseSeconds,()=>0)
   const report=s.raidReports[0]
   assert.equal(report.outcome,'lost');assert.equal(report.occupied,true)
   assert.equal(report.enemyTroops,report.force);assert.equal(regionOwner(s,1),'enemy')
@@ -1583,11 +1737,12 @@ test('城池失守时保存敌军守备编制与实际存活人数',()=>{
   const vacated=normalizeSave(s)
   assert(recallRegion(vacated,city.id,1).ok)
   const restoredVacated=normalizeSave(vacated)
-  assert.deepEqual(advanceRaids(restoredVacated,RAID_TRAVEL_SECONDS-1,()=>0).due,[])
+  assert.deepEqual(advanceRaids(restoredVacated,alert.march.duration-1,()=>0).due,[])
   assert.equal(regionOwner(restoredVacated,city.id),'neutral')
   assert.deepEqual(advanceRaids(restoredVacated,1,()=>0).due,[alert.id])
   assert(autoDefendRaid(restoredVacated,alert.id).occupied)
   assert.equal(regionEnemyTroops(restoredVacated,city.id),1500)
+  reachTarget(g.save,g.save.raidAlerts.find(item=>item.id===alert.id))
   g.beginRaid(alert.id)
   assert.equal(g.battle.regionEnemyQueue.reduce((sum,unit)=>sum+unit.troops,0),1500)
   assert(isEnemyFormationListValid(g.battle.regionEnemyQueue),'攻城混编敌军各分队编制与人数必须一一对应')
@@ -1612,6 +1767,7 @@ test('城池兵工厂的工作人员参加守城，失守仅摧毁该城的工�
   const deployment=raidDeployment(s,alert.id)
   assert.equal(deployment.troops,10)
   assert.equal(deployment.units[0].groups[0].production,'second:rifle')
+  reachTarget(g.save,g.save.raidAlerts.find(item=>item.id===alert.id))
   g.beginRaid(alert.id)
   g.battle.units[0].hp=0;g.battle.done=true;g.finish()
   assert.equal(regionOwner(s,city.id),'enemy')
@@ -1762,7 +1918,7 @@ test('敌城定期沿公路向前线据点增援，途中可存档保留，抵�
   assert(raidMarches(mid.enemyReinforcement).length===1)
 
   // 分支1：放任其抵达后，援军并入前线据点守军
-  const arrived=advanceEnemyGrowth(mid,RAID_TRAVEL_SECONDS,()=>.5)
+  const arrived=advanceEnemyGrowth(mid,order.march.duration,()=>.5)
   assert.equal(arrived.arrived.id,order.id)
   assert.equal(mid.enemyReinforcement,null)
   assert.equal(regionEnemyTroops(mid,outpost.id),20+order.force)
@@ -1775,7 +1931,7 @@ test('敌城定期沿公路向前线据点增援，途中可存档保留，抵�
     const ambushSite=raidSite(MAP_REGIONS.find(r=>r.id===ambushId)?.villageId??ambushId)
     if(ambushSite.type==='village')assert(stationTroops(s,ambushSite.id,[1]).ok)
     else assert(occupyRegion(s,ambushSite.id,[1]).ok)
-    const ambushed=advanceEnemyGrowth(s,RAID_TRAVEL_SECONDS,()=>.5)
+    const ambushed=advanceEnemyGrowth(s,order.march.duration,()=>.5)
     assert(ambushed.intercepted)
     assert.equal(ambushed.intercepted.siteId,ambushSite.id)
     assert.equal(ambushed.intercepted.interceptedTargetId,order.siteId)
@@ -1816,6 +1972,7 @@ test('同时存在多条村庄敌袭警报时，点击亲自指挥接管其中�
   const first=advanceRaids(s,RAID_INTERVAL,()=>0).alert
   const second=advanceRaids(s,RAID_INTERVAL,()=>0).alert
   assert(first&&second&&first.siteId!==second.siteId)
+  reachTarget(g.save,g.save.raidAlerts.find(item=>item.id===first.id))
   g.beginRaid(first.id)
   assert.equal(g.scene,'battle')
   assert.doesNotThrow(()=>g.updateLogistics(1,()=>0))
@@ -1901,7 +2058,7 @@ test('敌人装备按稀有度与编制规模逐级解锁：连级带轻机枪�
   g.open('shop');drawModal(g)
   for(const rarity of ['普通','精良','稀有','极稀有'])assert(!labels.includes(rarity),`商城不应显示武器品质标签 ${rarity}`)
   labels.length=0;g.openRegion(MAP_CITIES[0].id);drawModal(g)
-  assert(labels.some(line=>line.includes('团级守军 · 1,500 人')))
+  assert(labels.some(line=>line.includes('师级守军 · 10,000 人')))
   for(const rarity of ['普通','精良','稀有','极稀有'])assert(!labels.includes(rarity),`地区情报不应显示武器品质标签 ${rarity}`)
   assert(regBattle.regionEnemyQueue.length>0)
   // 近距交战时敌军会实际向我军投掷手榴弹并产生敌方手榴弹爆炸特效
@@ -2503,4 +2660,214 @@ test('敌人编制严格遵循我方 FORMATION_TYPES 人数区间，征兵/增�
   assert(!migratedWeapons.has('sniper')&&!migratedWeapons.has('mortar'),'263人连级据点迁移后不应再含狙击枪和迫击炮')
   assert.deepEqual(migratedWeapons,new Set(['rifle','pistol','machinegun']))
   assert.deepEqual(normalizeSave(structuredClone(migratedOld)).mapRegions[v263.id].enemies,regionRecord(migratedOld,v263.id).enemies)
+})
+
+test('下辖分队统一按编制大小排行（军>师>旅>团>营>连>排>班），标签长度逐级缩短，团比营更长且排在营前面',()=>{
+  const s=freshSave(),g=game(s)
+  s.troops=35000;s.weaponCounts.rifle=35000
+  assert(chooseStartingBase(s,1))
+  assert(setFormation(s,'army',35000).ok)
+  // 故意先分出低级营、再分出高级师/团/班，验证排行和标签长度只由编制级别决定，不受分出先后影响
+  const bat=splitGarrisonUnit(s,1,'battalion',500).unit
+  const reg1=splitGarrisonUnit(s,1,'regiment',3000).unit
+  const reg2=splitGarrisonUnit(s,1,'regiment',3000).unit
+  const div=splitGarrisonUnit(s,1,'division',8000).unit
+  const sqd=splitGarrisonUnit(s,1,'squad',10).unit
+
+  const btn=id=>g.buttons.find(b=>b.id===id)
+  g.openRegionDeployment(enemy.id);drawModal(g)
+  const armyBtn=btn('deployment-unit-1')
+  const divBtn=btn('deployment-unit-'+div.id)
+  const reg1Btn=btn('deployment-unit-'+reg1.id)
+  const reg2Btn=btn('deployment-unit-'+reg2.id)
+  assert(armyBtn&&divBtn&&reg1Btn&&reg2Btn)
+  // 顺序：1军 -> 1军-1师 -> 1军-1团 -> 1军-2团
+  assert(armyBtn.y<divBtn.y&&divBtn.y<reg1Btn.y&&reg1Btn.y<reg2Btn.y)
+  // 标签长度（宽度）：军 > 师 > 团，且 1军-1团 与 1军-2团 同级等长
+  assert(armyBtn.w>divBtn.w&&divBtn.w>reg1Btn.w)
+  assert.equal(reg1Btn.w,reg2Btn.w)
+  // 向下滚动看到 1军-1营 与 1军-1班，验证 1军-1营 排在 1军-2团 之后且比团更短，班最短
+  g.scrollRoster(g.rosterScroll.max);drawModal(g)
+  const batBtn=btn('deployment-unit-'+bat.id)
+  const sqdBtn=btn('deployment-unit-'+sqd.id)
+  assert(batBtn&&sqdBtn)
+  assert(reg1Btn.w>batBtn.w&&batBtn.w>sqdBtn.w,'标签长度须严格按 团 > 营 > 班 逐级缩短')
+  assert(batBtn.y<sqdBtn.y,'1军-1营 须排在 1军-1班 前面')
+})
+
+test('自动应战实时更新双方战损、击杀与警报/地图显示，读档保留实时战况且亲自指挥无缝接管',t=>{
+  t.mock.method(Math,'random',()=>.5)
+  const s=freshSave(),g=game(s),city=MAP_CITIES[0],origin=MAP_CITIES.find(c=>c.id!==city.id)
+  s.troops=1800;s.weaponCounts.rifle=1800;s.bullets=30000;s.cookedRice=500
+  assert(chooseStartingBase(s,1))
+  assert(setFormation(s,'battalion',600).ok)
+  assert(setFormation(s,'battalion',600).ok)
+  assert(setFormation(s,'battalion',600).ok)
+  regionRecord(s,city.id).enemies=[]
+  assert(occupyRegion(s,city.id,[1,2,3]).ok)
+  const alert={id:++s.raidSerial,siteId:city.id,originId:origin.id,force:1500,responseSeconds:RAID_RESPONSE_WINDOW,
+    sentUnits:buildEnemyUnitsByMix(1500)}
+  s.raidAlerts.push(alert)
+  assert.equal(raidLiveStatus(s,alert),null,'敌军尚未抵达时不显示交战实时战况')
+
+  // 行军抵达并推进实时自动应战，期间应实时产生战损、耗弹与歼敌变化，而不是等到结束后才结算
+  g.updateLogistics(RAID_TRAVEL_SECONDS+1,()=>0)
+  let live=raidLiveStatus(s,alert)
+  assert(live&&live.active&&live.elapsed>=1)
+  let changed=false
+  for(let i=0;i<20&&s.raidAlerts.length;i++){
+    g.updateLogistics(1,()=>0)
+    if(!s.raidAlerts.length)break
+    live=raidLiveStatus(s,alert)
+    if(live.kills>0||live.friendlyLost>0||live.ammoSpent>0){changed=true;break}
+  }
+  assert(changed,'自动应战进行中必须实时更新兵力伤亡、歼敌或耗弹战况')
+  assert.equal(s.raidReports.length,0,'战斗尚未结束时不应提前结算')
+  assert(live.hostile<live.hostileMax||live.friendly<live.friendlyMax,'战况人数须实时变化')
+  assert(live.gates&&live.gates.length===4,'守城自动应战实时战况应包含四门耐久信息')
+
+  // 警报弹窗、左侧战况播报、大地图徽章均能正常绘制并展示实时数字
+  const drawn=[]
+  g.ctx=new Proxy({createLinearGradient:()=>({addColorStop(){}})},{
+    get:(o,k)=>k==='fillText'?(txt=>{drawn.push(String(txt))}):(o[k]??(()=>{})),
+    set:(o,k,v)=>(o[k]=v,true),
+  })
+  g.openWorldMap();focusCamera(g.mapCamera,city);g.raidPanelOpen=true;g.buttons=[];g.drawWorldMap()
+  assert(drawn.some(t=>t.includes(`我${live.friendly.toLocaleString()} 对 敌${live.hostile.toLocaleString()}`)),'大地图交战徽章应显示实时余兵')
+  assert(drawn.some(t=>t.includes(`我${live.friendly.toLocaleString()}人 VS 敌${live.hostile.toLocaleString()}人`)),'左侧战况播报应显示实时余兵')
+  drawn.length=0
+  g.openRaid(alert.id);drawModal(g)
+  assert(drawn.some(t=>t.includes('自动应战中')),'驻地警报弹窗应显示自动应战中')
+  assert(drawn.some(t=>t.includes('实时战况 ·')),'驻地警报弹窗应显示实时战况摘要')
+  assert(drawn.some(t=>t.includes(`已歼敌 ${live.kills.toLocaleString()} 人`)),'驻地警报弹窗应显示实时歼敌数')
+  assert(drawn.some(t=>t.includes(`伤亡 ${live.friendlyLost.toLocaleString()} 人`)),'驻地警报弹窗应显示实时我方伤亡')
+
+  // 读档应完整保留实时战斗快照，且亲自指挥无缝接管当前余兵与时间（不重置回满血）
+  const reloaded=normalizeSave(structuredClone(s))
+  assert.equal(reloaded.raidAlerts.length,1)
+  assert.deepEqual(reloaded.raidAlerts[0].live,alert.live,'读档须无损保留实时自动应战快照')
+  const g2=game(reloaded)
+  g2.beginRaid(alert.id)
+  assert.equal(g2.scene,'battle')
+  assert.equal(g2.battle.autoRaidExchange,false,'亲自指挥接管后应退出自动应战模式')
+  assert(g2.battle.time>=live.elapsed,'亲自指挥应继承当前已交战时长')
+  const takenFriendly=g2.battle.units.reduce((n,u)=>n+Math.ceil(Math.max(0,u.hp)),0)
+  const takenHostile=g2.battle.enemies.reduce((n,e)=>n+Math.ceil(Math.max(0,e.hp)),0)
+  assert.equal(takenFriendly,live.friendly,'亲自指挥应继承实时我方剩余兵力')
+  assert.equal(takenHostile,live.hostile,'亲自指挥应继承实时敌军剩余兵力')
+})
+
+test('自动应战期间锁定城防布防与修复城门，正在布防或修门时敌军抵城自动退出并提示',t=>{
+  t.mock.method(Math,'random',()=>.5)
+  const s=freshSave(),g=game(s),city=MAP_CITIES[0],origin=MAP_CITIES.find(c=>c.id!==city.id)
+  s.troops=280;s.weaponCounts.rifle=280;s.bullets=6000;s.cookedRice=200
+  s.materials={wood:100,ore:100,grass:20}
+  assert(chooseStartingBase(s,1))
+  assert(setFormation(s,'company',140).ok)
+  assert(setFormation(s,'company',140).ok)
+  const rec=regionRecord(s,city.id)
+  rec.enemies=[]
+  rec.gateDamage={maxHp:800,west:500}
+  assert(occupyRegion(s,city.id,[1,2]).ok)
+
+  // 敌军行军中（尚未抵城）：允许抢在抵达前布防，但不允许修城门
+  const alert={id:++s.raidSerial,siteId:city.id,originId:origin.id,force:120,responseSeconds:RAID_RESPONSE_WINDOW,
+    sentUnits:[{name:'敌1连',type:'company',weapon:'rifle',troops:120}]}
+  s.raidAlerts.push(alert)
+  assert.equal(raidInCombatAt(s,city.id),null)
+  assert.equal(repairCityGates(s,city.id,'west').ok,false)
+  g.openWorldMap();g.openCityDefense(city.id)
+  assert.equal(g.scene,'city-defense','敌军抵达前仍可打开城防布防')
+
+  // 敌军抵达进入自动应战：正在布防界面时自动退回并提示，且后续禁止再布防与修城门
+  g.updateLogistics(RAID_TRAVEL_SECONDS+1,()=>0)
+  assert(raidInCombatAt(s,city.id),'敌军抵达后应进入自动应战状态')
+  assert.equal(g.scene,'world-map','敌军抵城进入自动应战时应自动退出城防布防界面')
+  assert.equal(g.modal,'region')
+  assert.match(g.message,/自动应战.*无法继续布防/)
+
+  // 交战期间尝试打开城防布防、点击地区面板按钮、修复城门均被拒绝
+  g.openCityDefense(city.id)
+  assert.equal(g.scene,'world-map')
+  assert.match(g.message,/自动应战中.*无法调整城防布防/)
+  const rep=repairCityGates(s,city.id,'west')
+  assert.equal(rep.ok,false)
+  assert.match(rep.message,/自动应战中.*战后才能修复城门/)
+  assert.equal(s.materials.wood,100,'被拒绝时不得扣除修门材料')
+
+  g.openRegion(city.id);drawModal(g)
+  click(g,'region-city-defense')
+  assert.equal(g.scene,'world-map','地区面板点击城防布防不得进入布防界面')
+  click(g,'region-city-repair')
+  assert.equal(g.modal,'region','地区面板点击修复城门不得打开修门面板')
+
+  // 若玩家在修门面板中遇敌自动应战，也应立即退回地区面板
+  g.modal='gate-repair';g.regionId=city.id
+  g.updateLogistics(.5,()=>0)
+  assert.equal(g.modal,'region','自动应战期间修门弹窗应被强制关闭')
+
+  // 战后胜利解除警报，城防布防与修复城门恢复可用
+  g.updateLogistics(RAID_COMBAT_SECONDS,()=>0)
+  assert.equal(s.raidAlerts.length,0)
+  assert.equal(regionOwner(s,city.id),'player')
+  assert.equal(repairCityGates(s,city.id,'west').ok,true,'战后应恢复允许修复城门')
+  g.openCityDefense(city.id)
+  assert.equal(g.scene,'city-defense','战后应恢复允许打开城防布防')
+})
+
+test('融合版驻城部队列表支持折叠、一键合回、显示主武器与城防阵位，且兵工厂迁址/拆除收纳到厂内界面',()=>{
+  const s=freshSave(),g=game(s),city=MAP_CITIES[0],drawn=[]
+  s.troops=20000;s.weaponCounts={rifle:18000,machinegun:1000,mortar:600,sniper:400,pistol:0}
+  s.materials={ore:200,wood:200,grass:20}
+  assert(chooseStartingBase(s,1))
+  assert(setFormation(s,'army',20000).ok)
+  const rec=regionRecord(s,city.id)
+  rec.enemies=[]
+  assert(occupyRegion(s,city.id,[1]).ok)
+  const b1=splitGarrisonUnit(s,1,'brigade',4000).unit
+  const r1=splitGarrisonUnit(s,1,'regiment',1500).unit
+  const r2=splitGarrisonUnit(s,1,'regiment',2000).unit
+  rec.defensePlan={
+    1:{x:1840,y:850,onWall:false},
+    [b1.id]:{x:1170,y:850,onWall:true,wallSide:'west'},
+    [r1.id]:{x:1840,y:450,onWall:true,wallSide:'north'},
+  }
+  assert(placeVillageFacility(s,'armory',city.id).ok)
+
+  g.ctx=new Proxy({createLinearGradient:()=>({addColorStop(){}})},{
+    get:(o,k)=>k==='fillText'?(txt=>{drawn.push(String(txt))}):(o[k]??(()=>{})),
+    set:(o,k,v)=>(o[k]=v,true),
+  })
+  g.openRegion(city.id);drawModal(g)
+
+  // 1) 兵工厂精简为单个入口按钮，不再在底部堆叠转移/拆除三连按钮
+  assert(g.buttons.some(b=>b.id==='region-armory'))
+  assert(!g.buttons.some(b=>b.id==='region-transfer-armory'))
+  assert(!g.buttons.some(b=>b.id==='region-remove-armory'))
+
+  // 2) 显示千分位总兵力、城防阵位标签、主武器简标与一键合回
+  assert(drawn.some(t=>t.includes('20,000 人')),'总兵力应带千分位格式')
+  assert(drawn.includes('西墙')&&drawn.includes('北墙')&&drawn.includes('城内')&&drawn.includes('待布防'),'应显示城防阵位标签')
+  assert(drawn.some(t=>t.includes('步')),'应显示主武器简标')
+  assert(g.buttons.some(b=>b.id==='region-fold-1'))
+  assert(g.buttons.some(b=>b.id==='region-fold-all'))
+  assert(g.buttons.some(b=>b.id==='region-rejoin-all'))
+  assert(g.buttons.some(b=>b.id==='region-split-'+b1.id),'待命分队也支持快捷分出')
+
+  // 3) 点击折叠上级后隐藏下属并显示 +3支 汇总
+  drawn.length=0
+  click(g,'region-fold-1');drawModal(g)
+  assert(!g.buttons.some(b=>b.id==='region-rejoin-'+b1.id),'折叠后下属行应隐藏')
+  assert(drawn.includes('+3支'),'折叠后应显示下属数量汇总')
+
+  // 4) 一键合回将全部 3 支待命分队并回 1军
+  click(g,'region-rejoin-all');drawModal(g)
+  assert.equal(regionLocalUnits(s,city.id).length,1)
+  assert.equal(s.formations.find(u=>u.id===1).troops,20000)
+
+  // 5) 点击进入兵工厂后，厂内顶部栏提供转移迁址与拆除工厂入口
+  click(g,'region-armory');drawModal(g)
+  assert.equal(g.modal,'base-armory')
+  assert(g.buttons.some(b=>b.id==='armory-transfer'))
+  assert(g.buttons.some(b=>b.id==='armory-remove'))
 })

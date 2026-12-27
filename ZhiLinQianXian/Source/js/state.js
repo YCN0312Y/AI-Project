@@ -1,5 +1,5 @@
 import { WEAPONS,FIREARM_WEAPONS,firearmCount,restoreBulletCount } from './weapons.js'
-import { FOODS,FISH,DISHES,freshLogistics,RECRUITMENT,RATIONS,HUNGER,recruitmentFoodCost,recruitmentSupport,VILLAGE_SUPPLY_IDS,normalizeVillageMobilization } from './logistics.js'
+import { FOODS,FISH,DISHES,freshLogistics,RATIONS,HUNGER,VILLAGE_SUPPLY_IDS,normalizeVillageMobilization } from './logistics.js'
 import { freshShop,normalizeShop,buyStock } from './shop.js'
 import { freshBase,normalizeBase,farmWorkers,farmReserveWorkers,farmTasks,formationActivity,activityLabel,activeFormationIds } from './base.js'
 import {applyProductionLosses,freshFacilities,normalizeFacilities} from './facilities.js'
@@ -10,6 +10,7 @@ import {normalizeEncounters} from './encounters.js'
 import {freshMarches,normalizeMarches,marchOrigin} from './marching.js'
 import {freshGathering,normalizeGathering} from './gathering.js'
 import {freshRaids,normalizeRaids} from './raids.js'
+import {HUNGER_GIFT_COOLDOWN} from './spoils.js'
 import {POPULATION_SITES} from './population.js'
 import {bytesToBase64,base64ToBytes,encryptSaveText,decryptSaveEnvelope} from './save-crypto.js'
 export const SAVE_KEY = 'zhihuiqianxian.save.v1'
@@ -24,7 +25,16 @@ import {FORMATION_TYPES,savedRange,buildEnemyUnitsByMix} from './formation-types
 export {FORMATION_TYPES}
 // 驻军分出的部队带上级称呼：1排-1班、1连-1排-1班。
 export const formationName = unit => `${unit.splitPrefix?unit.splitPrefix+'-':''}${unit.number??unit.id}${FORMATION_TYPES.find(v=>v.id===unit.type).name}`
-// 按分出关系排成“上级在上、分出部队缩进在下”的列表，返回 [{unit,depth}]。
+export const formationRank = unit => Math.max(0,FORMATION_TYPES.findIndex(kind=>kind.id===unit?.type))
+export function compareFormationOrder(left,right){
+  const rankDiff=formationRank(right)-formationRank(left)
+  if(rankDiff)return rankDiff
+  const leftNum=Number.isSafeInteger(left?.number)?left.number:left?.id||0
+  const rightNum=Number.isSafeInteger(right?.number)?right.number:right?.id||0
+  return leftNum-rightNum||(left?.id||0)-(right?.id||0)
+}
+// 按分出关系排成“上级在上、下辖部队缩进在下”的列表：
+// 同级和下属统一按编制从大到小（军>师>旅>团>营>连>排>班）、同级按编号排序，并按编制级别计算缩进长度。
 export function lineageRows(units){
   const ids=new Set(units.map(unit=>unit.id)),children=new Map(),roots=[],rows=[],visited=new Set()
   for(const unit of units){
@@ -32,14 +42,18 @@ export function lineageRows(units){
     if(!children.has(unit.splitParent))children.set(unit.splitParent,[])
     children.get(unit.splitParent).push(unit)
   }
-  for(const siblings of children.values())if(siblings.every(unit=>Number.isSafeInteger(unit.number)))siblings.sort((left,right)=>left.number-right.number)
-  const visit=(unit,depth)=>{
+  roots.sort(compareFormationOrder)
+  for(const siblings of children.values())siblings.sort(compareFormationOrder)
+  const visit=(unit,depth,rootLevel)=>{
     if(visited.has(unit.id))return
-    visited.add(unit.id);rows.push({unit,depth})
-    for(const child of children.get(unit.id)||[])visit(child,depth+1)
+    visited.add(unit.id)
+    const step=Math.min(28,112/Math.max(1,rootLevel))
+    const indent=depth?Math.round(Math.min(112,Math.max(depth,rootLevel-formationRank(unit))*step)):0
+    rows.push({unit,depth,indent,rootLevel})
+    for(const child of children.get(unit.id)||[])visit(child,depth+1,rootLevel)
   }
-  for(const unit of roots)visit(unit,0)
-  for(const unit of units)if(!visited.has(unit.id))visit(unit,0)
+  for(const unit of roots)visit(unit,0,formationRank(unit))
+  for(const unit of units)if(!visited.has(unit.id))visit(unit,0,formationRank(unit))
   return rows
 }
 function nextFormationNumber(s,type,excludeId=null,splitParent=null){
@@ -487,10 +501,11 @@ export function applyRequestedRiceSupply(s){
   s.rice=Math.min(10000000,(s.rice||0)+1000000)
   s.warehouseRiceSupply20261117=true;return true
 }
-export function freshSave(){return {...freshRaids(),...freshGathering(),...freshLogistics(),...freshShop(),...freshBase(),...freshFacilities(),...freshVillages(),...freshRegions(),...freshMarches(),baseVillageId:null,villageMapSeed:0,warehouseRiceSupply20261117:true,warehouseFoodAdjustmentVersion:1,name:'新晋指挥官',coins:600,troops:120,shells:2,bullets:0,mortarAmmo:0,grenades:0,stage:1,wins:0,kills:0,bestWave:0,expeditions:0,recruitedTroops:0,recruitmentCount:0,claimed:[],formations:[],formationNumberVersion:FORMATION_NUMBER_VERSION,enemyLoadoutVersion:ENEMY_LOADOUT_VERSION,weaponStockVersion:2,weaponCounts:Object.fromEntries(WEAPONS.map(w=>[w.id,w.id==='rifle'?120:0])),equippedWeapon:'rifle',settings:{effects:true,vibration:true,music:true}}}
+export function freshSave(){return {...freshRaids(),...freshGathering(),...freshLogistics(),...freshShop(),...freshBase(),...freshFacilities(),...freshVillages(),...freshRegions(),...freshMarches(),baseVillageId:null,villageMapSeed:0,worldSeconds:0,hungerGiftCooldown:0,warehouseRiceSupply20261117:true,warehouseFoodAdjustmentVersion:1,name:'新晋指挥官',coins:600,troops:120,shells:2,bullets:0,mortarAmmo:0,grenades:0,stage:1,wins:0,kills:0,bestWave:0,expeditions:0,recruitedTroops:0,recruitmentCount:0,claimed:[],formations:[],formationNumberVersion:FORMATION_NUMBER_VERSION,enemyLoadoutVersion:ENEMY_LOADOUT_VERSION,weaponStockVersion:2,weaponCounts:Object.fromEntries(WEAPONS.map(w=>[w.id,w.id==='rifle'?120:0])),equippedWeapon:'rifle',settings:{effects:true,vibration:true,music:true}}}
 export function createNewGameSave(random=Math.random){
   const s=freshSave()
   s.bullets=200
+  s.materials.grass=20
   Object.assign(s,generateStartingRegions(random))
   for(const {id} of POPULATION_SITES){
     const cap=s.villagePopulation[id],min=Math.ceil(cap*.7)
@@ -528,6 +543,9 @@ export function normalizeSave(raw){
   const s=freshSave()
   // 没有地图种子的旧存档固定使用 0，避免读档时重新洗牌。
   if(Number.isSafeInteger(raw.villageMapSeed)&&raw.villageMapSeed>=0)s.villageMapSeed=raw.villageMapSeed
+  if(Number.isFinite(raw.marchRations)&&raw.marchRations>0)s.marchRations=raw.marchRations
+  if(Number.isFinite(raw.worldSeconds)&&raw.worldSeconds>=0&&raw.worldSeconds<Number.MAX_SAFE_INTEGER-1440)s.worldSeconds=raw.worldSeconds
+  if(Number.isFinite(raw.hungerGiftCooldown)&&raw.hungerGiftCooldown>0)s.hungerGiftCooldown=Math.min(HUNGER_GIFT_COOLDOWN,raw.hungerGiftCooldown)
   const restoredBase=raw.baseVillageId===null?null:mapBaseSite(raw.baseVillageId)
   s.baseVillageId=raw.baseVillageId===null?null:restoredBase?restoredBase.id:FORMER_BASE_VILLAGE_ID
   s.warehouseRiceSupply20261117=raw.warehouseRiceSupply20261117===true
@@ -535,7 +553,7 @@ export function normalizeSave(raw){
   Object.assign(s,normalizeShop(raw))
   if(Number.isFinite(raw.mobilizationDiscounts))s.mobilizationDiscounts=Math.max(0,Math.min(10000000,Math.floor(raw.mobilizationDiscounts)))
   if(typeof raw.name==='string'&&raw.name.trim())s.name=Array.from(raw.name.trim()).slice(0,12).join('')
-  for(const key of new Set(['coins','shells','mobilizationFood','mobilizationCoins','lastMealShortage','lastMealServed','foodConsumed','dishesCooked','villageSuppliesReceived','donationStreak','troops','stage','wins','kills','bestWave','expeditions','recruitedTroops','recruitmentCount',FISH.id,...GOODS.map(item=>item.id),...DISHES.map(dish=>dish.id)])){
+  for(const key of new Set(['coins','shells','mobilizationFood','mobilizationGrass','mobilizationCoins','lastMealShortage','lastMealServed','foodConsumed','dishesCooked','villageSuppliesReceived','donationStreak','troops','stage','wins','kills','bestWave','expeditions','recruitedTroops','recruitmentCount',FISH.id,...GOODS.map(item=>item.id),...DISHES.map(dish=>dish.id)])){
     if(Number.isFinite(raw[key]))s[key]=Math.max(0,Math.min(10000000,Math.floor(raw[key])))
   }
   s.bullets=restoreBulletCount(raw)
@@ -546,12 +564,7 @@ export function normalizeSave(raw){
   if(Number.isFinite(raw.hungerDebt))s.hungerDebt=Math.max(0,Math.min(HUNGER.disabledAt,raw.hungerDebt))
   // 旧存档最后一餐已吃饱时，清除旧规则残留的历史欠餐；字段存在后不重复迁移。
   if(raw.lastMealServed===undefined&&raw.lastMealShortage===0&&s.foodConsumed>0){s.lastMealServed=Math.ceil(s.troops/RATIONS.soldiersPerPortion);s.hungerDebt=0}
-  // 断粮时报名间隔是 20 秒，存档余下秒数上限需按当时的实际速率判断。
-  const fed=recruitmentSupport(s)>=recruitmentFoodCost(s)
-  for(const [key,interval] of [['recruitElapsed',fed?RECRUITMENT.interval:RECRUITMENT.starvedInterval],['mealElapsed',RATIONS.interval]]){
-    const value=key==='mealElapsed'&&raw.rationClockVersion!==RATIONS.version?raw[key]*RATIONS.interval/60:raw[key]
-    if(Number.isFinite(value)&&value>=0&&value<interval)s[key]=value
-  }
+  // 旧版 mealElapsed 为相对计时，固定饭点仅由已保存的全局时间决定。
   s.lastDonationFood=FOODS.some(food=>food.id===raw.lastDonationFood)?raw.lastDonationFood:null
   if(!s.lastDonationFood)s.donationStreak=0
   // 合法存档允许伤亡后低于初始兵力，含 0；缺失或非法负值仍使用初始值。
@@ -629,6 +642,7 @@ export function normalizeSave(raw){
   syncIdleBranches(s)
   stationIdleAtBase(s)
   for(const key of ['effects','vibration','music'])if(typeof raw.settings?.[key]==='boolean')s.settings[key]=raw.settings[key]
+  if(raw.settings?.timeRate===30)s.settings.timeRate=30
   return s
 }
 export function purchase(s,id){return buyStock(s,GOODS.find(item=>item.id===id))}

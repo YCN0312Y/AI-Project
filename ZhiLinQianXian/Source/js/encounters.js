@@ -1,16 +1,17 @@
-import { CampaignBattle, combatGroups, pickBattleWeather } from './campaign.js'
+import { CampaignBattle, combatGroups } from './campaign.js'
 import { formationRoots, formationName, garrisonSite, detachGarrison, settle } from './state.js'
 import { formationActivity } from './base.js'
 import { hungerStatus } from './logistics.js'
 import { OCCUPIABLE_SITES, mapBase, mapLocation, mapRegion } from './world-map.js'
 import { regionOwner, survivingEnemyUnits } from './regions.js'
-import { MARCH_COLUMN_SPACING, MARCH_SPEED, RETREAT_PRIORITY, queueMarch, marchPositionAt, marchRouteFromPoint, marchTarget, nearestRoadEndpoints, routeLength } from './marching.js'
-import { raidMarches, raidColumnInterception, raidSite, returnRaidTroops, RAID_RESPONSE_WINDOW, RAID_TRAVEL_SECONDS, RAID_REPORT_LIMIT } from './raids.js'
+import { MARCH_COLUMN_SPACING, playerTravel, recordMarchFood, RETREAT_PRIORITY, queueMarch, marchPositionAt, marchRouteFromPoint, marchTarget, nearestRoadEndpoints, routeLength } from './marching.js'
+import {timeAt} from './march-time.js'
+import { planEnemyMarch, raidOrigins, raidMarches, raidColumnInterception, raidSite, returnRaidTroops, RAID_TRAVEL_SECONDS, RAID_REPORT_LIMIT } from './raids.js'
 import { weaponById } from './weapons.js'
+import { awardDefenseCaptureLoot } from './spoils.js'
 
 const dist=(a,b)=>Math.hypot(b.x-a.x,b.y-a.y)
 const sum=units=>units.reduce((n,u)=>n+u.troops,0)
-const speed=s=>MARCH_SPEED*hungerStatus(s).speedMultiplier
 const enemyOrders=s=>[...s.raidAlerts,s.enemyOccupation,s.enemyReinforcement].filter(Boolean)
 const live=new WeakMap()
 
@@ -110,6 +111,11 @@ function isolateColumn(s,alert,originId){
   alert.originId=alert.origins[0].originId;alert.roadColumn=true
   if(alert.origins.length===1)delete alert.origins
   const separate={id:++s.raidSerial,siteId:alert.siteId,responseSeconds:alert.responseSeconds,...column,roadColumn:true}
+  if(alert.march){
+    const offsets=Object.fromEntries(raidMarches({...alert,origins:[column,...raidOrigins(alert)]}).map(c=>[c.originId,c.travelled]))
+    planEnemyMarch(s,separate,alert.march.mode,offsets)
+    planEnemyMarch(s,alert,alert.march.mode,offsets)
+  }
   s.raidAlerts.push(separate)
   return separate
 }
@@ -132,16 +138,18 @@ function begin(s,hit){
   const enemy=isolateColumn(s,alert,originId)
   enemy.responseSeconds-=t
   enemy.encounterId=enemy.id
-  order.travelled=Math.min(routeLength(order.route),order.travelled+t*speed(s))
+  const movement=playerTravel(s,order,t)
+  order.travelled=movement.distance
+  recordMarchFood(s,order,movement.seconds)
   const info=encounterLocationInfo(point,enemy)
   const seed='raid:road:'+s.villageMapSeed+':'+enemy.id+':'+(info.near?.id??'plains')
   const e={id:enemy.id,x:point.x,y:point.y,place:info.place,roadPlace:info.roadPlace,
     envName:info.envName,mapLabel:info.mapLabel,direction,terrain:info.terrain,seed,
-    weather:pickBattleWeather(seed),originId,siteId:enemy.siteId,force:enemy.force,
+    originId,siteId:enemy.siteId,force:enemy.force,
     enemyOrders:[enemy.id],orders:[],column:[],support:[],startedBy:order.id}
   const first=bindOrder(e,order,index)
   const taggedEnemies=enemy.sentUnits.map(u=>({...u,sourceAlertId:enemy.id}))
-  const battle=new CampaignBattle(1,roster(s,[first]),taggedEnemies,s,seed,e.terrain,e.weather)
+  const battle=new CampaignBattle(1,roster(s,[first]),taggedEnemies,s,seed,e.terrain)
   battle.encounterId=e.id;battle.regionName=e.place
   battle.deployEncounter(direction)
   battle.enemyGrenades=Math.ceil(enemy.force/10);battle.enemyGrenadesSpent=0
@@ -153,7 +161,7 @@ function contacts(s,seconds,manualRaidId){
   const manualSiteId=s.raidAlerts.find(a=>a.id===manualRaidId)?.siteId
   const orders=s.marchingOrders.filter(o=>o.status==='moving'&&!o.encounterId&&!o.supportId)
   if(!orders.length)return []
-  const hits=[],v=speed(s)
+  const hits=[],plans=new Map(orders.map(o=>[o,playerTravel(s,o,seconds)]))
   for(const alert of enemyOrders(s)){
     if(alert.id===manualRaidId||alert.encounterId||!alert.sentUnits?.length)continue
     for(const col of raidMarches(alert)){
@@ -161,18 +169,22 @@ function contacts(s,seconds,manualRaidId){
       // 先经过的驻军检查点仍然有优先权。
       const checkpoint=alert!==s.enemyOccupation&&raidColumnInterception(s,{...alert,origins:null,originId},alert.responseSeconds-seconds,manualSiteId)
       const duration=checkpoint?alert.responseSeconds-checkpoint.responseSeconds:seconds
-      const length=routeLength(col.route),rate=length/RAID_TRAVEL_SECONDS
-      const enemy={route:col.route,travelled:(RAID_RESPONSE_WINDOW-alert.responseSeconds)*rate,speed:rate}
+      const enemySpans=col.plan?.spans??[{time:0,until:RAID_TRAVEL_SECONDS,speed:routeLength(col.route)/RAID_TRAVEL_SECONDS,from:0}]
       for(const order of orders){
         // 刚脱离战场的纵队仍与敌方标记重叠，不能被同一批残兵立即拉回原战斗。
         if(order.retreat&&order.escapedAlerts?.includes(alert.id))continue
-        const left=(routeLength(order.route)-order.travelled)/v
-        for(let index=0;index<order.unitIds.length;index++){
-          const player={route:order.route,travelled:order.travelled-index*MARCH_COLUMN_SPACING,speed:v}
-          const hit=roadContact(player,enemy,Math.min(duration,left))
-          if(!hit||checkpoint&&hit.t>=duration-1e-6)continue
-          if(dist(hit.point,col.route.at(-1))<20||dist(hit.point,order.route.at(-1))<20)continue
-          hits.push({...hit,order,alert,originId,index})
+        // 在路况或天气切换的位置分段，两方第一次同时到达同一地点才交战。
+        for(const ally of plans.get(order).spans)for(const foe of enemySpans){
+          const start=Math.max(ally.time,foe.time-col.elapsed),end=Math.min(duration,ally.until,foe.until-col.elapsed)
+          if(end<=start)continue
+          const enemy={route:col.route,travelled:foe.from+(col.elapsed+start-foe.time)*foe.speed,speed:foe.speed}
+          for(let index=0;index<order.unitIds.length;index++){
+            const player={route:order.route,travelled:ally.from+(start-ally.time)*ally.speed-index*MARCH_COLUMN_SPACING,speed:ally.speed}
+            const hit=roadContact(player,enemy,end-start)
+            if(!hit||checkpoint&&start+hit.t>=duration-1e-6)continue
+            if(dist(hit.point,col.route.at(-1))<20||dist(hit.point,order.route.at(-1))<20)continue
+            hits.push({...hit,t:start+hit.t,order,alert,originId,index})
+          }
         }
       }
     }
@@ -205,7 +217,7 @@ function snapshot(e,b){
 export function encounterBattle(s,e){
   if(live.has(e))return live.get(e)
   const snap=e.snapshot
-  const b=new CampaignBattle(1,[],[],s,e.seed,e.terrain,e.weather)
+  const b=new CampaignBattle(1,[],[],s,e.seed,e.terrain)
   b.encounterId=e.id;b.regionName=e.place;b.enemyTroops=e.force
   b.garrison=true;b.encounterDirection=e.direction
   for(const key of savedKeys)if(snap[key]!==undefined)b[key]=snap[key]&&typeof snap[key]==='object'?{...snap[key]}:snap[key]
@@ -241,7 +253,8 @@ export function normalizeEncounters(s,raw){
     e.support=e.support.filter(op=>{
       const order=s.marchingOrders.find(o=>o.id===op?.id&&!o.encounterId&&!o.supportId)
       if(!order||!Number.isFinite(op.distance)||op.distance>routeLength(order.route)+.01)return false
-      order.supportId=e.id;order.supportDistance=op.distance
+      order.mode=mode
+  order.supportId=e.id;order.supportDistance=op.distance
       return true
     })
     const boundIds=Array.isArray(item.enemyOrders)&&item.enemyOrders.length?item.enemyOrders:[alert.id]
@@ -288,6 +301,7 @@ export function encounterStrength(s,e){
 function guide(b){
   for(const u of b.units){
     if(u.hp<=0||b.mortarDeployed(u))continue
+    if(!b.allowAutoAdvance(u)){u.target={x:u.x,y:u.y};continue}
     const target=closest(u,b.enemies.filter(e=>e.hp>0))
     if(!target)continue
     const approach=dist(u,target)>b.attackRange(u)*.82||b.shotBlocked(u,target,'rifle')
@@ -302,7 +316,12 @@ function arrive(s,e,b,order,index=0){
 function moveColumn(s,e,b,dt){
   const ready=[]
   e.column=e.column.filter(c=>{
-    c.distance-=dt*speed(s)
+    const order=s.marchingOrders.find(o=>o.unitIds.includes(c.id))
+    if(!order)return false
+    const start=Math.max(0,order.travelled-c.distance)
+    const moved=playerTravel(s,{...order,travelled:start},dt,start+c.distance)
+    // 纵队尾部可能尚未离开出发点，按所在路段的速度补齐入场间隔。
+    c.distance-=moved.distance-start+Math.max(0,dt-moved.seconds)*(moved.spans.at(-1)?.speed||0)
     if(c.distance>0)return true
     ready.push(c.id);return false
   })
@@ -379,13 +398,13 @@ function aidRoute(s,e,order){
   const path=routeLength(options[0])<routeLength(options[1])?options[0]:options[1]
   return {route:path.concat([...path].reverse().slice(1),ahead.slice(1)),distance:routeLength(path)}
 }
-export function supportOptions(s,e){
+export function supportOptions(s,e,mode='quick'){
   const choices=[]
   for(const order of s.marchingOrders){
     if(order.status!=='moving'||order.encounterId||order.supportId||order.retreat)continue
     const units=roster(s,order.unitIds),path=aidRoute(s,e,order)
     choices.push({key:'order-'+order.id,order,path,name:units.map(u=>u.name).join('、'),troops:sum(units),
-      source:'行军中 · 前往'+marchTarget(order,s).name,seconds:Math.ceil((path.distance-(path.through?order.travelled:0))/speed(s))})
+      source:'行军中 · 前往'+marchTarget(order,s).name,distance:path.distance-(path.through?order.travelled:0),seconds:playerTravel(s,{...order,mode,route:path.route,travelled:path.through?order.travelled:0},Infinity,path.distance).seconds})
   }
   const routes=new Map()
   for(const unit of formationRoots(s)){
@@ -394,14 +413,14 @@ export function supportOptions(s,e){
     const site=mapLocation(origin,s)
     if(!routes.has(origin))routes.set(origin,marchRouteFromPoint(e,site).reverse())
     const route=routes.get(origin)
-    choices.push({key:'unit-'+unit.id,id:unit.id,origin,site,route,name:formationName(unit),troops:unit.troops,source:site.name,
-      seconds:Math.ceil(routeLength(route)/speed(s))})
+    choices.push({key:'unit-'+unit.id,id:unit.id,origin,site,route,name:formationName(unit),troops:unit.troops,source:site.name,distance:routeLength(route),
+      seconds:playerTravel(s,{route,unitIds:[unit.id],travelled:0,mode}).seconds})
   }
   return choices.sort((a,b)=>a.seconds-b.seconds)
 }
-export function sendSupport(s,e,key){
+export function sendSupport(s,e,key,mode='quick'){
   if(!s.encounters.includes(e))return false
-  const choice=supportOptions(s,e).find(c=>c.key===key)
+  const choice=supportOptions(s,e,mode).find(c=>c.key===key)
   if(!choice)return false
   let order=choice.order,path=choice.path
   if(!order){
@@ -420,11 +439,13 @@ export function sendSupport(s,e,key){
 
 function gatherSupport(s,e,seconds){
   const b=encounterBattle(s,e)
-  const remaining=speed(s)*seconds
   for(const order of s.marchingOrders){
     if(order.status!=='moving'||order.encounterId||order.supportId&&order.supportId!==e.id)continue
     const d=order.supportId?order.supportDistance:routePoint(order.route,e,order.travelled,18)
-    if(d==null||d>order.travelled+remaining)continue
+    if(d==null)continue
+    const movement=playerTravel(s,order,seconds,d)
+    if(d>movement.distance+1e-7)continue
+    recordMarchFood(s,order,movement.seconds)
     order.travelled=d
     e.support=e.support.filter(op=>op.id!==order.id)
     arrive(s,e,b,order)
@@ -436,12 +457,11 @@ function gatherEnemySupport(s,e,seconds,manualRaidId){
   for(const alert of [...enemyOrders(s)]){
     if(alert.id===manualRaidId||alert.encounterId||!alert.sentUnits?.length)continue
     for(const col of raidMarches(alert)){
-      const length=routeLength(col.route),rate=length/RAID_TRAVEL_SECONDS
-      const travelled=(RAID_RESPONSE_WINDOW-alert.responseSeconds)*rate
-      const d=routePoint(col.route,e,travelled,18)
-      if(d==null||d>travelled+rate*seconds)continue
+      const d=routePoint(col.route,e,col.travelled,18)
+      if(d==null)continue
+      const dt=col.plan?timeAt(col.plan,d)-col.elapsed:(d-col.travelled)*RAID_TRAVEL_SECONDS/routeLength(col.route)
+      if(dt<0||dt>seconds)continue
       const extra=isolateColumn(s,alert,col.originId)
-      const dt=(d-travelled)/rate
       extra.responseSeconds=Math.max(0,extra.responseSeconds-dt)
       extra.encounterId=e.id
       e.enemyOrders??=[e.id]
@@ -510,12 +530,14 @@ function resumeEnemy(s,e,b,enemyRetreat=false){
       removeEnemyOrder(s,alert)
       continue
     }
+    const position=raidMarches(alert)[0]?.travelled
     alert.force=sum(survivors);alert.sentUnits=survivors
+    if(alert.march&&position!=null&&alert.responseSeconds>0)planEnemyMarch(s,alert,alert.march.mode,{[alert.originId]:position})
     alert.roadColumn=true
     delete alert.origins
   }
 }
-export function finishEncounter(s,e,retreat=false,enemyRetreat=false){
+export function finishEncounter(s,e,retreat=false,enemyRetreat=false,mode='quick'){
   if(!s.encounters.includes(e))return null
   const b=encounterBattle(s,e)
   const haven=retreat?safeHaven(s,e):null
@@ -524,6 +546,14 @@ export function finishEncounter(s,e,retreat=false,enemyRetreat=false){
   b.done=true
   b.won=enemyRetreat||(!b.enemies.length&&!b.pending&&b.hp>0)
   const result=settle(s,b)
+  if(result&&result.win&&result.kills>0){
+    const loot=awardDefenseCaptureLoot(s,result.kills)
+    if(loot){
+      result.coins+=loot.coins
+      result.captureCoins=loot.coins
+      result.capturedFoods=loot.foods
+    }
+  }
   resumeEnemy(s,e,b,enemyRetreat)
   const alive=new Set(formationRoots(s).map(u=>u.id))
   for(const order of s.marchingOrders){
@@ -544,7 +574,7 @@ export function finishEncounter(s,e,retreat=false,enemyRetreat=false){
       const base=mapBase(s),home=haven.id==='base'||base.roadId===haven.id
       order.kind=home?'base':haven.villageId?'village':'region'
       order.targetId=home?'base':(haven.villageId??haven.id)
-      order.retreat=true;order.travelled=0
+      order.retreat=true;order.travelled=0;order.mode=mode
       order.escapedAlerts=[...(e.enemyOrders||[e.id])]
       order.route=marchRouteFromPoint(e,haven)
     }

@@ -3,7 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {freshSave,setFormation,normalizeSave} from '../js/state.js'
 import {MAP_BASE,MAP_SITES,MAP_REGIONS,MAP_CITIES,MAP_ROADS,MAP_REGION_ROADS,OCCUPIABLE_SITES,mapLocation,mapRegion} from '../js/world-map.js'
-import {startMarch,advanceMarches,marchPosition,marchRoute,routeLength,MARCH_COLUMN_SPACING,MARCH_SPEED} from '../js/marching.js'
+import {startMarch,advanceMarches,marchPosition,marchRoute,routeLength,MARCH_COLUMN_SPACING,playerTravel} from '../js/marching.js'
 import {stationTroops} from '../js/villages.js'
 import {occupyRegion,regionOwner,regionEnemyTroops,regionRecord} from '../js/regions.js'
 import {RAID_RESPONSE_WINDOW,RAID_TRAVEL_SECONDS,raidMarches,raidSite} from '../js/raids.js'
@@ -261,9 +261,9 @@ test('多支部队纵队按距离陆续参战，驻军与行军援军可增援�
   assert.equal(e.column[0].distance,MARCH_COLUMN_SPACING)
   assert.equal(e.column[1].distance,2*MARCH_COLUMN_SPACING)
   // 推进足够时间让后队陆续入场
-  stepEncounter(s,e,(MARCH_COLUMN_SPACING/MARCH_SPEED)+.15,true)
+  stepEncounter(s,e,playerTravel(s,{...order,travelled:Math.max(0,order.travelled-MARCH_COLUMN_SPACING)},Infinity,Math.max(order.travelled,MARCH_COLUMN_SPACING)).seconds+.15,true)
   assert.equal(b.units.length,2,'2 连抵达后自动加入战场')
-  stepEncounter(s,e,(MARCH_COLUMN_SPACING/MARCH_SPEED)+.15,true)
+  stepEncounter(s,e,playerTravel(s,{...order,travelled:Math.max(0,order.travelled-MARCH_COLUMN_SPACING)},Infinity,Math.max(order.travelled,MARCH_COLUMN_SPACING)).seconds+.15,true)
   assert.equal(b.units.length,3,'3 连随后抵达加入战场')
 
   // 从驻军调派 4 连增援，从另一行军调派 5 连增援

@@ -81,15 +81,20 @@ function clearSky(c,w,h,t,effects){
   }
   c.globalAlpha=1
 }
-function rain(c,w,h,t,effects){
-  wash(c,w,h,c.createLinearGradient?.(0,0,w*.15,h),[[0,'#233950ae'],[.5,'#25435d6e'],[1,'#10293d91']])
+const battleRain=[[182,520,14,1.15,'#c5def153'],[88,790,24,1.55,'#d8f2ff84'],[28,1040,36,2,'#d6edff72']]
+const mapRain=[[158,350,12,1,'#c1deff65'],[96,530,19,1.3,'#d5efff96'],[38,760,27,1.55,'#e0f4ff9c']]
+function rain(c,w,h,t,effects,dark){
+  if(!dark)wash(c,w,h,c.createLinearGradient?.(0,0,w*.15,h),[[0,'#233950ae'],[.5,'#25435d6e'],[1,'#10293d91']])
   drift(c,w,h,-t*44,.14,false,true)
-  if(!effects)return
+  if(effects)drawRain(c,w,h,t,battleRain,54)
+}
+function drawRain(c,w,h,t,layers,splashes){
   const wind=.36+.055*Math.sin(t*1.9)
   c.lineCap='round'
-  for(const [count,speed,len,weight,color] of [[182,520,14,1.15,'#c5def153'],[88,790,24,1.55,'#d8f2ff84'],[28,1040,36,2,'#d6edff72']]){
+  for(const [count,speed,len,weight,color] of layers){
     c.beginPath()
-    for(let i=1;i<=count;i++){
+    const drops=layers===mapRain?Math.round(count*w/1440):count
+    for(let i=1;i<=drops;i++){
       const travel=t*speed*(.86+random(i,len)*.28)
       const y=(random(i,speed)*(h+90)+travel)%(h+90)-45
       const x=w+60-(random(i,speed+1)*(w+120)+travel*.36)%(w+120)
@@ -99,19 +104,19 @@ function rain(c,w,h,t,effects){
     c.lineWidth=weight;c.strokeStyle=color;c.stroke()
   }
   // 地面水花逐渐散开，避免所有涟漪同时出现。
-  for(let i=0;i<54;i++){
+  for(let i=0;i<splashes;i++){
     const phase=t*1.55+random(i,27),age=phase%1,k=Math.floor(phase)
-    const x=w*random(i+87,k),y=h*random(i+287,k),r=1+age*10
+    const x=w*random(i+87,k),y=h*random(i+287,k),r=1+age*(layers===mapRain?6:10)
     c.globalAlpha=(1-age)*.72;c.strokeStyle='#bce8fa';c.lineWidth=1.2
     c.beginPath();c.ellipse(x,y,r,r*.36,0,.1,5.37);c.stroke()
     if(age<.36)line(c,x-2,y-3,x-4,y-6,'#daf8ff',1.8)
   }
   c.globalAlpha=1
 }
-function fog(c,w,h,t){
-  wash(c,w,h,c.createLinearGradient?.(0,0,0,h),[[0,'#c5dee586'],[.47,'#9baeb529'],[1,'#c2d8d97e']])
-  drift(c,w,h,t*19+270,.45)
-  drift(c,w,h,-t*9+35,.28,false,true)
+function fog(c,w,h,t,dark){
+  if(!dark)wash(c,w,h,c.createLinearGradient?.(0,0,0,h),[[0,'#c5dee586'],[.47,'#9baeb529'],[1,'#c2d8d97e']])
+  drift(c,w,h,t*19+270,dark?.32:.45)
+  drift(c,w,h,-t*9+35,dark?.19:.28,false,true)
 }
 function night(c,w,h,t){
   // 月光从右上方照入，保留暗部的道路轮廓。
@@ -205,12 +210,33 @@ export function battleAtmosphere(c,b,cam,view,effects){
   c.save()
   c.translate(cam.x-w/(2*cam.zoom),cam.y-h/(2*cam.zoom))
   c.scale(1/cam.zoom,1/cam.zoom)
-  if(id==='rain')rain(c,w,h,t,effects)
-  else if(id==='fog')fog(c,w,h,t)
-  else if(id==='night')night(c,w,h,t)
-  else clearSky(c,w,h,t,effects)
+  const sky=b.weather.skyId??id,dark=id==='night'
+  if(dark)night(c,w,h,t)
+  if(sky==='rain')rain(c,w,h,t,effects,dark)
+  else if(sky==='fog')fog(c,w,h,t,dark)
+  else if(!dark)clearSky(c,w,h,t,effects)
   c.restore()
   if(id==='night')nightLights(c,b,t,effects)
+  c.restore()
+}
+
+// 在地图视口坐标中绘制，缩放时雨滴大小不变。旗帜、部队和文字在此层之后绘制。
+export function mapAtmosphere(c,v,clock,time=0,effects=true){
+  const {w,h}=v,{hour,weather:{isNight,skyId}}=clock
+  c.save();c.translate(v.x,v.y)
+  if(isNight)wash(c,w,h,c.createLinearGradient?.(0,h,w,0),[[0,'#06102b9c'],[1,'#21487a54']])
+  else if(skyId==='clear'&&(hour<8||hour>=16)){
+    const start=hour<8?0:w
+    wash(c,w,h,c.createLinearGradient?.(start,0,w-start,h),[[0,'#ffbf6638'],[1,'#ef934400']])
+  }
+  if(skyId==='rain'){
+    wash(c,w,h,c.createLinearGradient?.(0,0,0,h),[[0,'#25456266'],[1,'#30567726']])
+    if(effects)drawRain(c,w,h,time,mapRain,26)
+  }
+  if(skyId==='fog'){
+    wash(c,w,h,c.createLinearGradient?.(0,0,0,h),[[0,'#b0c8cc55'],[.5,'#c3dbda11'],[1,'#c0d5d439']])
+    drift(c,w,h,time*3,.22)
+  }
   c.restore()
 }
 
@@ -220,30 +246,40 @@ const palettes={
   fog:['#253638','#68918c','#cef2e9'],
   night:['#192941','#546e9e','#c6d8ff']
 }
-export function weatherBadge(c,w){
+export function weatherBadge(c,w,clock=null,map=false,rate=''){
   const [bg,rim,ink]=palettes[w.id]
-  c.save();c.translate(1056,22)
-  box(c,0,0,178,72,bg,7,rim)
+  const symbol=w.skyId==='rain'||w.skyId==='fog'?w.skyId:w.id
+  const width=map?166:178,mid=clock?(map?54:45):24
+  c.save();c.translate(map?602:1056,map?14:clock?13:22)
+  box(c,0,0,width,map?76:clock?90:72,bg,7,rim)
+  if(clock)text(c,clock.time,rate?43:width/2,map?21:18,21,'#fff5e1',700,'center')
+  if(rate){
+    const accent=rate==='暂停'?'#ffca78':rate==='快速'?'#ffd978':ink
+    const tag=rate==='暂停'?'⏸ 暂停':rate==='快速'?'⏩ 快速':'▶ '+rate
+    box(c,81,7,79,28,'#091c1fe0',5,rim)
+    text(c,tag,113,21,14,accent,700,'center',54)
+    line(c,146,19,150,24,accent,2);line(c,150,24,154,19,accent,2)
+  }
   c.lineCap='round'
-  c.save();c.translate(59,24)
-  if(w.id==='clear'){
+  c.save();c.translate(clock?28:59,mid)
+  if(symbol==='clear'){
     circle(c,0,0,6,ink)
     for(let i=0;i<8;i++){c.rotate(tau/8);line(c,9,0,12,0,ink,2)}
-  }else if(w.id==='night'){
+  }else if(symbol==='night'){
     circle(c,-2,0,10,ink);circle(c,2,-3,9,bg)
     for(const [x,y,r] of [[6,0,3],[10,-7,1.6]]){
       line(c,x-r,y,x+r,y,ink,1.4);line(c,x,y-r,x,y+r,ink,1.4)
     }
   }else{
-    const y=w.id==='fog'?-6:-5
+    const y=symbol==='fog'?-6:-5
     circle(c,-7,y+2,5,ink);circle(c,-1,y,7,ink);circle(c,7,y+2,5,ink)
     box(c,-7,y+2,14,5,ink)
-    if(w.id==='fog'){
+    if(symbol==='fog'){
       line(c,-12,4,7,4,ink,2);line(c,-8,9,12,9,ink,2)
     }else for(const x of [-7,0,7])line(c,x,5,x-3,11,ink,2)
   }
   c.restore()
-  text(c,w.name,83,24,19,ink,700)
-  text(c,w.desc,89,52,14,'#e1e9df',500,'center',166)
+  text(c,w.name,clock?48:83,mid,clock?17:19,ink,700,'left',width-50)
+  if(!map)text(c,w.desc,89,clock?72:52,14,'#e1e9df',500,'center',166)
   c.restore()
 }

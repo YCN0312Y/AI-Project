@@ -59,13 +59,32 @@ test('分遣和归队继承投弹冷却；击溃最后目标后不继续消耗',
   b.enemies[0].hp=1;b.update(3)
   assert.equal(b.grenadesSpent,5);assert.equal(b.enemies.length,0)
 })
-test('驻地自动应敌使用同一仓库的手榴弹，无枪留守人员也能投掷',t=>{
+test('驻地选择主动近战时自动应敌使用同一仓库的手榴弹，无枪留守人员也能投掷',t=>{
   t.mock.method(Math,'random',()=>.5)
   const s=freshSave();s.baseVillageId=1;s.grenades=5
-  s.raidAlerts=[{id:1,force:3,siteId:1,responseSeconds:0}]
+  s.raidAlerts=[{id:1,force:3,siteId:1,responseSeconds:0,meleeOrder:'charge'}]
   const report=autoDefendRaid(s,1)
   assert.equal(report.outcome,'won');assert.equal(s.grenades,4)
 })
+test('防守时原地还击仅在贴身后出手，原地待命后可移动但不再近战，主动近战可以追敌',()=>{
+  for(const weapon of [null,'rifle']){
+    const b=grenadeBattle(10,1,weapon),u=b.units[0],enemy=b.enemies[0]
+    b.raidId=1;b.ammoStock.grenades=0;b.ammoStock.bullets=0
+    const x=u.x
+    b.update(.3);assert.equal(u.x,x);assert.equal(enemy.hp,100)
+    enemy.x=u.x+15;enemy.y=u.y
+    b.update(.3);assert(enemy.hp<100)
+    assert(b.setMeleeOrder('charge'))
+    enemy.x=u.x+300;b.update(.1);assert(u.x>x)
+    assert(b.setMeleeOrder('off'))
+    const stopped=u.x,hp=enemy.hp
+    enemy.x=u.x+10;enemy.y=u.y
+    b.update(1);assert.equal(enemy.hp,hp);assert.equal(u.x,stopped)
+    assert(b.moveSelected(stopped-120,u.y))
+    b.update(.1);assert(u.x<stopped)
+  }
+})
+
 test('有枪但关闭子弹开关并开启手榴弹时，部队会自动靠近并投掷手榴弹',()=>{
   const b=grenadeBattle(10,5,'rifle')
   b.ammoStock.bullets=100;b.toggleFire('bullets')
@@ -602,6 +621,35 @@ test('架炮分队不能召回，收炮后可归队。自动应敌先行进再�
   const automatic=new CampaignBattle(1,[unit],[{troops:1,weapon:'rifle'}],{mortarAmmo:100})
   resolveRaidAutomatically(automatic)
   assert(automatic.won);assert(automatic.units[0].x>340);assert(automatic.ammoStock.mortarAmmo<100)
+})
+
+test('战斗指令按页签切换，直接选择原地待命只影响选中部队，切页不改变指令',()=>{
+  const g=game(),b=g.battle=new CampaignBattle(1,roster(),null,g.save)
+  const labels=[]
+  g.ctx.fillText=value=>labels.push(value)
+  const draw=()=>{
+    g.buttons=[];labels.length=0;g.drawCampaignRoster()
+    assert.equal(g.buttons.filter(item=>item.id.startsWith('battle-tab-')).length,3)
+    assert.equal(g.buttons.filter(item=>item.id.startsWith('battle-unit-')).length,2)
+    const controls=g.buttons.filter(item=>item.x>=918)
+    for(const [i,a] of controls.entries())for(const other of controls.slice(i+1)){
+      assert(a.x+a.w<=other.x||other.x+other.w<=a.x||a.y+a.h<=other.y||other.y+other.h<=a.y,a.id+' / '+other.id)
+    }
+  }
+  b.selectUnit(1);draw()
+  assert(g.buttons.some(item=>item.id==='battle-stance-standard'))
+  assert(!g.buttons.some(item=>item.id==='battle-split'))
+  click(g,'battle-tab-melee');draw()
+  assert(labels.includes('原地待命'))
+  assert(!g.buttons.some(item=>item.id.startsWith('battle-stance-')))
+  click(g,'battle-melee-off');draw()
+  assert.equal(b.meleeOrder(b.units[0]),'off')
+  assert.equal(b.meleeOrder(b.units[1]),'charge')
+  click(g,'battle-tab-units');draw()
+  assert(!g.buttons.some(item=>item.id.startsWith('battle-melee-')))
+  assert(g.buttons.some(item=>item.id==='battle-recall'))
+  assert(g.buttons.some(item=>item.id==='battle-split'))
+  assert.equal(b.meleeOrder(b.units[0]),'off')
 })
 
 test('作战栏只显示三类弹药，库存变化和极度饥饿均保留数量',()=>{

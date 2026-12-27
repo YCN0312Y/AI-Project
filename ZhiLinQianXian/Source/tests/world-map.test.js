@@ -155,7 +155,7 @@ test('新档在地图上确认无敌军的外围村庄后，从该村发兵，�
     const candidate=REGION_VILLAGES.find(v=>v.regionId.startsWith('region-outer-')&&!regionEnemyTroops(g.save,v.regionId))
     assert(g.choosingBase);assert.equal(writes,1)
     assert.deepEqual(g.save.mapRegions,startingMap);assert.deepEqual(g.save.villagePopulation,startingPopulation)
-    g.tick(1000);g.tick(62000);assert.equal(g.save.mealElapsed,0)
+    g.tick(1000);g.tick(62000);assert.equal(g.save.worldSeconds,0)
     assert(!g.buttons.some(b=>['map-site-base','warehouse','map-base-confirm','map-region-'+enemy.regionId].includes(b.id)))
     assert.equal(chooseStartingBase(g.save,enemy.id),false)
     focusCamera(g.mapCamera,candidate);g.dirty=true;g.render()
@@ -431,6 +431,7 @@ test('新开局可从枣林村根据地派未编人员代耕，刷新和返程�
   assert.equal(formation(g.save).unassignedTroops,g.save.troops)
 
   assert(setFormation(g.save,'squad',10).ok)
+  g.save.cookedRice=100
   g.updateLogistics(300,()=>0);g.openMapField(field.id);modal(g)
   click(g,'farm-unit-1');modal(g);click(g,'farm-start')
   const loaded=normalizeSave(g.save)
@@ -482,7 +483,7 @@ test('根据地中心显示未派出兵力，派出、驻村分兵与撤回时�
   labels.length=0;g.open('base');modal(g);assert(labels.includes('根据地指挥中心 · 留守兵力 120 人'))
   assert(startMarch(g.save,'village',1,[1]).ok)
   assert.equal(baseForces(g.save).troops,20);assert.equal(baseForces(g.save).units.length,0)
-  advanceMarches(g.save,100);assert.equal(baseForces(g.save).troops,20)
+  advanceMarches(g.save,10000);assert.equal(baseForces(g.save).troops,20)
   const split=splitGarrisonUnit(g.save,1,'platoon',35).unit
   assert.equal(baseForces(g.save).troops,20)
   assert(stationTroops(g.save,2,[split.id]).ok);assert.equal(split.splitOrigin,undefined)
@@ -493,7 +494,7 @@ test('根据地中心显示未派出兵力，派出、驻村分兵与撤回时�
   labels.length=0;g.openWorldMap();draw(g);assert(labels.includes('根据地中心'));assert(labels.includes('兵力 120人'))
 })
 
-test('设置中点击暂停游戏后停止时间、音乐并锁定一切操作，只能点击继续游戏恢复',()=>{
+test('战术暂停停止时间和音乐，仍可操作地图并从时间菜单继续',()=>{
   const oldFrame=globalThis.requestAnimationFrame,oldWx=globalThis.wx
   let plays=0,pauses=0
   globalThis.requestAnimationFrame=()=>{}
@@ -505,16 +506,17 @@ test('设置中点击暂停游戏后停止时间、音乐并锁定一切操作�
     const playsBefore=plays
     g.open('settings');modal(g);click(g,'settings-tab-game');modal(g);click(g,'settings-pause')
     assert.equal(g.paused,true);assert.equal(g.modal,null);assert.equal(pauses,1)
-    g.render();assert.deepEqual(g.buttons.map(b=>b.id),['game-resume'])
+    g.render();assert(g.buttons.some(b=>b.id==='time-toggle'))
     const before=structuredClone(g.save),camBefore={...g.mapCamera}
     g.touch(touch(g,[200,300]));g.touchMove(touch(g,[400,400]));g.touchEnd(lift(g,400,400))
     g.mouseWheel({clientX:720,clientY:400,deltaY:-120,deltaMode:0})
-    assert.deepEqual(g.mapCamera,camBefore);assert.equal(g.modal,null)
+    assert.notDeepEqual(g.mapCamera,camBefore);assert.equal(g.modal,null)
     g.tick(6000);assert.deepEqual(g.save,before);assert.equal(plays,playsBefore)
-    const resume=g.buttons[0]
+    click(g,'time-toggle');g.render()
+    const resume=g.buttons.find(b=>b.id==='time-1')
     g.touch(touch(g,[resume.x+resume.w/2,resume.y+resume.h/2]))
     assert.equal(g.paused,false);assert(plays>playsBefore)
-    g.tick(17000);assert(g.save.mealElapsed>before.mealElapsed)
+    g.tick(16000);g.tick(17000);assert(g.save.worldSeconds>before.worldSeconds)
   }finally{
     if(oldFrame===undefined)delete globalThis.requestAnimationFrame;else globalThis.requestAnimationFrame=oldFrame
     if(oldWx===undefined)delete globalThis.wx;else globalThis.wx=oldWx

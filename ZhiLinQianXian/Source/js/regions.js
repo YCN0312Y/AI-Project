@@ -1,11 +1,13 @@
+import {normalizeGateDamage,recordGateDamage,gateRepairs,REPAIR_HP} from './city-gates.js'
 import {startingSquadTroops,buildEnemyUnitsByMix,rebalanceEnemyUnits,isEnemyFormationListValid} from './formation-types.js'
-import {OCCUPIABLE_SITES,mapRegion} from './world-map.js'
+import {OCCUPIABLE_SITES,CITY_GARRISON_RANGES,mapRegion} from './world-map.js'
 import {FORMATION_TYPES,baseGarrisonSiteId,detachGarrison,formationRoots,garrisonSite,isBaseGarrison,recallToStandby,stationAtBase,syncIdleBranches} from './state.js'
 import {formationActivity} from './base.js'
 import {campaignDeployment,shareCounts} from './campaign.js'
 import {weaponById} from './weapons.js'
 import {RECRUITMENT} from './logistics.js'
 import {villageUnits,villageLocalUnits,recallGarrison,evacuateVillage,armorySiteIds,destroyArmory} from './villages.js'
+import {awardRegionCaptureLoot} from './spoils.js'
 
 function initialEnemies(site,troops=site.enemyTroops){
   if(!troops)return []
@@ -31,8 +33,9 @@ export function generateStartingRegions(random){
       const site=sites[index]
       sites[index]=sites[i]
       if(site.type==='city'){
-        const kind=FORMATION_TYPES.find(kind=>kind.id===site.enemyType)
-        const min=Math.max(kind.min,Math.ceil(site.enemyTroops*.75)),max=Math.min(kind.max,Math.floor(site.enemyTroops*1.25))
+        const range=CITY_GARRISON_RANGES[site.size]
+        const min=Math.max(range.startMin,Math.ceil(site.enemyTroops*.85))
+        const max=Math.min(range.startMax,Math.floor(site.enemyTroops*1.15))
         mapRegions[site.id].enemies=initialEnemies(site,roll(min,max))
       }else{
         mapRegions[site.id].enemies=initialEnemies(site,startingSquadTroops(site.strategic?roll(12,96):roll(FORMATION_TYPES[0].min,30)))
@@ -87,6 +90,10 @@ export function normalizeRegions(s,raw){
   for(const site of OCCUPIABLE_SITES){
     const old=raw?.mapRegions?.[site.id],record=s.mapRegions[site.id]
     if(!old||typeof old!=='object')continue
+    if(site.type==='city'){
+      const damage=normalizeGateDamage(old.gateDamage)
+      if(damage)record.gateDamage=damage
+    }
     if(Array.isArray(old.enemies))record.enemies=normalizeEnemyUnits(old.enemies)
     if(record.enemies.length){
       const villageId=site.villageId
@@ -108,6 +115,31 @@ export function normalizeRegions(s,raw){
       if(plan)record.defensePlan=plan
     }
   }
+}
+export function repairCityGates(s,id,side='all'){
+  const record=regionRecord(s,id)
+  if(!record||mapRegion(id)?.type!=='city'||regionOwner(s,id)!=='player')return {ok:false,message:'只能修复我方控制的城池'}
+  const raid=s.raidAlerts.find(alert=>!alert.encounterId&&alert.siteId===id)
+  if(raid){
+    const fighting=!raid.originId||!Number.isFinite(raid.responseSeconds)||raid.responseSeconds<=45+1e-8
+    return {ok:false,message:fighting?'正在自动应战中，战后才能修复城门':'敌军来袭，请在战后修复城门'}
+  }
+  const gates=gateRepairs(record).filter(g=>g.cost&&(side==='all'||side===g.side))
+  const cost=gates.reduce((n,g)=>n+g.cost,0)
+  if(!cost)return {ok:false,message:'城门无需修复'}
+  const {ore,wood}=s.materials
+  const spent=Math.min(cost,ore,wood)
+  if(!spent||side==='all'&&spent<cost)return {ok:false,message:`木头和矿石各需 ${cost} 份`+(spent?'，可选择单扇城门分次修复':'，请先采集材料')}
+  const damage=record.gateDamage
+  let restored=0
+  for(const g of gates){
+    const points=Math.min(g.maxHp-g.hp,Math.min(g.cost,spent)*REPAIR_HP)
+    damage[g.side]=g.hp+points
+    restored+=points
+  }
+  s.materials.ore-=spent;s.materials.wood-=spent
+  record.gateDamage=normalizeGateDamage(damage)
+  return {ok:true,spent,restored,message:`${side==='all'?'城门':gates[0].name}恢复 ${restored} 点耐久 · 木头、矿石各消耗 ${spent} 份`}
 }
 export function regionDispatch(s,id,ids,fromGarrison=false){
   if(!mapRegion(id))return {ok:false,message:'请选择有效的地图地区'}
@@ -165,17 +197,23 @@ export function survivingEnemyUnits(battle){
   const raw=[...active.map(unit=>({name:unit.name,type:unit.type,weapon:unit.weapon,troops:Math.ceil(unit.hp)})),...(battle.regionEnemyQueue||[]).map(unit=>({...unit}))]
   return rebalanceEnemyUnits(raw)
 }
-export function resolveRegionBattle(s,battle){
+export function resolveRegionBattle(s,battle,random=Math.random){
   const record=regionRecord(s,battle.regionId)
   if(!record||battle.regionResolved)return null
   battle.regionResolved=true
+  recordGateDamage(record,battle.siege)
+  const openingEnemies=Math.max(Math.floor(battle.enemyTroops||0),record.enemies.reduce((sum,u)=>sum+u.troops,0))
   record.enemies=battle.won?[]:survivingEnemyUnits(battle)
+  let loot=null
   if(battle.won){
     const surviving=new Set(formationRoots(s).map(u=>u.id))
     const winners=battle.regionDeployedIds.filter(id=>surviving.has(id)),villageId=mapRegion(battle.regionId)?.villageId
     for(const uid of winners){const u=s.formations.find(x=>x.id===uid);if(u)delete u.splitOrigin}
     if(villageId)s.garrisons[villageId]=[...new Set([...(s.garrisons[villageId]||[]),...winners])];else record.garrisonIds=[...new Set([...record.garrisonIds,...winners])]
+    if(!battle.raidId&&!battle.encounterId&&openingEnemies>0){
+      loot=awardRegionCaptureLoot(s,openingEnemies,random)
+    }
   }
   syncIdleBranches(s)
-  return {regionId:battle.regionId,occupied:regionOwner(s,battle.regionId)==='player'}
+  return {regionId:battle.regionId,occupied:regionOwner(s,battle.regionId)==='player',...(loot?{loot}:{})}
 }

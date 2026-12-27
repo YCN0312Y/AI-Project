@@ -155,7 +155,7 @@ test('树林可从进行中的项目加派队伍，两种采集成果分别入�
 
 test('河流驻军后台捕鱼，鲜鱼刷新保留，可在后勤仓库查看并在灶房加工供餐',()=>{
   const g=Object.create(Game.prototype),labels=[]
-  let s=ready(2);s.cookedRice=0
+  let s=ready(2);s.materials.grass=100;s.cookedRice=0
   Object.assign(g,{save:s,scene:'lobby',modal:null,buttons:[],persist(){},notify(){}})
   g.ctx=new Proxy({createLinearGradient:()=>({addColorStop(){}}),fillText(value){labels.push(String(value))}},{get:(obj,key)=>obj[key]??(()=>{}),set:(obj,key,value)=>(obj[key]=value,true)})
   const draw=()=>{g.buttons=[];labels.length=0;g.drawModal();assert(g.buttons.every(b=>b.x+b.w<=1170&&b.y+b.h<=680))}

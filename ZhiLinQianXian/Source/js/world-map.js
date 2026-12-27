@@ -24,11 +24,18 @@ export const MAP_TERRAIN_STYLES={
   mountain:{color:'#a6b0ad',fill:'#272d2c'},river:{color:'#4da8c9',fill:'#18303b'},city:{color:'#e8b948',fill:'#362916'}
 }
 export const MAP_FLAG_COLORS={player:'#e65545',enemy:'#4c94e8'}
+// 城池规模固定，敌军驻军随城池规模严格递增：
+// 小城池 1–2 师（8,000–28,000）、中城池 1 军（15,000–35,000）、县（大城池）1–2 军（15,000–70,000）。
+export const CITY_GARRISON_RANGES={
+  small:{min:8000,max:28000,startMin:10000,startMax:22000},
+  medium:{min:15000,max:35000,startMin:24000,startMax:33000},
+  large:{min:15000,max:70000,startMin:38000,startMax:64000},
+}
 const originalCities=[
-  ['nw','北关城',-1150,-560,'regiment',1500],['ne','东宁城',4320,-380,'regiment',1800],
-  ['sw','西陵城',-880,2470,'brigade',4000],['se','南川城',4120,2600,'division',9000]
-].map(([key,name,x,y,enemyType,enemyTroops])=>({id:'region-city-'+key,name,x,y,type:'city',enemyType,enemyTroops,strategic:true,direction:({nw:'西北',ne:'东北',sw:'西南',se:'东南'})[key]}))
-const outerCities=OUTER_CITIES.map(([key,name,x,y,enemyType,enemyTroops])=>({id:'region-'+key,name,x,y,type:'city',enemyType,enemyTroops,strategic:true,direction:mapDirection(x,y)}))
+  ['nw','北关城',-1150,-560,'small','division',10000],['ne','东宁城',4320,-380,'small','division',12000],
+  ['sw','西陵城',-880,2470,'medium','army',25000],['se','南川县',4120,2600,'large','army',44000]
+].map(([key,name,x,y,size,enemyType,enemyTroops])=>({id:'region-city-'+key,name,x,y,type:'city',size,enemyType,enemyTroops,strategic:true,direction:({nw:'西北',ne:'东北',sw:'西南',se:'东南'})[key]}))
+const outerCities=OUTER_CITIES.map(([key,name,x,y,size,enemyType,enemyTroops])=>({id:'region-'+key,name,x,y,type:'city',size,enemyType,enemyTroops,strategic:true,direction:mapDirection(x,y)}))
 export const MAP_CITIES=[...originalCities,...outerCities]
 const makeRegion=([key,name,x,y,type,enemyTroops])=>({id:'region-'+key,name,x,y,type,enemyTroops:startingSquadTroops(enemyTroops),strategic:true,direction:mapDirection(x,y)})
 export const MAP_REGIONS=[...LAYOUT_REGIONS.map(makeRegion),...originalCities,...OUTER_REGIONS.map(makeRegion),...outerCities]

@@ -78,18 +78,20 @@ export function normalizeGathering(s,raw){
     }
   }
 }
-export function nextGatheringEvent(s){
+// 缺餐时仍可收集燃料，避免断炊后无法恢复供餐。
+export const gatheringAllowed=(material,canWork)=>canWork||material==='grass'
+export function nextGatheringEvent(s,canWork=true){
   let next=Infinity
   const fighting=new Set(activeFormationIds(s,'battle'))
-  for(const [,task] of gatheringEntries(s))if(!task.unitIds.some(id=>fighting.has(id))&&gatheringStock(s,task.material)<MATERIAL_LIMIT)next=Math.min(next,GATHER_INTERVAL-task.elapsed)
+  for(const [,task] of gatheringEntries(s))if(gatheringAllowed(task.material,canWork)&&!task.unitIds.some(id=>fighting.has(id))&&gatheringStock(s,task.material)<MATERIAL_LIMIT)next=Math.min(next,GATHER_INTERVAL-task.elapsed)
   return next
 }
 export function advanceGathering(s,seconds,canWork){
   const gathered=[]
-  if(!canWork||!Number.isFinite(seconds)||seconds<=0)return gathered
+  if(!Number.isFinite(seconds)||seconds<=0)return gathered
   const fighting=new Set(activeFormationIds(s,'battle'))
   for(const [,task] of gatheringEntries(s)){
-    if(task.unitIds.some(id=>fighting.has(id)))continue
+    if(!gatheringAllowed(task.material,canWork)||task.unitIds.some(id=>fighting.has(id)))continue
     const stock=stockStore(s,task.material),room=MATERIAL_LIMIT-stock[task.material]
     if(room<=0)continue
     task.elapsed+=seconds
