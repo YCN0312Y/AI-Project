@@ -25,3 +25,7 @@ KuoBianZhanZheng/dev/perf-results/
 
 # Local verification screenshots
 XiaoJiShi/verification/
+
+# Local-only XiaoJiShi developer payout console (never deploy to players)
+XiaoJiShi/Developer/
+XiaoJiShi/启动开发者后台.cmd

@@ -37,12 +37,6 @@
       this.persist();
       return true;
     }
-    setBalance(amount) {
-      if (!Number.isSafeInteger(amount) || amount<0) return false;
-      this.balance=amount;
-      this.persist();
-      return true;
-    }
     buy(stall, price, state) {
       if (this.stalls[stall]) return false;
       return this.debit(stall,price,state);

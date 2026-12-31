@@ -55,9 +55,6 @@
         <rect x="6" y="11" width="36" height="26" rx="4.5" fill="none" stroke-width="4.8" stroke-linejoin="round"/>
         <path d="M8 14l16 12 16-12" fill="none" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>
       </symbol>
-      <symbol id="dev-icon" viewBox="0 0 48 48">
-        <path d="M30.5 7.5a11 11 0 0 0-12.3 14.3L8.2 31.8a4.2 4.2 0 0 0 6 6l10-10a11 11 0 0 0 14.3-12.3l-5.6 5.6-5.2-1.4-1.4-5.2z" fill="none" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/>
-      </symbol>
       <symbol id="hoops" viewBox="0 0 76 72">
         <g fill="none" stroke-width="7">
           <ellipse cx="31" cy="35" rx="22" ry="28" transform="rotate(-26,31,35)" stroke="#e34729"/>
@@ -97,12 +94,11 @@
     <div id="marketPricePin" class="world-sign price-pin" aria-hidden="true" hidden><span><i>大鹅/<b>1</b>元</i><i>鹅王/<b>5</b>元</i></span></div>
     <div id="marketSpeech" role="status" aria-live="polite" aria-atomic="true" hidden></div>
 
-    <header class="market-title" id="marketTitle"><img src="Source/art/marketSign.png" alt="小集市" draggable="false"></header>
+    <header class="market-title"><img src="Source/art/marketSign.png" alt="小集市" draggable="false"></header>
     <div class="stats">
       <div class="score"><svg><use href="#coin"/></svg><span>余额</span><strong id="marketCoins">100</strong><span>元</span></div>
     </div>
     <nav>
-      <button class="round dev-btn" id="marketDev" aria-label="开发者模式" title="开发者模式" hidden><svg><use href="#dev-icon"/></svg></button>
       <button class="round mail-btn" id="marketMail" aria-label="小集市邮箱" title="邮箱"><svg><use href="#mail-icon"/></svg><span id="mailBadge" class="mail-badge" hidden>0</span></button>
       <button class="round" id="marketAudio" aria-label="关闭音效" title="音效"><svg><use href="#sound-on"/></svg></button>
       <button class="round" id="marketHelp" aria-label="集市说明" title="集市说明"><svg><use href="#help"/></svg></button>
@@ -310,7 +306,7 @@
     </dialog>
   </section>
 
-  <!-- 邮箱实时通知条 & 邮箱/开发者弹窗（全场景通用） -->
+  <!-- 邮箱实时通知条 & 玩家邮箱弹窗（纯玩家版，不含任何开发者功能） -->
   <button id="mailToast" class="mail-toast" type="button" role="status" aria-live="polite" hidden>
     <span class="toast-icon" aria-hidden="true"><svg><use href="#mail-icon"/></svg></span>
     <span id="mailToastText" class="toast-text"></span>
@@ -324,7 +320,7 @@
         <span id="mailSummary" class="mail-summary">暂无未领邮件</span>
       </div>
       <div class="redeem-bar">
-        <input id="giftInput" type="text" placeholder="粘贴发钱口令或链接（XJS-...）" autocomplete="off" spellcheck="false" aria-label="输入发钱口令或链接">
+        <input id="giftInput" type="text" placeholder="粘贴礼金口令或链接（XJS-...）" autocomplete="off" spellcheck="false" aria-label="输入礼金口令或链接">
         <button id="giftRedeem" type="button" class="mini-btn primary">兑领</button>
       </div>
       <div id="mailNotice" class="inline-notice" role="status" aria-live="polite" hidden></div>
@@ -334,99 +330,6 @@
       </div>
       <div id="mailList" class="mail-list" role="list"></div>
       <button id="mailPanelClose" class="action light" type="button">关闭邮箱</button>
-    </div>
-  </dialog>
-
-  <dialog id="devPanel" class="modal-wide" aria-labelledby="devHeading">
-    <div class="inner dev-inner">
-      <div class="modal-head">
-        <h2 id="devHeading">开发者模式</h2>
-        <span class="dev-tag">零后端 · 即时邮箱</span>
-      </div>
-
-      <form id="devAuthView" class="dev-auth">
-        <p class="dev-tip">请输入开发者口令解锁发钱后台（默认口令：<b>8888</b>）</p>
-        <div class="dev-auth-row">
-          <input id="devPassInput" type="password" inputmode="numeric" placeholder="输入口令" autocomplete="off" aria-label="开发者口令">
-          <button id="devUnlockBtn" type="submit" class="mini-btn primary">解锁</button>
-        </div>
-        <div id="devAuthErr" class="inline-notice err" role="alert" hidden></div>
-        <button id="devAuthClose" type="button" class="action light">取消</button>
-      </form>
-
-      <div id="devMainView" class="dev-main" hidden>
-        <div class="dev-status">
-          <span>当前余额：<b id="devCurCoins">100</b> 元</span>
-          <span>邮箱未领：<b id="devUnread">0</b> 封</span>
-          <button id="devLockBtn" type="button" class="mini-btn ghost">锁定退出</button>
-        </div>
-
-        <div class="dev-section">
-          <div class="dev-label">快捷发钱金额（元）</div>
-          <div id="devPresets" class="preset-row" role="group" aria-label="快捷金额">
-            <button type="button" class="preset-chip" data-amt="100">+100</button>
-            <button type="button" class="preset-chip" data-amt="500">+500</button>
-            <button type="button" class="preset-chip" data-amt="1000">+1000</button>
-            <button type="button" class="preset-chip" data-amt="5000">+5000</button>
-            <button type="button" class="preset-chip" data-amt="10000">+10000</button>
-          </div>
-          <div class="dev-grid">
-            <label class="dev-field">
-              <span>自定义金额（元）</span>
-              <input id="devAmount" type="number" min="1" max="99999999" step="1" value="500" inputmode="numeric">
-            </label>
-            <label class="dev-field">
-              <span>发件人</span>
-              <input id="devSender" type="text" maxlength="16" value="小集市开发者">
-            </label>
-          </div>
-          <label class="dev-field">
-            <span>邮件标题</span>
-            <input id="devTitle" type="text" maxlength="24" value="开发者福利发放">
-          </label>
-          <label class="dev-field">
-            <span>邮件留言</span>
-            <input id="devBody" type="text" maxlength="120" value="老板大气！送上集市零花钱，祝你玩得开心！">
-          </label>
-
-          <div class="dev-actions">
-            <button id="devSendLocal" type="button" class="action">立即发到本机邮箱</button>
-            <button id="devGenGift" type="button" class="action light">生成发钱口令 / 专属链接</button>
-          </div>
-        </div>
-
-        <div id="devNotice" class="inline-notice" role="status" aria-live="polite" hidden>
-          <span id="devNoticeText"></span>
-          <button id="devOpenMailQuick" type="button" class="mini-btn gold" hidden>去邮箱查看</button>
-        </div>
-
-        <div id="devGiftResult" class="gift-result" hidden>
-          <div class="gift-result-head">已生成一次性防重领发钱口令（发给朋友即可领取）</div>
-          <div class="gift-copy-row">
-            <input id="devGiftCodeOut" type="text" readonly aria-label="发钱口令">
-            <button id="devCopyCode" type="button" class="mini-btn primary">复制口令</button>
-          </div>
-          <div class="gift-copy-row">
-            <input id="devGiftLinkOut" type="text" readonly aria-label="专属发钱链接">
-            <button id="devCopyLink" type="button" class="mini-btn gold">复制链接</button>
-          </div>
-          <button id="devCopyShare" type="button" class="mini-btn ghost wide">一键复制带文案的发钱消息</button>
-        </div>
-
-        <div class="dev-tools">
-          <div class="dev-tool-row">
-            <input id="devSetBalInput" type="number" min="0" max="99999999" step="1" placeholder="直接改余额" aria-label="直接设置余额">
-            <button id="devSetBalBtn" type="button" class="mini-btn ghost">设余额</button>
-            <button id="devResetBalBtn" type="button" class="mini-btn ghost">重置100元</button>
-          </div>
-          <label class="dev-remember">
-            <input id="devRemember" type="checkbox" checked>
-            <span>在集市右上角常驻开发者按钮（本机记住）</span>
-          </label>
-        </div>
-
-        <button id="devPanelClose" class="action light" type="button">关闭</button>
-      </div>
     </div>
   </dialog>
 

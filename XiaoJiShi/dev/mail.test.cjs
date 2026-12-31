@@ -1,14 +1,31 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { Wallet } = require('../Source/js/wallet.js');
-const {
-  Mailbox,
-  DEV_PASSCODE,
-  encodeGiftCode,
-  decodeGiftCode,
-  extractGiftCode,
-  verifyPasscode
-} = require('../Source/js/mail.js');
+const mailApi = require('../Source/js/mail.js');
+const { Mailbox, MAIL_KEY, decodeGiftCode, extractGiftCode } = mailApi;
+
+// Test-only gift encoder matching the local Developer tool format (not exposed in player Source/)
+function testEncodeGift({ id, amount, title = '测试礼金', body = '测试留言', sender = '小集市开发者', ts = 1798735000 }) {
+  const payload = { i: id, a: amount, t: title, b: body, s: sender, ts };
+  const encoded = Buffer.from(JSON.stringify(payload), 'utf8')
+    .toString('base64')
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/g, '');
+  let h1 = 0x811c9dc5;
+  let h2 = 0x9e3779b9;
+  const text = 'XiaoJiShi.MailGift.v1#2027|' + encoded;
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    h1 ^= c;
+    h1 = Math.imul(h1, 0x01000193) >>> 0;
+    h2 ^= (c + i * 31) & 0xff;
+    h2 = Math.imul(h2, 0x85ebca6b) >>> 0;
+    h2 = ((h2 << 13) | (h2 >>> 19)) >>> 0;
+  }
+  const sig = ((h1 ^ h2) >>> 0).toString(16).padStart(8, '0');
+  return 'XJS-' + encoded + '.' + sig;
+}
 
 function memStorage() {
   const map = new Map();
@@ -19,7 +36,15 @@ function memStorage() {
   };
 }
 
-test('wallet credit, setBalance, and reload preserve active stall saves', () => {
+test('player modules do not expose any developer mode, passcode, minting, or arbitrary balance API', () => {
+  assert.equal(mailApi.DEV_PASSCODE, undefined);
+  assert.equal(mailApi.verifyPasscode, undefined);
+  assert.equal(mailApi.encodeGiftCode, undefined);
+  assert.equal(Mailbox.prototype.sendMail, undefined);
+  assert.equal(Wallet.prototype.setBalance, undefined);
+});
+
+test('wallet credit and reload preserve active stall saves', () => {
   const store = memStorage();
   const w = new Wallet(store);
   assert.equal(w.balance, 100);
@@ -35,131 +60,97 @@ test('wallet credit, setBalance, and reload preserve active stall saves', () => 
 
   const w2 = new Wallet(store);
   assert.equal(w2.balance, 580);
-  assert.equal(w2.setBalance(999), true);
-  assert.equal(w2.setBalance(-1), false);
+  assert(w2.credit(120));
   assert.equal(w.reload(), true);
-  assert.equal(w.balance, 999);
+  assert.equal(w.balance, 700);
   assert.deepEqual(w.stalls.goose, { total: 20, remaining: 15, score: 0 });
 });
 
-test('mailbox send, single claim, claimAll, clearClaimed, and anti-double-claim', () => {
-  const store = memStorage();
-  const wallet = new Wallet(store);
-  let now = 1798735000000;
-  const box = new Mailbox(store, () => (now += 1000), () => 0.25);
-
-  assert.equal(box.unreadCount, 0);
-  assert.equal(box.sendMail({ amount: 0 }).ok, false);
-  assert.equal(box.sendMail({ amount: -10 }).ok, false);
-
-  const r1 = box.sendMail({ amount: 300, title: '春节红包', body: '祝发财！', sender: '大老板' });
-  assert.equal(r1.ok, true);
-  assert.equal(box.unreadCount, 1);
-  assert.equal(box.unclaimedAmount, 300);
-
-  const r2 = box.sendMail({ amount: 700, title: '测试补贴' });
-  assert.equal(r2.ok, true);
-  assert.equal(box.unreadCount, 2);
-  assert.equal(box.unclaimedAmount, 1000);
-
-  // Claim single mail
-  const c1 = box.claim(r1.mail.id, wallet);
-  assert.equal(c1.ok, true);
-  assert.equal(c1.amount, 300);
-  assert.equal(wallet.balance, 400);
-  assert.equal(box.unreadCount, 1);
-
-  // Double-claim blocked
-  const c1Again = box.claim(r1.mail.id, wallet);
-  assert.equal(c1Again.ok, false);
-  assert.equal(wallet.balance, 400);
-
-  // Send one more and claimAll
-  box.sendMail({ amount: 150, title: '彩蛋' });
-  const cAll = box.claimAll(wallet);
-  assert.equal(cAll.ok, true);
-  assert.equal(cAll.count, 2);
-  assert.equal(cAll.totalAmount, 850);
-  assert.equal(wallet.balance, 1250);
-  assert.equal(box.unreadCount, 0);
-
-  // Clear claimed leaves unclaimed intact
-  box.sendMail({ amount: 50, title: '留存未领' });
-  const removed = box.clearClaimed();
-  assert.equal(removed, 3);
-  assert.equal(box.mails.length, 1);
-  assert.equal(box.mails[0].claimed, false);
-  assert.equal(box.mails[0].amount, 50);
-});
-
-test('gift code encoding, extraction from URL/chat text, tamper detection, and one-time redeem', () => {
-  const code = encodeGiftCode({
-    id: 'g_test_001',
+test('gift code extraction, verification, tamper rejection, one-time redeem, claim, claimAll, and clearClaimed', () => {
+  const c1 = testEncodeGift({
+    id: 'g_pure_001',
     amount: 2000,
     title: '老板发大钱',
     body: '去刮200元大彩票吧！',
-    sender: '集市总管'
-  }, 1798735000000);
-  assert(code && code.startsWith('XJS-'));
+    sender: '小集市开发者'
+  });
+  const c2 = testEncodeGift({ id: 'g_pure_002', amount: 300, title: '春节红包' });
+  const c3 = testEncodeGift({ id: 'g_pure_003', amount: 150, title: '彩蛋' });
 
-  // Extract from plain code, query URL, percent-encoded URL, and chat message
-  assert.equal(extractGiftCode(code), code);
-  assert.equal(extractGiftCode('https://ycn0312y.github.io/AI-Project/XiaoJiShi/?gift=' + encodeURIComponent(code)), code);
-  assert.equal(extractGiftCode('快领钱啦：' + code + ' 哈哈'), code);
+  // Extract from plain code, query URL, percent-encoded URL, and chat text
+  assert.equal(extractGiftCode(c1), c1);
+  assert.equal(extractGiftCode('https://ycn0312y.github.io/AI-Project/XiaoJiShi/?gift=' + encodeURIComponent(c1)), c1);
+  assert.equal(extractGiftCode('【小集市发钱啦】快领：' + c1 + ' 哈哈'), c1);
 
-  const decoded = decodeGiftCode(code);
+  const decoded = decodeGiftCode(c1);
   assert.equal(decoded.ok, true);
-  assert.equal(decoded.gift.id, 'g_test_001');
   assert.equal(decoded.gift.amount, 2000);
   assert.equal(decoded.gift.title, '老板发大钱');
   assert.equal(decoded.gift.body, '去刮200元大彩票吧！');
-  assert.equal(decoded.gift.sender, '集市总管');
 
-  // Tampering with payload or signature fails verification
-  const dot = code.lastIndexOf('.');
-  const badSig = code.slice(0, dot + 1) + (code.endsWith('0') ? '1' : '0') + code.slice(dot + 2);
+  // Tamper check
+  const dot = c1.lastIndexOf('.');
+  const badSig = c1.slice(0, dot + 1) + (c1.endsWith('0') ? '1' : '0') + c1.slice(dot + 2);
   assert.equal(decodeGiftCode(badSig).ok, false);
   assert.equal(decodeGiftCode(badSig).reason, 'signature');
 
-  const tamperedBody = 'XJS-' + (code[4] === 'A' ? 'B' : 'A') + code.slice(5);
-  assert.equal(decodeGiftCode(tamperedBody).ok, false);
-
-  // Redeem once -> arrives in mailbox -> claim -> clear -> re-redeem still blocked!
   const store = memStorage();
   const wallet = new Wallet(store);
-  const box = new Mailbox(store);
+  let now = 1798735000000;
+  const box = new Mailbox(store, () => (now += 1000));
 
-  const rd1 = box.redeemCode('发给你链接 https://example.com/?gift=' + encodeURIComponent(code));
-  assert.equal(rd1.ok, true);
-  assert.equal(rd1.mail.amount, 2000);
-  assert.equal(rd1.mail.source, 'gift');
+  const r1 = box.redeemCode('https://example.com/?gift=' + encodeURIComponent(c1));
+  assert.equal(r1.ok, true);
+  assert.equal(box.unreadCount, 1);
+  assert.equal(box.unclaimedAmount, 2000);
 
-  const cl = box.claim(rd1.mail.id, wallet);
-  assert.equal(cl.ok, true);
+  // Claim single mail
+  const cl1 = box.claim(r1.mail.id, wallet);
+  assert.equal(cl1.ok, true);
   assert.equal(wallet.balance, 2100);
-  box.clearClaimed();
-  assert.equal(box.mails.length, 0);
+  assert.equal(box.claim(r1.mail.id, wallet).ok, false);
 
-  const rd2 = box.redeemCode(code);
-  assert.equal(rd2.ok, false);
-  assert.equal(rd2.reason, 'duplicate');
+  // Redeem two more and claimAll
+  assert.equal(box.redeemCode(c2).ok, true);
+  assert.equal(box.redeemCode(c3).ok, true);
+  const clAll = box.claimAll(wallet);
+  assert.equal(clAll.ok, true);
+  assert.equal(clAll.count, 2);
+  assert.equal(clAll.totalAmount, 450);
+  assert.equal(wallet.balance, 2550);
+
+  // Clear claimed, then ensure c1 STILL cannot be redeemed again!
+  assert.equal(box.clearClaimed(), 3);
+  assert.equal(box.mails.length, 0);
+  const dup = box.redeemCode(c1);
+  assert.equal(dup.ok, false);
+  assert.equal(dup.reason, 'duplicate');
 });
 
-test('cross-tab reload detects newly arrived mails and passcode check works', () => {
+test('cross-tab reload detects newly delivered mails from local developer console', () => {
   const store = memStorage();
-  const tabA = new Mailbox(store, () => 1000, () => 0.11);
-  const tabB = new Mailbox(store, () => 2000, () => 0.22);
+  const box = new Mailbox(store);
+  assert.equal(box.unreadCount, 0);
 
-  tabA.sendMail({ amount: 666, title: '跨标签秒到' });
-  const incoming = tabB.reload();
+  // Simulate local Developer console writing a mail into shared same-origin localStorage
+  store.setItem(MAIL_KEY, JSON.stringify({
+    mails: [{
+      id: 'm_direct_1',
+      title: '本机直发测试',
+      sender: '小集市开发者',
+      body: '实时到账！',
+      amount: 888,
+      createdAt: 1798735000000,
+      claimed: false,
+      claimedAt: null,
+      source: 'mail'
+    }],
+    redeemedIds: []
+  }));
+
+  const incoming = box.reload();
   assert.equal(incoming.length, 1);
-  assert.equal(incoming[0].amount, 666);
-  assert.equal(tabB.unreadCount, 1);
-
-  // Second reload with no changes yields 0 newly arrived mails
-  assert.equal(tabB.reload().length, 0);
-
-  assert.equal(verifyPasscode(DEV_PASSCODE), true);
-  assert.equal(verifyPasscode(' ' + DEV_PASSCODE + ' '), true);
-  assert.equal(verifyPasscode('0000'), false);
+  assert.equal(incoming[0].amount, 888);
+  assert.equal(box.unreadCount, 1);
+  assert.equal(box.reload().length, 0);
 });

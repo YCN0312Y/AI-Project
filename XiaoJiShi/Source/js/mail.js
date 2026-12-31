@@ -1,17 +1,17 @@
-// Pure mailbox & developer gift-code engine for XiaoJiShi (works offline & online).
+// Player-only mailbox & gift-code redemption engine for XiaoJiShi.
+// Contains no developer mode or gift-code minting UI/API.
 (function (root) {
   'use strict';
 
   const MAIL_KEY = 'xiaojishi.mail.v1';
-  const DEV_PASSCODE = '8888';
   const MAX_AMOUNT = 99999999;
   const MAX_MAILS = 60;
   const MAX_REDEEMED = 400;
   const CODE_PREFIX = 'XJS-';
   const SIG_SALT = 'XiaoJiShi.MailGift.v1#2027';
-  const DEFAULT_SENDER = '小集市开发者';
-  const DEFAULT_TITLE = '开发者福利发放';
-  const DEFAULT_BODY = '老板大气！送上集市零花钱，祝你玩得开心！';
+  const DEFAULT_SENDER = '小集市';
+  const DEFAULT_TITLE = '集市礼金邮件';
+  const DEFAULT_BODY = '送上集市零花钱，祝你玩得开心！';
 
   function cleanText(raw, fallback, maxLen) {
     const s = String(raw ?? '').replace(/\s+/g, ' ').trim();
@@ -21,23 +21,6 @@
 
   function validAmount(v) {
     return Number.isSafeInteger(v) && v >= 1 && v <= MAX_AMOUNT;
-  }
-
-  function utf8ToBase64Url(str) {
-    let bytes;
-    if (typeof TextEncoder !== 'undefined') {
-      bytes = new TextEncoder().encode(str);
-    } else if (typeof Buffer !== 'undefined') {
-      bytes = Uint8Array.from(Buffer.from(str, 'utf8'));
-    } else {
-      throw new Error('UTF-8 encoder unavailable');
-    }
-    let bin = '';
-    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-    const b64 = typeof btoa === 'function'
-      ? btoa(bin)
-      : Buffer.from(bytes).toString('base64');
-    return b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
   }
 
   function base64UrlToUtf8(b64url) {
@@ -62,8 +45,7 @@
     }
   }
 
-  // Deterministic 64-bit-ish dual FNV-1a signature to catch typos or manual edits.
-  function signPayload(encoded) {
+  function verifySignature(encoded, sig) {
     let h1 = 0x811c9dc5;
     let h2 = 0x9e3779b9;
     const text = SIG_SALT + '|' + encoded;
@@ -75,37 +57,15 @@
       h2 = Math.imul(h2, 0x85ebca6b) >>> 0;
       h2 = ((h2 << 13) | (h2 >>> 19)) >>> 0;
     }
-    return ((h1 ^ h2) >>> 0).toString(16).padStart(8, '0');
-  }
-
-  function makeId(prefix = 'm', now = Date.now(), rand = Math.random) {
-    const t = Math.max(0, Math.floor(now)).toString(36);
-    const r = Math.floor(rand() * 1679616).toString(36).padStart(4, '0');
-    return prefix + '_' + t + '_' + r;
-  }
-
-  function encodeGiftCode(opts, now = Date.now(), rand = Math.random) {
-    const amount = Number(opts?.amount);
-    if (!validAmount(amount)) return null;
-    const payload = {
-      i: cleanText(opts?.id, makeId('g', now, rand), 36),
-      a: amount,
-      t: cleanText(opts?.title, DEFAULT_TITLE, 24),
-      b: cleanText(opts?.body, DEFAULT_BODY, 120),
-      s: cleanText(opts?.sender, DEFAULT_SENDER, 16),
-      ts: Math.floor(now / 1000)
-    };
-    const encoded = utf8ToBase64Url(JSON.stringify(payload));
-    return CODE_PREFIX + encoded + '.' + signPayload(encoded);
+    const expected = ((h1 ^ h2) >>> 0).toString(16).padStart(8, '0');
+    return expected === String(sig ?? '').toLowerCase();
   }
 
   function extractGiftCode(raw) {
     const text = String(raw ?? '').trim();
     if (!text) return null;
-    // Direct token or embedded inside shared chat text / URL query / hash
     const direct = text.match(/XJS-[A-Za-z0-9_-]+\.[0-9a-fA-F]{8}/);
     if (direct) return direct[0];
-    // Handle percent-encoded URLs like ?gift=XJS-...
     try {
       const decoded = decodeURIComponent(text);
       const match = decoded.match(/XJS-[A-Za-z0-9_-]+\.[0-9a-fA-F]{8}/);
@@ -116,13 +76,13 @@
 
   function decodeGiftCode(raw) {
     const token = extractGiftCode(raw);
-    if (!token) return { ok: false, reason: 'format', error: '口令格式不对，请粘贴完整的 XJS- 开头口令或发钱链接' };
+    if (!token) return { ok: false, reason: 'format', error: '口令格式不对，请粘贴完整的 XJS- 开头口令或链接' };
     const body = token.slice(CODE_PREFIX.length);
     const dot = body.lastIndexOf('.');
     if (dot <= 0) return { ok: false, reason: 'format', error: '口令格式无效' };
     const encoded = body.slice(0, dot);
-    const sig = body.slice(dot + 1).toLowerCase();
-    if (signPayload(encoded) !== sig) {
+    const sig = body.slice(dot + 1);
+    if (!verifySignature(encoded, sig)) {
       return { ok: false, reason: 'signature', error: '口令校验未通过，请确认没有漏字或被修改' };
     }
     const json = base64UrlToUtf8(encoded);
@@ -148,10 +108,6 @@
     };
   }
 
-  function verifyPasscode(input) {
-    return String(input ?? '').trim() === DEV_PASSCODE;
-  }
-
   function normalizeMail(m) {
     if (!m || typeof m !== 'object') return null;
     const id = cleanText(m.id, '', 48);
@@ -166,15 +122,14 @@
       createdAt: Number.isFinite(m.createdAt) ? m.createdAt : Date.now(),
       claimed: Boolean(m.claimed),
       claimedAt: m.claimed && Number.isFinite(m.claimedAt) ? m.claimedAt : null,
-      source: m.source === 'gift' ? 'gift' : 'dev'
+      source: m.source === 'gift' ? 'gift' : 'mail'
     };
   }
 
   class Mailbox {
-    constructor(storage, clock = () => Date.now(), rand = Math.random) {
+    constructor(storage, clock = () => Date.now()) {
       this.storage = storage;
       this.clock = clock;
-      this.rand = rand;
       this.mails = [];
       this.redeemedIds = [];
       this.reload();
@@ -203,7 +158,7 @@
               .slice(-MAX_REDEEMED);
           }
         }
-      } catch { /* Private browsing / invalid storage falls back to in-memory state. */ }
+      } catch { /* Private browsing falls back cleanly. */ }
       this.mails = loadedMails;
       this.redeemedIds = loadedRedeemed;
       return this.mails.filter(m => !prevIds.has(m.id) && !m.claimed);
@@ -236,36 +191,9 @@
         for (let i = this.mails.length - 1; i >= 0; i--) {
           if (this.mails[i].claimed) { dropIdx = i; break; }
         }
-        if (dropIdx < 0) break; // Never drop unclaimed money!
+        if (dropIdx < 0) break;
         this.mails.splice(dropIdx, 1);
       }
-    }
-
-    sendMail(opts) {
-      const amount = Number(opts?.amount);
-      if (!validAmount(amount)) {
-        return { ok: false, reason: 'amount', error: '请输入 1 到 ' + MAX_AMOUNT + ' 之间的整数金额' };
-      }
-      const now = this.clock();
-      const id = cleanText(opts?.id, makeId('m', now, this.rand), 48);
-      if (this.mails.some(m => m.id === id)) {
-        return { ok: false, reason: 'duplicate', error: '这封邮件已经在邮箱里啦' };
-      }
-      const mail = {
-        id,
-        title: cleanText(opts?.title, DEFAULT_TITLE, 24),
-        sender: cleanText(opts?.sender, DEFAULT_SENDER, 16),
-        body: cleanText(opts?.body, DEFAULT_BODY, 120),
-        amount,
-        createdAt: Number.isFinite(opts?.createdAt) ? opts.createdAt : now,
-        claimed: false,
-        claimedAt: null,
-        source: opts?.source === 'gift' ? 'gift' : 'dev'
-      };
-      this.mails.unshift(mail);
-      this.pruneHistory();
-      this.persist();
-      return { ok: true, mail };
     }
 
     redeemCode(rawInput) {
@@ -273,24 +201,27 @@
       if (!parsed.ok) return parsed;
       const { gift } = parsed;
       if (this.redeemedIds.includes(gift.id) || this.mails.some(m => m.id === gift.id)) {
-        return { ok: false, reason: 'duplicate', error: '这个发钱口令已经领过啦，不能重复领取哦' };
+        return { ok: false, reason: 'duplicate', error: '这个礼金口令已经领过啦，不能重复领取哦' };
       }
-      const sent = this.sendMail({
+      const mail = {
         id: gift.id,
-        amount: gift.amount,
         title: gift.title,
-        body: gift.body,
         sender: gift.sender,
+        body: gift.body,
+        amount: gift.amount,
         createdAt: this.clock(),
+        claimed: false,
+        claimedAt: null,
         source: 'gift'
-      });
-      if (!sent.ok) return sent;
+      };
+      this.mails.unshift(mail);
       this.redeemedIds.push(gift.id);
       if (this.redeemedIds.length > MAX_REDEEMED) {
         this.redeemedIds = this.redeemedIds.slice(-MAX_REDEEMED);
       }
+      this.pruneHistory();
       this.persist();
-      return { ok: true, mail: sent.mail };
+      return { ok: true, mail };
     }
 
     claim(mailId, wallet) {
@@ -334,15 +265,9 @@
   const api = {
     Mailbox,
     MAIL_KEY,
-    DEV_PASSCODE,
     MAX_AMOUNT,
-    DEFAULT_SENDER,
-    DEFAULT_TITLE,
-    DEFAULT_BODY,
-    encodeGiftCode,
     decodeGiftCode,
-    extractGiftCode,
-    verifyPasscode
+    extractGiftCode
   };
 
   if (typeof module !== 'undefined') module.exports = api;

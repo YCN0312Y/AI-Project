@@ -27,7 +27,7 @@
   window.initClawStall?.(app);
 
   function anyDialogOpen() {
-    return Boolean(marketPanel.open || el('mailPanel')?.open || el('devPanel')?.open);
+    return Boolean(marketPanel.open || el('mailPanel')?.open);
   }
 
   const world = new Market.MarketWorld();
@@ -417,7 +417,7 @@
   }
 
   window.MarketLive = { world, stage, enterStall, showMarket };
-  window.initMailAndDev?.(app, {
+  window.initPlayerMailbox?.(app, {
     clearInputs,
     focusMarket: () => { if (active) canvas.focus({ preventScroll: true }); }
   });
