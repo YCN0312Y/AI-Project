@@ -24,8 +24,8 @@
       machine.reset(saved);
     }
 
-    const gl = new T.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power' });
-    gl.setClearColor(0x000000, 0);
+    // Lazy-init Claw Machine WebGL context on first open (saves startup VRAM & shader compile!)
+    let gl = null;
     const scene = new T.Scene();
     const TILT = 0.44, SIN = Math.sin(TILT), COS = Math.cos(TILT);
     const camera = new T.OrthographicCamera(-3.5, 3.5, 2.5, -2.5, 0.2, 80);
@@ -34,104 +34,107 @@
 
     const box = MarketToy.boxGeo;
     const { sculpt } = Toy;
+    let gantryBeam, trolley, cable, clawHead, prongs = [], guideRing, guideMat;
+    const plushMeshes = new Map();
+    const plushGroup = new T.Group();
 
-    // 1. Pastel Teal & Sakura-Pink 3D Arcade Claw Cabinet Interior!
-    const cabinet = sculpt('clawCabinetInterior', (o, p) => {
-      // Warm cream plush floor + pastel striped back wall + side pillars
-      p(box(4.45, 0.16, 3.15), '#fff5dc', 0, -0.08, 0, 1, 1, 1, 0, 0, 0, 0.08);
-      p(box(4.55, 3.45, 0.16), '#ffeef5', 0, 1.68, -1.62, 1, 1, 1, 0, 0, 0, 0.06);
-      // Decorative pastel polka/star dots on back interior panel
-      for (let i = -3; i <= 3; i++) {
-        o(i % 2 ? '#a2ece4' : '#ffbed2', i * 0.56, 2.15 + (i % 2) * 0.22, -1.52, 0.16, 0.16, 0.04, 0, 0, 0, 0.18);
-        o(i % 2 ? '#ffe078' : '#b7e6ff', i * 0.52, 1.25 - (i % 2) * 0.18, -1.52, 0.13, 0.13, 0.04, 0, 0, 0, 0.18);
-      }
-      // Left & right pastel teal/pink cabinet walls & glowing front columns
-      p(box(0.24, 3.45, 3.15), '#55d2c7', -2.26, 1.68, 0, 1, 1, 1, 0, 0, 0, 0.24);
-      p(box(0.24, 3.45, 3.15), '#ff92b4', 2.26, 1.68, 0, 1, 1, 1, 0, 0, 0, 0.24);
-      // Overhead pastel cabinet crown + ceiling rail tracks
-      p(box(4.8, 0.38, 3.35), '#ff88ab', 0, 3.42, 0, 1, 1, 1, 0, 0, 0, 0.26);
-      for (const s of [-1, 1]) {
-        p(box(0.10, 0.10, 2.95), '#b8c4d2', s * 1.98, 2.92, 0, 1, 1, 1, 0, 0, 0, 0.45);
-      }
-      // Front-left glowing PRIZE CHUTE box (drop zone!)
-      p(box(1.06, 0.42, 0.92), '#333b4d', -1.48, 0.02, 0.92, 1, 1, 1, 0, 0, 0, 0.12);
-      // Clear acrylic rim around prize chute
-      p(box(1.16, 0.56, 0.08), '#ffd04c', -1.48, 0.28, 0.44, 1, 1, 1, 0, 0, 0, 0.42);
-      p(box(0.08, 0.56, 0.98), '#ffd04c', -0.92, 0.28, 0.92, 1, 1, 1, 0, 0, 0, 0.42);
-      p(box(1.16, 0.10, 0.08), '#ff6f9c', -1.48, 0.56, 0.44, 1, 1, 1, 0, 0, 0, 0.35);
-      p(box(0.08, 0.10, 0.98), '#ff6f9c', -0.92, 0.56, 0.92, 1, 1, 1, 0, 0, 0, 0.35);
-    });
-    scene.add(cabinet);
+    function ensureGL() {
+      if (gl) return true;
+      gl = new T.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' });
+      gl.setClearColor(0x000000, 0);
 
-    // 2. Overhead sliding gantry beam, trolley, telescoping steel cable & 3-prong chrome-gold claw!
-    const gantryBeam = sculpt('clawGantryBeam', (o, p) => {
-      p(box(4.0, 0.11, 0.14), '#d2dce6', 0, 0, 0, 1, 1, 1, 0, 0, 0, 0.48);
-    });
-    gantryBeam.position.y = 2.92;
-    scene.add(gantryBeam);
-
-    const trolley = sculpt('clawTrolley', (o, p) => {
-      p(box(0.42, 0.20, 0.36), '#ffbe2e', 0, 0, 0, 1, 1, 1, 0, 0, 0, 0.45);
-      p(new T.CylinderGeometry(0.10, 0.10, 0.22, 12), '#e34e26', 0, -0.14, 0, 1, 1, 1, 0, 0, 0, 0.4);
-    });
-    trolley.position.y = 2.88;
-    scene.add(trolley);
-
-    const cable = sculpt('clawCable', (o, p) => {
-      p(new T.CylinderGeometry(0.025, 0.025, 1.0, 8), '#c7d2df', 0, 0, 0, 1, 1, 1, 0, 0, 0, 0.5);
-    });
-    scene.add(cable);
-
-    const clawHead = new T.Group();
-    const clawHub = sculpt('clawHub', (o, p) => {
-      p(new T.CylinderGeometry(0.14, 0.18, 0.22, 14), '#ffd042', 0, 0.12, 0, 1, 1, 1, 0, 0, 0, 0.55);
-      o('#ff5c38', 0, 0.02, 0, 0.16, 0.09, 0.16, 0, 0, 0, 0.45);
-    });
-    clawHead.add(clawHub);
-
-    const prongs = [];
-    for (let i = 0; i < 3; i++) {
-      const a = (i / 3) * TAU + PI / 6;
-      const pivot = new T.Group();
-      pivot.rotation.y = a;
-      const arm = new T.Group();
-      const mesh = sculpt('clawProng', (o, p) => {
-        p(new T.CylinderGeometry(0.036, 0.034, 0.34, 8), '#dce5f0', 0.13, -0.14, 0, 1, 1, 1, 0, 0, 0.55, 0.55);
-        p(new T.CylinderGeometry(0.032, 0.022, 0.34, 8), '#dce5f0', 0.14, -0.40, 0, 1, 1, 1, 0, 0, -0.48, 0.55);
-        o('#ff6240', 0.04, -0.54, 0, 0.045, 0.045, 0.045, 0, 0, 0, 0.4);
-      });
-      arm.add(mesh);
-      pivot.add(arm);
-      clawHead.add(pivot);
-      prongs.push(arm);
-    }
-    scene.add(clawHead);
-
-    // Glowing floor laser-ring guide directly underneath the claw for effortless depth perception!
-    const guideMat = new T.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      uniforms: { uTime: { value: 0 }, uActive: { value: 1 } },
-      vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
-      fragmentShader: `
-        uniform float uTime, uActive;
-        varying vec2 vUv;
-        void main() {
-          float r = length(vUv * 2.0 - 1.0);
-          float outer = 1.0 - smoothstep(0.02, 0.10, abs(r - 0.78));
-          float dotC = 1.0 - smoothstep(0.14, 0.24, r);
-          float pulse = 0.65 + 0.35 * sin(uTime * 5.0);
-          float a = (outer * 0.9 + dotC * 0.65) * pulse * uActive;
-          if (a < 0.02) discard;
-          vec3 col = mix(vec3(0.15, 0.88, 0.84), vec3(1.0, 0.92, 0.38), dotC);
-          gl_FragColor = vec4(col, a);
+      // 1. Pastel Teal & Sakura-Pink 3D Arcade Claw Cabinet Interior!
+      const cabinet = sculpt('clawCabinetInterior', (o, p) => {
+        p(box(4.45, 0.16, 3.15), '#fff5dc', 0, -0.08, 0, 1, 1, 1, 0, 0, 0, 0.08);
+        p(box(4.55, 3.45, 0.16), '#ffeef5', 0, 1.68, -1.62, 1, 1, 1, 0, 0, 0, 0.06);
+        for (let i = -3; i <= 3; i++) {
+          o(i % 2 ? '#a2ece4' : '#ffbed2', i * 0.56, 2.15 + (i % 2) * 0.22, -1.52, 0.16, 0.16, 0.04, 0, 0, 0, 0.18);
+          o(i % 2 ? '#ffe078' : '#b7e6ff', i * 0.52, 1.25 - (i % 2) * 0.18, -1.52, 0.13, 0.13, 0.04, 0, 0, 0, 0.18);
         }
-      `
-    });
-    const guideRing = new T.Mesh(new T.PlaneGeometry(0.86, 0.86), guideMat);
-    guideRing.rotation.x = -PI / 2;
-    guideRing.position.y = 0.025;
-    scene.add(guideRing);
+        p(box(0.24, 3.45, 3.15), '#55d2c7', -2.26, 1.68, 0, 1, 1, 1, 0, 0, 0, 0.24);
+        p(box(0.24, 3.45, 3.15), '#ff92b4', 2.26, 1.68, 0, 1, 1, 1, 0, 0, 0, 0.24);
+        p(box(4.8, 0.38, 3.35), '#ff88ab', 0, 3.42, 0, 1, 1, 1, 0, 0, 0, 0.26);
+        for (const s of [-1, 1]) {
+          p(box(0.10, 0.10, 2.95), '#b8c4d2', s * 1.98, 2.92, 0, 1, 1, 1, 0, 0, 0, 0.45);
+        }
+        p(box(1.06, 0.42, 0.92), '#333b4d', -1.48, 0.02, 0.92, 1, 1, 1, 0, 0, 0, 0.12);
+        p(box(1.16, 0.56, 0.08), '#ffd04c', -1.48, 0.28, 0.44, 1, 1, 1, 0, 0, 0, 0.42);
+        p(box(0.08, 0.56, 0.98), '#ffd04c', -0.92, 0.28, 0.92, 1, 1, 1, 0, 0, 0, 0.42);
+        p(box(1.16, 0.10, 0.08), '#ff6f9c', -1.48, 0.56, 0.44, 1, 1, 1, 0, 0, 0, 0.35);
+        p(box(0.08, 0.10, 0.98), '#ff6f9c', -0.92, 0.56, 0.92, 1, 1, 1, 0, 0, 0, 0.35);
+      });
+      scene.add(cabinet);
+
+      gantryBeam = sculpt('clawGantryBeam', (o, p) => {
+        p(box(4.0, 0.11, 0.14), '#d2dce6', 0, 0, 0, 1, 1, 1, 0, 0, 0, 0.48);
+      });
+      gantryBeam.position.y = 2.92;
+      scene.add(gantryBeam);
+
+      trolley = sculpt('clawTrolley', (o, p) => {
+        p(box(0.42, 0.20, 0.36), '#ffbe2e', 0, 0, 0, 1, 1, 1, 0, 0, 0, 0.45);
+        p(new T.CylinderGeometry(0.10, 0.10, 0.22, 12), '#e34e26', 0, -0.14, 0, 1, 1, 1, 0, 0, 0, 0.4);
+      });
+      trolley.position.y = 2.88;
+      scene.add(trolley);
+
+      cable = sculpt('clawCable', (o, p) => {
+        p(new T.CylinderGeometry(0.025, 0.025, 1.0, 8), '#c7d2df', 0, 0, 0, 1, 1, 1, 0, 0, 0, 0.5);
+      });
+      scene.add(cable);
+
+      clawHead = new T.Group();
+      const clawHub = sculpt('clawHub', (o, p) => {
+        p(new T.CylinderGeometry(0.14, 0.18, 0.22, 14), '#ffd042', 0, 0.12, 0, 1, 1, 1, 0, 0, 0, 0.55);
+        o('#ff5c38', 0, 0.02, 0, 0.16, 0.09, 0.16, 0, 0, 0, 0.45);
+      });
+      clawHead.add(clawHub);
+
+      prongs = [];
+      for (let i = 0; i < 3; i++) {
+        const a = (i / 3) * TAU + PI / 6;
+        const pivot = new T.Group();
+        pivot.rotation.y = a;
+        const arm = new T.Group();
+        const mesh = sculpt('clawProng', (o, p) => {
+          p(new T.CylinderGeometry(0.036, 0.034, 0.34, 8), '#dce5f0', 0.13, -0.14, 0, 1, 1, 1, 0, 0, 0.55, 0.55);
+          p(new T.CylinderGeometry(0.032, 0.022, 0.34, 8), '#dce5f0', 0.14, -0.40, 0, 1, 1, 1, 0, 0, -0.48, 0.55);
+          o('#ff6240', 0.04, -0.54, 0, 0.045, 0.045, 0.045, 0, 0, 0, 0.4);
+        });
+        arm.add(mesh);
+        pivot.add(arm);
+        clawHead.add(pivot);
+        prongs.push(arm);
+      }
+      scene.add(clawHead);
+
+      guideMat = new T.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        uniforms: { uTime: { value: 0 }, uActive: { value: 1 } },
+        vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+        fragmentShader: `
+          uniform float uTime, uActive;
+          varying vec2 vUv;
+          void main() {
+            float r = length(vUv * 2.0 - 1.0);
+            float outer = 1.0 - smoothstep(0.02, 0.10, abs(r - 0.78));
+            float dotC = 1.0 - smoothstep(0.14, 0.24, r);
+            float pulse = 0.65 + 0.35 * sin(uTime * 5.0);
+            float a = (outer * 0.9 + dotC * 0.65) * pulse * uActive;
+            if (a < 0.02) discard;
+            vec3 col = mix(vec3(0.15, 0.88, 0.84), vec3(1.0, 0.92, 0.38), dotC);
+            gl_FragColor = vec4(col, a);
+          }
+        `
+      });
+      guideRing = new T.Mesh(new T.PlaneGeometry(0.86, 0.86), guideMat);
+      guideRing.rotation.x = -PI / 2;
+      guideRing.position.y = 0.025;
+      scene.add(guideRing);
+      scene.add(plushGroup);
+      return true;
+    }
 
     // 3. Adorable Sculpted 3D Plushie Factory!
     function buildPlushMesh(kind) {
@@ -198,10 +201,6 @@
       g.add(shade);
       return g;
     }
-
-    const plushMeshes = new Map();
-    const plushGroup = new T.Group();
-    scene.add(plushGroup);
 
     // Build pack buttons
     for (const n of ClawGame.PACKS) {
@@ -381,22 +380,26 @@
       if (machine.done) { machine.reset(null); syncHud(); }
     });
 
+    let fxW = 1, fxH = 1, fxDirty = false, rafId = 0;
+
     function resize() {
-      const w = rootEl.clientWidth || window.innerWidth;
-      const h = rootEl.clientHeight || window.innerHeight;
-      const aspect = w / Math.max(1, h);
-      const dpr = Math.min(2, window.devicePixelRatio || 1, Math.sqrt(5200000 / (w * h)));
+      if (!gl) return;
+      fxW = rootEl.clientWidth || window.innerWidth;
+      fxH = rootEl.clientHeight || window.innerHeight;
+      const aspect = fxW / Math.max(1, fxH);
+      const dpr = Math.min(1.5, window.devicePixelRatio || 1, Math.sqrt(1800000 / Math.max(1, fxW * fxH)));
       gl.setPixelRatio(dpr);
-      gl.setSize(w, h, false);
+      gl.setSize(fxW, fxH, false);
 
       const halfH = Math.max(2.75, 2.72 / aspect);
       const halfW = halfH * aspect;
       Object.assign(camera, { left: -halfW, right: halfW, top: halfH, bottom: -halfH });
       camera.updateProjectionMatrix();
 
-      const fxDpr = Math.min(2, window.devicePixelRatio || 1);
-      fxCanvas.width = w * fxDpr; fxCanvas.height = h * fxDpr;
+      const fxDpr = Math.min(1.5, window.devicePixelRatio || 1);
+      fxCanvas.width = fxW * fxDpr; fxCanvas.height = fxH * fxDpr;
       fx.setTransform(fxDpr, 0, 0, fxDpr, 0, 0);
+      fxDirty = true;
     }
 
     function sync3D() {
@@ -440,9 +443,11 @@
     }
 
     function drawFx(dt) {
-      const w = rootEl.clientWidth || window.innerWidth;
-      const h = rootEl.clientHeight || window.innerHeight;
+      if (!bursts.length && !fxDirty) return;
+      const w = fxW, h = fxH;
       fx.clearRect(0, 0, w, h);
+      if (!bursts.length) { fxDirty = false; return; }
+      fxDirty = true;
       const colors = ['#ffb00a', '#1fd8d3', '#ff4935', '#ff68a4', '#87d745'];
       for (const b of bursts) {
         b.age += dt;
@@ -473,10 +478,19 @@
       bursts = bursts.filter(b => b.age < 1.35);
     }
 
+    function startLoop() {
+      if (!rafId) { last = performance.now(); rafId = requestAnimationFrame(frame); }
+    }
+    function stopLoop() {
+      if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+    }
+
     function frame(now) {
+      rafId = 0;
+      if (!active) return;
       const dt = Math.min(0.08, Math.max(0, (now - last) / 1000));
       last = now;
-      if (active && !panel.open) {
+      if (!panel.open && !document.hidden && gl) {
         if (toastTimer > 0) {
           toastTimer -= dt;
           if (toastTimer <= 0) toastEl.hidden = true;
@@ -488,7 +502,7 @@
         gl.render(scene, camera);
         drawFx(dt);
       }
-      requestAnimationFrame(frame);
+      if (active) rafId = requestAnimationFrame(frame);
     }
 
     window.addEventListener('resize', () => { if (active) resize(); });
@@ -497,11 +511,13 @@
       open() {
         rootEl.hidden = false;
         active = true;
+        ensureGL();
         if (panel.open) panel.close();
         resize();
         syncHud();
         sync3D();
         gl.render(scene, camera);
+        startLoop();
         canvas.focus({ preventScroll: true });
       },
       close() {
@@ -509,6 +525,7 @@
         keys.clear(); padState.x = padState.z = 0;
         if (panel.open) panel.close();
         active = false;
+        stopLoop();
         rootEl.hidden = true;
       },
       syncAudio: syncHud,
@@ -517,8 +534,6 @@
         return s && s.plays > 0 ? '继续游玩 · 剩 ' + s.plays + ' 次' : null;
       }
     });
-
-    requestAnimationFrame(frame);
   }
 
   window.initClawStall = initClawStall;

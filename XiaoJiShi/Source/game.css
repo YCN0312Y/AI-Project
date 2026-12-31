@@ -288,7 +288,7 @@ h2 { margin:0 0 .4em; color:#dc441c; letter-spacing:.05em; font-size:clamp(25px,
   .result b { font-size:2.5em; }
   .award h2::before { display:none; }
 }
-@media (prefers-reduced-motion:reduce) { .bump, dialog[open], #speech, #marketSpeech, #enterPrompt, .stall-pin.near { animation:none; } }
+@media (prefers-reduced-motion:reduce) { .bump, dialog[open], #speech, #marketSpeech, #enterPrompt, .stall-pin.near img { animation:none; } }
 
 /* ================= 小集市 (Market Scene) ================= */
 #market {
@@ -313,18 +313,20 @@ h2 { margin:0 0 .4em; color:#dc441c; letter-spacing:.05em; font-size:clamp(25px,
 .market-title img { width:100%; display:block; }
 
 #market .stall-pin {
-  translate:-50% -62%; background:none; border:0; padding:0; z-index:4;
+  left:0; top:0; background:none; border:0; padding:0; z-index:4;
   display:flex; flex-direction:column; align-items:center; gap:.25em;
   pointer-events:auto; cursor:pointer;
-  filter:drop-shadow(0 .45vh .35vh #4e22086e);
-  transition:transform .18s ease-out, filter .18s ease-out;
+  will-change:transform; contain:layout style;
 }
-#market .stall-pin img { width:100%; height:auto; display:block; pointer-events:none; }
-#market .stall-pin.near {
-  filter:drop-shadow(0 0 12px rgba(255,222,102,0.88)) drop-shadow(0 .45vh .35vh #4e22086e);
+#market .stall-pin img {
+  width:100%; height:auto; display:block; pointer-events:none;
+  filter:drop-shadow(0 .4vh .28vh #4e220866);
+}
+#market .stall-pin.near img {
+  filter:drop-shadow(0 0 10px rgba(255,222,102,0.85)) drop-shadow(0 .4vh .28vh #4e220866);
   animation:stallBob 1.6s ease-in-out infinite;
 }
-@keyframes stallBob { 0%,100% { transform:translateY(0) scale(1); } 50% { transform:translateY(-5px) scale(1.035); } }
+@keyframes stallBob { 0%,100% { transform:translate3d(0,0,0) scale(1); } 50% { transform:translate3d(0,-5px,0) scale(1.035); } }
 .pin-badge {
   font-size:clamp(11px, min(1.8vh, 2.7vw), 15px); line-height:1.15; white-space:nowrap;
   color:#fffce6; padding:.24em .72em .28em; border-radius:2em;
@@ -335,9 +337,9 @@ h2 { margin:0 0 .4em; color:#dc441c; letter-spacing:.05em; font-size:clamp(25px,
 }
 
 .world-sign {
-  translate:-50% -50%; white-space:nowrap; z-index:2;
+  left:0; top:0; white-space:nowrap; z-index:2;
   display:flex; flex-direction:column; align-items:center; justify-content:center;
-  text-align:center; pointer-events:none;
+  text-align:center; pointer-events:none; will-change:transform;
 }
 .price-pin span {
   display:flex; flex-direction:column; align-items:center; gap:.12em;
@@ -355,14 +357,15 @@ h2 { margin:0 0 .4em; color:#dc441c; letter-spacing:.05em; font-size:clamp(25px,
 .bay-pin span { font-size:.76em; color:#b86b2d; font-weight:700; margin-top:.12em; }
 
 #marketSpeech {
-  translate:-50% -100%; white-space:nowrap; z-index:5;
+  left:0; top:0; white-space:nowrap; z-index:5; will-change:transform;
   background:linear-gradient(#fffef0, #fff0bb); color:#74320c;
   font-size:clamp(13px, min(2.35vh, 3.2vw), 21px); line-height:1.3;
   border:.11em solid #973d15; border-radius:.95em;
   padding:.34em .72em;
   box-shadow:inset 0 0 0 .1em #fff, 0 .14em #e7a045, 0 .24em .36em #48240b54;
-  transform-origin:center bottom; animation:say .22s ease-out;
+  transform-origin:center bottom; animation:marketSay .22s ease-out;
 }
+@keyframes marketSay { from { opacity:0; scale:.78; } 70% { scale:1.04; } to { opacity:1; scale:1; } }
 #marketSpeech::after {
   content:""; position:absolute; width:.5em; height:.5em; background:#fff2c2;
   left:50%; bottom:-.32em; transform:translateX(-50%) rotate(45deg);
@@ -677,8 +680,8 @@ h2 { margin:0 0 .4em; color:#dc441c; letter-spacing:.05em; font-size:clamp(25px,
 .lottery-result-btns { display:flex; justify-content:center; gap:10px; flex-wrap:wrap; }
 .lottery-result-btns .action { min-width:130px; margin:0; font-size:16px; padding:.38em 1.2em; }
 #scratchCoin {
-  position:fixed; width:44px; height:44px; z-index:20;
-  transform:translate(-50%,-50%) rotate(-15deg);
+  position:fixed; left:0; top:0; width:44px; height:44px; z-index:20;
+  will-change:transform;
   pointer-events:none; filter:drop-shadow(0 4px 6px rgba(64,26,6,0.45));
 }
 #scratchCoin svg { width:100%; height:100%; }

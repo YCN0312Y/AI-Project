@@ -108,9 +108,8 @@
     const race = new TurtleGame.TurtleRace();
     const saved = app.wallet.stalls.turtle;
 
-    // Build 3D Racing Arena using ONLY the 18 bundled THREE classes
-    const gl = new T.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power' });
-    gl.setClearColor(0x000000, 0);
+    // Lazy-init 3D Racing Arena WebGL context on first open (saves startup VRAM & shader compile!)
+    let gl = null;
     const scene = new T.Scene();
     const TILT = 0.56, SIN = Math.sin(TILT), COS = Math.cos(TILT);
     const camera = new T.OrthographicCamera(-6, 6, 3.8, -3.8, 0.2, 100);
@@ -121,125 +120,128 @@
     const { sculpt } = Toy;
     const START_X = -4.15, FINISH_X = 3.85;
     const LANE_Z = [-1.56, -0.52, 0.52, 1.56];
+    let turtleRigs = null;
 
-    // 1. Custom GLSL 4-lane lush fairground race track with chalk dividers & checkered finish tape!
-    const trackMat = new T.ShaderMaterial({
-      vertexShader: `
-        varying vec2 vUv;
-        varying vec3 vWorld;
-        void main() {
-          vUv = uv;
-          vec4 wp = modelMatrix * vec4(position, 1.);
-          vWorld = wp.xyz;
-          gl_Position = projectionMatrix * viewMatrix * wp;
-        }
-      `,
-      fragmentShader: `
-        varying vec2 vUv;
-        varying vec3 vWorld;
-        float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
-        void main() {
-          float gx = vWorld.x, gz = vWorld.z;
-          float g1 = h21(floor(vWorld.xz * 18.0));
-          // Alternating mowed turf shades per lane
-          float laneIdx = floor((gz + 2.08) / 1.04);
-          float alt = mod(laneIdx, 2.0);
-          vec3 col = mix(vec3(0.47, 0.78, 0.27), vec3(0.55, 0.84, 0.32), alt);
-          col += (g1 - 0.5) * 0.045;
-          // Crisp white chalk lane divider lines
-          float localZ = fract((gz + 2.08) / 1.04);
-          float laneLine = 1.0 - smoothstep(0.015, 0.036, min(localZ, 1.0 - localZ));
-          if (abs(gz) < 2.15 && gx > -4.55 && gx < 4.35) {
-            col = mix(col, vec3(0.98, 0.96, 0.84), laneLine * 0.78);
-          }
-          // Starting gate white line (x = -4.15)
-          float startLine = 1.0 - smoothstep(0.04, 0.08, abs(gx - (-4.15)));
-          if (abs(gz) < 2.08) col = mix(col, vec3(1.0, 0.97, 0.84), startLine * 0.92);
-          // Halfway chalk tick (x = -0.15)
-          float midLine = (1.0 - smoothstep(0.025, 0.055, abs(gx - (-0.15)))) * step(0.0, sin(gz * 16.0));
-          if (abs(gz) < 2.08) col = mix(col, vec3(1.0, 0.96, 0.80), midLine * 0.55);
-          // Iconic black-and-white checkered finish tape (x = 3.85)!
-          if (abs(gx - 3.85) < 0.24 && abs(gz) < 2.08) {
-            vec2 ck = floor(vec2((gx - 3.61) / 0.16, (gz + 2.08) / 0.16));
-            float isWhite = mod(ck.x + ck.y, 2.0);
-            col = mix(vec3(0.18, 0.16, 0.20), vec3(1.0, 0.98, 0.92), isWhite);
-          }
-          // Warm dirt border outside the wooden rails
-          if (abs(gz) > 2.25) {
-            col = mix(vec3(0.84, 0.76, 0.62), vec3(0.77, 0.69, 0.55), h21(floor(vWorld.xz * 7.0)));
-          }
-          gl_FragColor = vec4(col, 1.0);
-        }
-      `
-    });
-    const trackMesh = new T.Mesh(new T.PlaneGeometry(16, 10), trackMat);
-    trackMesh.rotation.x = -PI / 2;
-    scene.add(trackMesh);
+    function ensureGL() {
+      if (gl) return true;
+      gl = new T.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' });
+      gl.setClearColor(0x000000, 0);
 
-    // 2. Wooden fence enclosure around the track using real Toy.fencePost() & Toy.fenceRail()
-    const up = new T.Vector3(0, 1, 0);
-    for (const fz of [-2.32, 2.32]) {
-      let prev = null;
-      for (let i = 0; i <= 8; i++) {
-        const fx = -4.8 + i * 1.22;
-        const post = Toy.fencePost();
-        post.position.set(fx, 0, fz);
-        post.scale.set(0.38, 0.62, 0.38);
-        scene.add(post);
-        const cur = new T.Vector3(fx, 0, fz);
-        if (prev) {
-          for (const h of [0.20, 0.44]) {
-            const a = prev.clone(); a.y += h;
-            const b = cur.clone(); b.y += h;
-            const d = b.clone().sub(a);
-            const rail = Toy.fenceRail();
-            rail.position.lerpVectors(a, b, 0.5);
-            rail.scale.set(0.045, d.length(), 0.045);
-            rail.quaternion.setFromUnitVectors(up, d.normalize());
-            scene.add(rail);
+      // 1. Custom GLSL 4-lane lush fairground race track with chalk dividers & checkered finish tape!
+      const trackMat = new T.ShaderMaterial({
+        vertexShader: `
+          varying vec2 vUv;
+          varying vec3 vWorld;
+          void main() {
+            vUv = uv;
+            vec4 wp = modelMatrix * vec4(position, 1.);
+            vWorld = wp.xyz;
+            gl_Position = projectionMatrix * viewMatrix * wp;
+          }
+        `,
+        fragmentShader: `
+          varying vec2 vUv;
+          varying vec3 vWorld;
+          float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
+          void main() {
+            float gx = vWorld.x, gz = vWorld.z;
+            float g1 = h21(floor(vWorld.xz * 18.0));
+            float laneIdx = floor((gz + 2.08) / 1.04);
+            float alt = mod(laneIdx, 2.0);
+            vec3 col = mix(vec3(0.47, 0.78, 0.27), vec3(0.55, 0.84, 0.32), alt);
+            col += (g1 - 0.5) * 0.045;
+            float localZ = fract((gz + 2.08) / 1.04);
+            float laneLine = 1.0 - smoothstep(0.015, 0.036, min(localZ, 1.0 - localZ));
+            if (abs(gz) < 2.15 && gx > -4.55 && gx < 4.35) {
+              col = mix(col, vec3(0.98, 0.96, 0.84), laneLine * 0.78);
+            }
+            float startLine = 1.0 - smoothstep(0.04, 0.08, abs(gx - (-4.15)));
+            if (abs(gz) < 2.08) col = mix(col, vec3(1.0, 0.97, 0.84), startLine * 0.92);
+            float midLine = (1.0 - smoothstep(0.025, 0.055, abs(gx - (-0.15)))) * step(0.0, sin(gz * 16.0));
+            if (abs(gz) < 2.08) col = mix(col, vec3(1.0, 0.96, 0.80), midLine * 0.55);
+            if (abs(gx - 3.85) < 0.24 && abs(gz) < 2.08) {
+              vec2 ck = floor(vec2((gx - 3.61) / 0.16, (gz + 2.08) / 0.16));
+              float isWhite = mod(ck.x + ck.y, 2.0);
+              col = mix(vec3(0.18, 0.16, 0.20), vec3(1.0, 0.98, 0.92), isWhite);
+            }
+            if (abs(gz) > 2.25) {
+              col = mix(vec3(0.84, 0.76, 0.62), vec3(0.77, 0.69, 0.55), h21(floor(vWorld.xz * 7.0)));
+            }
+            gl_FragColor = vec4(col, 1.0);
+          }
+        `
+      });
+      const trackMesh = new T.Mesh(new T.PlaneGeometry(16, 10), trackMat);
+      trackMesh.rotation.x = -PI / 2;
+      scene.add(trackMesh);
+
+      // 2. Wooden fence baked into ONE merged mesh (saves 49 draw calls!)
+      const arenaFence = sculpt('turtleArenaFenceMerged', (o, p) => {
+        const postGeo = new T.CylinderGeometry(0.072, 0.082, 0.58, 10);
+        const capGeo = new T.CylinderGeometry(0.092, 0.084, 0.065, 10);
+        const railGeo = new T.CylinderGeometry(0.04, 0.04, 1, 8);
+        const up = new T.Vector3(0, 1, 0), q = new T.Quaternion(), eul = new T.Euler();
+        for (const fz of [-2.32, 2.32]) {
+          let prev = null;
+          for (let i = 0; i <= 8; i++) {
+            const fx = -4.8 + i * 1.22;
+            p(postGeo, '#a95620', fx, 0.29, fz, 1, 1, 1, 0, 0, 0, 0.24);
+            p(capGeo, '#ffba49', fx, 0.58, fz, 1, 1, 1, 0, 0, 0, 0.36);
+            const cur = new T.Vector3(fx, 0, fz);
+            if (prev) {
+              for (const h of [0.20, 0.44]) {
+                const a = prev.clone(); a.y += h;
+                const b = cur.clone(); b.y += h;
+                const d = b.clone().sub(a);
+                const len = d.length();
+                const mid = new T.Vector3().lerpVectors(a, b, 0.5);
+                q.setFromUnitVectors(up, d.normalize());
+                eul.setFromQuaternion(q);
+                p(railGeo, '#c5742b', mid.x, mid.y, mid.z, 1, len, 1, eul.x, eul.y, eul.z, 0.18);
+              }
+            }
+            prev = cur;
           }
         }
-        prev = cur;
+      });
+      scene.add(arenaFence);
+
+      // 3. Festive Checkered Finish-Line Flagposts straddling the finish tape at x = 3.85!
+      const finishArch = sculpt('turtleFinishArch', (o, p) => {
+        for (const s of [-1, 1]) {
+          const z = s * 2.34;
+          p(new T.CylinderGeometry(0.08, 0.10, 1.85, 10), '#e3421e', 0, 0.92, z, 1, 1, 1, 0, 0, 0, 0.28);
+          p(new T.CylinderGeometry(0.13, 0.13, 0.10, 10), '#ffd042', 0, 0.12, z, 1, 1, 1, 0, 0, 0, 0.42);
+          o('#ffd648', 0, 1.90, z, 0.13, 0.13, 0.13, 0, 0, 0, 0.48);
+          for (let r = 0; r < 2; r++) {
+            for (let c = 0; c < 3; c++) {
+              p(box(0.24, 0.22, 0.05), (r + c) % 2 === 0 ? '#fffbe8' : '#2a242c',
+                0.20 + c * 0.24, 1.66 - r * 0.22, z, 1, 1, 1, 0, 0, 0, 0.2);
+            }
+          }
+        }
+      });
+      finishArch.position.set(FINISH_X, 0, 0);
+      scene.add(finishArch);
+
+      for (const [kind, px] of [['marigold', -4.2], ['hydrangea', -1.8], ['marigold', 0.8], ['hydrangea', 2.8]]) {
+        const pot = MarketToy.flowerPot(kind);
+        pot.position.set(px, 0, -2.95);
+        pot.scale.setScalar(0.82);
+        scene.add(pot);
       }
+
+      turtleRigs = TurtleGame.TURTLES.map((spec, i) => {
+        const rig = makeTurtle(spec);
+        rig.root.scale.setScalar(1.08);
+        rig.root.position.set(START_X, 0, LANE_Z[i]);
+        rig.ground.scale.set(0.62, 0.44, 1);
+        rig.ground.material.uniforms.strength.value = 0.42;
+        scene.add(rig.root, rig.ground);
+        return rig;
+      });
+      return true;
     }
-
-    // 3. Festive Checkered Finish-Line Flagposts straddling the finish tape at x = 3.85!
-    const finishArch = sculpt('turtleFinishArch', (o, p) => {
-      for (const s of [-1, 1]) {
-        const z = s * 2.34;
-        p(new T.CylinderGeometry(0.08, 0.10, 1.85, 12), '#e3421e', 0, 0.92, z, 1, 1, 1, 0, 0, 0, 0.28);
-        p(new T.CylinderGeometry(0.13, 0.13, 0.10, 12), '#ffd042', 0, 0.12, z, 1, 1, 1, 0, 0, 0, 0.42);
-        o('#ffd648', 0, 1.90, z, 0.13, 0.13, 0.13, 0, 0, 0, 0.48);
-        // Fluttering checkered racing flags visible cleanly in profile (+X)!
-        for (let r = 0; r < 2; r++) {
-          for (let c = 0; c < 3; c++) {
-            p(box(0.24, 0.22, 0.05), (r + c) % 2 === 0 ? '#fffbe8' : '#2a242c',
-              0.20 + c * 0.24, 1.66 - r * 0.22, z, 1, 1, 1, 0, 0, 0, 0.2);
-          }
-        }
-      }
-    });
-    finishArch.position.set(FINISH_X, 0, 0);
-    scene.add(finishArch);
-
-    // Scenic flower pots along the north edge of the arena
-    for (const [kind, px] of [['marigold', -4.2], ['hydrangea', -1.8], ['marigold', 0.8], ['hydrangea', 2.8]]) {
-      const pot = MarketToy.flowerPot(kind);
-      pot.position.set(px, 0, -2.95);
-      pot.scale.setScalar(0.82);
-      scene.add(pot);
-    }
-
-    // 4. Four adorable articulated 3D racing turtles!
-    const turtleRigs = TurtleGame.TURTLES.map((spec, i) => {
-      const rig = makeTurtle(spec);
-      rig.root.scale.setScalar(1.08);
-      rig.root.position.set(START_X, 0, LANE_Z[i]);
-      rig.ground.scale.set(0.62, 0.44, 1);
-      rig.ground.material.uniforms.strength.value = 0.42;
-      scene.add(rig.root, rig.ground);
-      return rig;
-    });
 
     // Build Turtle Picker Cards & Bet Amount Chips
     const turtleCards = TurtleGame.TURTLES.map(t => {
@@ -278,6 +280,7 @@
     });
 
     let active = false;
+    let rafId = 0;
     let last = performance.now();
     let w = 1, h = 1;
     let fxParticles = [];
@@ -436,20 +439,20 @@
     });
 
     function resize() {
+      if (!gl) return;
       w = rootEl.clientWidth || window.innerWidth;
       h = rootEl.clientHeight || window.innerHeight;
       const aspect = w / Math.max(1, h);
-      const dpr = Math.min(2, window.devicePixelRatio || 1, Math.sqrt(5200000 / (w * h)));
+      const dpr = Math.min(1.5, window.devicePixelRatio || 1, Math.sqrt(1800000 / Math.max(1, w * h)));
       gl.setPixelRatio(dpr);
       gl.setSize(w, h, false);
 
-      // Fit full 10.5-unit track width on desktop and portrait phone!
       const halfH = Math.max(3.65, 5.4 / aspect);
       const halfW = halfH * aspect;
       Object.assign(camera, { left: -halfW, right: halfW, top: halfH, bottom: -halfH });
       camera.updateProjectionMatrix();
 
-      const fxDpr = Math.min(2, window.devicePixelRatio || 1);
+      const fxDpr = Math.min(1.5, window.devicePixelRatio || 1);
       fxCanvas.width = w * fxDpr; fxCanvas.height = h * fxDpr;
       fx.setTransform(fxDpr, 0, 0, fxDpr, 0, 0);
     }
@@ -564,16 +567,25 @@
       fxParticles = fxParticles.filter(p => p.age < p.life);
     }
 
+    function startLoop() {
+      if (!rafId) { last = performance.now(); rafId = requestAnimationFrame(frame); }
+    }
+    function stopLoop() {
+      if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+    }
+
     function frame(now) {
+      rafId = 0;
+      if (!active) return;
       const dt = Math.min(0.08, Math.max(0, (now - last) / 1000));
       last = now;
-      if (active && !panel.open) {
+      if (!panel.open && !document.hidden && gl) {
         race.step(dt, onRaceEvent);
         sync3D();
         gl.render(scene, camera);
         drawFx(dt);
       }
-      requestAnimationFrame(frame);
+      if (active) rafId = requestAnimationFrame(frame);
     }
 
     window.addEventListener('resize', () => { if (active) resize(); });
@@ -582,6 +594,7 @@
       open() {
         rootEl.hidden = false;
         active = true;
+        ensureGL();
         if (panel.open) panel.close();
         const savedBet = app.wallet.stalls.turtle;
         if (savedBet && !savedBet.settled && race.phase === 'betting') {
@@ -592,11 +605,13 @@
         sync3D();
         gl.render(scene, camera);
         drawFx(0);
+        startLoop();
         canvas.focus({ preventScroll: true });
       },
       close() {
         if (panel.open) panel.close();
         active = false;
+        stopLoop();
         rootEl.hidden = true;
       },
       syncAudio: syncHud,
@@ -608,7 +623,6 @@
 
     // If an unfinished bet exists on load, it resumes automatically on open()
     if (saved && !saved.settled) race.selectTurtle(saved.turtleId);
-    requestAnimationFrame(frame);
   }
 
   window.initTurtleStall = initTurtleStall;

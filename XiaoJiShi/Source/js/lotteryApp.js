@@ -26,11 +26,16 @@
     booth.load(app.wallet.stalls.lottery);
 
     let active = false;
+    let rafId = 0;
+    let fxW = 1, fxH = 1;
     let lastTierId = booth.ticket?.tierId || 'lucky20';
     let sessionWin = 0;
     let scratching = false;
+    let scratchRect = null;
     let lastPt = null;
     let lastScratchSound = 0;
+    let lastCheckTime = 0;
+    const dirtyCells = new Set();
     let particles = [];
     let lastFrame = performance.now();
 
@@ -153,7 +158,7 @@
     }
 
     function spawnFlakes(x, y, winBurst = false) {
-      const count = winBurst ? 28 : 4;
+      const count = winBurst ? 24 : 3;
       const cols = winBurst ? ['#ffe862', '#ff642c', '#20d9cf', '#ff85b3'] : ['#dfd6be', '#f7f1dd', '#c7b892'];
       for (let i = 0; i < count; i++) {
         const a = Math.random() * Math.PI * 2;
@@ -168,9 +173,13 @@
           life: winBurst ? 0.95 : 0.42
         });
       }
+      if (active && !rafId) {
+        lastFrame = performance.now();
+        rafId = requestAnimationFrame(frame);
+      }
     }
 
-    function checkCellProgress() {
+    function checkCellProgress(onlySet = null) {
       const t = booth.ticket;
       if (!t || t.settled) return;
       const w = scratchCanvas.width, h = scratchCanvas.height;
@@ -179,14 +188,15 @@
       const cw = w / cols, ch = h / rows;
       let changed = false;
 
-      for (let i = 0; i < cells.length; i++) {
-        if (cells[i].scratched) continue;
+      const indices = onlySet ? [...onlySet] : cells.map((_, idx) => idx);
+      for (const i of indices) {
+        if (i < 0 || i >= cells.length || cells[i].scratched) continue;
         const col = i % cols, row = Math.floor(i / cols);
         const x0 = Math.floor(col * cw), y0 = Math.floor(row * ch);
         const sw = Math.max(1, Math.floor(cw)), sh = Math.max(1, Math.floor(ch));
         const img = scratchCtx.getImageData(x0, y0, sw, sh).data;
         let cleared = 0, total = 0;
-        for (let p = 3; p < img.length; p += 16) {
+        for (let p = 3; p < img.length; p += 32) {
           total++;
           if (img[p] < 90) cleared++;
         }
@@ -239,9 +249,22 @@
       syncHud();
     }
 
+    function markTouchedCells(x, y, radius) {
+      const t = booth.ticket;
+      if (!t || !scratchCanvas.width || !scratchCanvas.height) return;
+      const cw = scratchCanvas.width / t.cols, ch = scratchCanvas.height / t.rows;
+      const c0 = Math.max(0, Math.floor((x - radius) / cw));
+      const c1 = Math.min(t.cols - 1, Math.floor((x + radius) / cw));
+      const r0 = Math.max(0, Math.floor((y - radius) / ch));
+      const r1 = Math.min(t.rows - 1, Math.floor((y + radius) / ch));
+      for (let r = r0; r <= r1; r++) {
+        for (let c = c0; c <= c1; c++) dirtyCells.add(r * t.cols + c);
+      }
+    }
+
     function scratchAt(clientX, clientY) {
       if (!booth.ticket || booth.ticket.settled) return;
-      const rect = scratchCanvas.getBoundingClientRect();
+      const rect = scratchRect || (scratchRect = scratchCanvas.getBoundingClientRect());
       if (!rect.width || !rect.height) return;
       const x = (clientX - rect.left) * (scratchCanvas.width / rect.width);
       const y = (clientY - rect.top) * (scratchCanvas.height / rect.height);
@@ -262,9 +285,9 @@
       }
       scratchCtx.globalCompositeOperation = 'source-over';
       lastPt = { x, y };
+      markTouchedCells(x, y, radius);
 
-      coinCursor.style.left = clientX + 'px';
-      coinCursor.style.top = clientY + 'px';
+      coinCursor.style.transform = `translate3d(${clientX}px,${clientY}px,0) translate(-50%,-50%) rotate(-15deg)`;
       coinCursor.hidden = false;
       spawnFlakes(clientX, clientY, false);
 
@@ -280,22 +303,37 @@
       e.preventDefault();
       app.sounds.unlock();
       scratching = true;
+      scratchRect = scratchCanvas.getBoundingClientRect();
       lastPt = null;
+      dirtyCells.clear();
       scratchCanvas.setPointerCapture(e.pointerId);
       scratchAt(e.clientX, e.clientY);
-      checkCellProgress();
+      lastCheckTime = performance.now();
+      checkCellProgress(dirtyCells);
+      dirtyCells.clear();
     });
     scratchCanvas.addEventListener('pointermove', e => {
       if (!active || !scratching) return;
       scratchAt(e.clientX, e.clientY);
-      checkCellProgress();
+      const now = performance.now();
+      if (now - lastCheckTime >= 90 && dirtyCells.size) {
+        lastCheckTime = now;
+        checkCellProgress(dirtyCells);
+        dirtyCells.clear();
+      }
     });
     const endScratch = () => {
       if (!scratching) return;
       scratching = false;
+      scratchRect = null;
       lastPt = null;
       coinCursor.hidden = true;
-      checkCellProgress();
+      if (dirtyCells.size) {
+        checkCellProgress(dirtyCells);
+        dirtyCells.clear();
+      } else {
+        checkCellProgress();
+      }
     };
     scratchCanvas.addEventListener('pointerup', endScratch);
     scratchCanvas.addEventListener('pointercancel', endScratch);
@@ -342,40 +380,41 @@
     el('lotteryHelp').onclick = () => { app.sounds.unlock(); app.sounds.play('click'); showDialog('help'); };
 
     function resizeFx() {
-      const w = rootEl.clientWidth || window.innerWidth;
-      const h = rootEl.clientHeight || window.innerHeight;
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
-      fxCanvas.width = w * dpr; fxCanvas.height = h * dpr;
+      fxW = rootEl.clientWidth || window.innerWidth;
+      fxH = rootEl.clientHeight || window.innerHeight;
+      const dpr = Math.min(1.5, window.devicePixelRatio || 1);
+      fxCanvas.width = fxW * dpr; fxCanvas.height = fxH * dpr;
       fx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      scratchRect = null;
       if (booth.ticket && !booth.ticket.settled) paintFoil();
     }
 
     window.addEventListener('resize', () => { if (active) resizeFx(); });
 
     function frame(now) {
+      rafId = 0;
+      if (!active) return;
       const dt = Math.min(0.08, Math.max(0, (now - lastFrame) / 1000));
       lastFrame = now;
-      if (active) {
-        const w = rootEl.clientWidth || window.innerWidth;
-        const h = rootEl.clientHeight || window.innerHeight;
-        fx.clearRect(0, 0, w, h);
-        for (const p of particles) {
-          p.age += dt;
-          p.vy += 420 * dt;
-          p.x += p.vx * dt;
-          p.y += p.vy * dt;
-          const k = 1 - p.age / p.life;
-          fx.save();
-          fx.globalAlpha = Math.max(0, k);
-          fx.fillStyle = p.color;
-          fx.translate(p.x, p.y);
-          fx.rotate(p.age * 8);
-          fx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.72);
-          fx.restore();
-        }
-        particles = particles.filter(p => p.age < p.life);
+      fx.clearRect(0, 0, fxW, fxH);
+      for (const p of particles) {
+        p.age += dt;
+        p.vy += 420 * dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        const k = 1 - p.age / p.life;
+        fx.save();
+        fx.globalAlpha = Math.max(0, k);
+        fx.fillStyle = p.color;
+        fx.translate(p.x, p.y);
+        fx.rotate(p.age * 8);
+        fx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.72);
+        fx.restore();
       }
-      requestAnimationFrame(frame);
+      particles = particles.filter(p => p.age < p.life);
+      if (particles.length && active) {
+        rafId = requestAnimationFrame(frame);
+      }
     }
 
     app.registerStall('lottery', {
@@ -390,7 +429,12 @@
       },
       close() {
         scratching = false;
+        scratchRect = null;
+        dirtyCells.clear();
         coinCursor.hidden = true;
+        particles = [];
+        if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+        fx.clearRect(0, 0, fxW, fxH);
         if (panel.open) panel.close();
         active = false;
         rootEl.hidden = true;
@@ -401,8 +445,6 @@
         return s && !s.settled ? '未刮完彩票' : null;
       }
     });
-
-    requestAnimationFrame(frame);
   }
 
   window.initLotteryStall = initLotteryStall;

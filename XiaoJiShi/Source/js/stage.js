@@ -8,7 +8,7 @@
     constructor(canvas, round) {
       this.canvas = canvas;
       this.round = round;
-      this.gl = new T.WebGLRenderer({canvas, alpha:true, antialias:true, powerPreference:'low-power'});
+      this.gl = new T.WebGLRenderer({canvas, alpha:true, antialias:true, powerPreference:'high-performance'});
       const world = this.world = new T.Scene();
       this.camera = new T.OrthographicCamera(-1,1,1,-1,.1,40000);
       this.camera.position.set(0,10000 * sin,10000 * cos);
@@ -29,7 +29,7 @@
     }
     resize() {
       const {w,h} = this.round;
-      this.gl.setPixelRatio(Math.min(2, window.devicePixelRatio || 1, Math.sqrt(5200000/(w*h))));
+      this.gl.setPixelRatio(Math.min(1.5, window.devicePixelRatio || 1, Math.sqrt(1800000/(w*h))));
       this.gl.setSize(w,h,false);
       Object.assign(this.camera,{left:-w/2,right:w/2,top:h/2,bottom:-h/2});
       this.camera.updateProjectionMatrix();

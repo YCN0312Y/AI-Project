@@ -15,7 +15,7 @@
       this.world = world;
       this.motion = !matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-      this.gl = new T.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power' });
+      this.gl = new T.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' });
       this.gl.setClearColor(0x000000, 0);
 
       this.scene = new T.Scene();
@@ -240,7 +240,7 @@
       this.aspect = this.w / this.h;
       this.portrait = this.aspect < 0.96;
 
-      const dpr = Math.min(2, window.devicePixelRatio || 1, Math.sqrt(5200000 / (this.w * this.h)));
+      const dpr = Math.min(1.5, window.devicePixelRatio || 1, Math.sqrt(1800000 / (this.w * this.h)));
       this.gl.setPixelRatio(dpr);
       this.gl.setSize(this.w, this.h, false);
 
@@ -257,7 +257,7 @@
       });
       this.camera.updateProjectionMatrix();
 
-      const fxDpr = Math.min(2, window.devicePixelRatio || 1);
+      const fxDpr = Math.min(1.5, window.devicePixelRatio || 1);
       this.fxCanvas.width = this.w * fxDpr;
       this.fxCanvas.height = this.h * fxDpr;
       this.fx.setTransform(fxDpr, 0, 0, fxDpr, 0, 0);
@@ -357,23 +357,53 @@
       const t = this.world.time;
       const nearbyId = this.world.nearbyStall?.id || null;
       const nearGoose = nearbyId === 'goose';
+      const camX = this.camera.position.x, viewSpan = this.halfW + 6.5;
 
-      // Animate Grandpa Vendor at the Goose stall (world X = -4.4 + 3.48 = -0.92)
-      const k = this.gooseStall.keeper;
-      const waveRate = nearGoose ? 6.2 : 2.3;
-      k.body.position.y = 0.37 + Math.sin(t * waveRate) * (nearGoose ? 0.026 : 0.012);
-      k.head.rotation.z = Math.sin(t * 2.1) * 0.06;
-      k.head.rotation.y = nearGoose
-        ? clamp((this.world.player.x - (-0.92)) * 0.12, -0.55, 0.35)
-        : Math.sin(t * 1.1) * 0.18;
-      k.thumbArm.rotation.z = Math.sin(t * (nearGoose ? 8.5 : 2.5)) * (nearGoose ? 0.18 : 0.05);
+      // Animate Grandpa Vendor & miniature geese only when Goose stall is in view
+      if (Math.abs(camX - (-4.4)) < viewSpan) {
+        const k = this.gooseStall.keeper;
+        const waveRate = nearGoose ? 6.2 : 2.3;
+        k.body.position.y = 0.37 + Math.sin(t * waveRate) * (nearGoose ? 0.026 : 0.012);
+        k.head.rotation.z = Math.sin(t * 2.1) * 0.06;
+        k.head.rotation.y = nearGoose
+          ? clamp((this.world.player.x - (-0.92)) * 0.12, -0.55, 0.35)
+          : Math.sin(t * 1.1) * 0.18;
+        k.thumbArm.rotation.z = Math.sin(t * (nearGoose ? 8.5 : 2.5)) * (nearGoose ? 0.18 : 0.05);
 
-      // Gently animate the 4 miniature turtles racing inside the market Turtle Racing booth!
-      for (const mt of this.turtleStall.miniTurtles) {
-        const loop = (t * 0.24 + mt.phase * 0.22) % 1;
-        mt.mesh.position.x = -1.75 + loop * 3.25;
-        mt.mesh.position.y = 0.19 + Math.abs(Math.sin(t * 7 + mt.phase)) * 0.03;
-        mt.mesh.rotation.z = Math.sin(t * 7 + mt.phase) * 0.05;
+        for (const b of this.world.stallBirds) {
+          const rig = this.stallFlock[b.id];
+          const step = Math.sin(b.step);
+          const wave = b.phase + t * 2.6;
+          rig.root.position.set(b.x, 0.12, b.z);
+          rig.root.rotation.y = b.yaw;
+          rig.root.scale.setScalar(0.84);
+          rig.torsoRig.position.y = 0.024 * Math.abs(step) * b.walk + Math.sin(wave) * 0.005;
+          rig.torsoRig.rotation.z = 0.06 * step * b.walk;
+          rig.head.rotation.y = Math.sin(wave * 0.7) * 0.16;
+          rig.head.rotation.x = -0.08 + Math.sin(wave) * 0.05;
+          const blink = (t + b.phase * 2.1) % (3.4 + b.id % 3);
+          rig.lids.scale.y = blink < 0.13 ? Math.max(0.08, Math.abs(1 - blink / 0.065)) : 1;
+          rig.lids.position.y = 0.043 * (1 - rig.lids.scale.y);
+          for (const { side, paddle, arm } of rig.limbs) {
+            const stride = side * Math.cos(b.step) * b.walk;
+            const raise = Math.max(0, side * step) * b.walk;
+            paddle.position.set(side * 0.088, raise * 0.065, 0.013 + 0.09 * stride);
+            arm.rotation.z = side * (0.05 + 0.04 * Math.sin(wave));
+          }
+          rig.ground.position.set(b.x + 0.08, 0.132, b.z + 0.04);
+          rig.ground.scale.set(0.38, 0.24, 1);
+          rig.ground.material.uniforms.strength.value = 0.34;
+        }
+      }
+
+      // Gently animate the 4 miniature turtles only when Turtle Racing booth is in view
+      if (Math.abs(camX - (-13.2)) < viewSpan) {
+        for (const mt of this.turtleStall.miniTurtles) {
+          const loop = (t * 0.24 + mt.phase * 0.22) % 1;
+          mt.mesh.position.x = -1.75 + loop * 3.25;
+          mt.mesh.position.y = 0.19 + Math.abs(Math.sin(t * 7 + mt.phase)) * 0.03;
+          mt.mesh.rotation.z = Math.sin(t * 7 + mt.phase) * 0.05;
+        }
       }
 
       // Animate all 4 welcome mat highlight shaders independently
@@ -381,32 +411,6 @@
         const u = this.stallMats[id].uniforms;
         u.uTime.value = t;
         u.uNear.value += ((nearbyId === id ? 1 : 0) - u.uNear.value) * 0.16;
-      }
-
-      // Animate miniature 3D geese inside the Goose stall pen
-      for (const b of this.world.stallBirds) {
-        const rig = this.stallFlock[b.id];
-        const step = Math.sin(b.step);
-        const wave = b.phase + t * 2.6;
-        rig.root.position.set(b.x, 0.12, b.z);
-        rig.root.rotation.y = b.yaw;
-        rig.root.scale.setScalar(0.84);
-        rig.torsoRig.position.y = 0.024 * Math.abs(step) * b.walk + Math.sin(wave) * 0.005;
-        rig.torsoRig.rotation.z = 0.06 * step * b.walk;
-        rig.head.rotation.y = Math.sin(wave * 0.7) * 0.16;
-        rig.head.rotation.x = -0.08 + Math.sin(wave) * 0.05;
-        const blink = (t + b.phase * 2.1) % (3.4 + b.id % 3);
-        rig.lids.scale.y = blink < 0.13 ? Math.max(0.08, Math.abs(1 - blink / 0.065)) : 1;
-        rig.lids.position.y = 0.043 * (1 - rig.lids.scale.y);
-        for (const { side, paddle, arm } of rig.limbs) {
-          const stride = side * Math.cos(b.step) * b.walk;
-          const raise = Math.max(0, side * step) * b.walk;
-          paddle.position.set(side * 0.088, raise * 0.065, 0.013 + 0.09 * stride);
-          arm.rotation.z = side * (0.05 + 0.04 * Math.sin(wave));
-        }
-        rig.ground.position.set(b.x + 0.08, 0.132, b.z + 0.04);
-        rig.ground.scale.set(0.38, 0.24, 1);
-        rig.ground.material.uniforms.strength.value = 0.34;
       }
 
       for (const { mesh, phase } of this.swayLanterns) {

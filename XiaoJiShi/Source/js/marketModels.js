@@ -264,7 +264,8 @@
             float hh = h == 1 ? 0.14 : 0.115;
             float hy = 0.37;
             float wallM = step(abs(uv.x - hx), hw) * step(hy, uv.y) * step(uv.y, hy + hh);
-            float roofY = hy + hh + 0.032 - pow((uv.x - hx) / (hw * 1.32), 2.0) * 0.022;
+            float rx = (uv.x - hx) / (hw * 1.32);
+            float roofY = hy + hh + 0.032 - rx * rx * 0.022;
             float roofM = step(abs(uv.x - hx), hw * 1.28) * step(hy + hh - 0.008, uv.y) * step(uv.y, roofY);
             vec3 houseCol = uv.x > hx + hw * 0.35 ? vec3(0.86, 0.83, 0.76) : vec3(0.99, 0.97, 0.92);
             col = mix(col, houseCol, wallM);
@@ -779,9 +780,9 @@
     return { root: group, lantern: l.swing };
   }
 
-  // Festive overhead pennant & fairy-bulb bunting using only CylinderGeometry + SphereGeometry!
+  // Festive overhead pennant & fairy-bulb bunting baked into ONE merged mesh per span (saves ~150 draw calls!)
+  let buntingSeq = 0;
   function buntingSpan(a, b, sag = 0.65) {
-    const group = new T.Group();
     const count = 13;
     const colors = ['#f0442a', '#ffd53d', '#1fd0c9'];
     const up = new T.Vector3(0, 1, 0);
@@ -792,41 +793,31 @@
       p.y -= Math.sin(t * PI) * sag;
       pts.push(p);
     }
-
-    const paintMesh = (geo, hex, gloss = 0.18) => {
-      const col = rgb(hex);
-      const n = geo.attributes.position.count;
-      const arr = new Float32Array(n * 4);
-      for (let k = 0; k < n; k++) {
-        arr[k * 4] = col[0]; arr[k * 4 + 1] = col[1]; arr[k * 4 + 2] = col[2]; arr[k * 4 + 3] = gloss;
-      }
-      geo.setAttribute('tint', new T.Float32BufferAttribute(arr, 4));
-      return new T.Mesh(geo, material);
-    };
-
-    for (let i = 0; i < count; i++) {
-      const d = pts[i + 1].clone().sub(pts[i]);
-      const seg = paintMesh(new T.CylinderGeometry(0.018, 0.018, d.length(), 6), '#6b3e22', 0.1);
-      seg.position.lerpVectors(pts[i], pts[i + 1], 0.5);
-      seg.quaternion.setFromUnitVectors(up, d.normalize());
-      group.add(seg);
-    }
-
     const dir = new T.Vector3().subVectors(b, a);
     const yaw = Math.atan2(dir.x, dir.z);
-    for (let i = 1; i < count; i++) {
-      const pt = pts[i];
-      const flag = paintMesh(new T.CylinderGeometry(0.16, 0.001, 0.34, 3), colors[i % colors.length], 0.2);
-      flag.position.set(pt.x, pt.y - 0.16, pt.z);
-      flag.rotation.y = yaw + PI / 2;
-      group.add(flag);
-      if (i % 2 === 0) {
-        const bulb = paintMesh(new T.SphereGeometry(0.065, 8, 8), '#fff7b5', 0.6);
-        bulb.position.set(pt.x, pt.y + 0.04, pt.z);
-        group.add(bulb);
+    const key = 'marketBunting_' + (buntingSeq++);
+    const q = new T.Quaternion(), eul = new T.Euler();
+    const flagGeo = new T.CylinderGeometry(0.16, 0.001, 0.34, 3);
+    const bulbGeo = new T.SphereGeometry(0.065, 6, 6);
+    const ropeGeo = new T.CylinderGeometry(0.018, 0.018, 1, 5);
+
+    return sculpt(key, (o, p) => {
+      for (let i = 0; i < count; i++) {
+        const d = pts[i + 1].clone().sub(pts[i]);
+        const len = d.length();
+        const mid = new T.Vector3().lerpVectors(pts[i], pts[i + 1], 0.5);
+        q.setFromUnitVectors(up, d.normalize());
+        eul.setFromQuaternion(q);
+        p(ropeGeo, '#6b3e22', mid.x, mid.y, mid.z, 1, len, 1, eul.x, eul.y, eul.z, 0.1);
       }
-    }
-    return group;
+      for (let i = 1; i < count; i++) {
+        const pt = pts[i];
+        p(flagGeo, colors[i % colors.length], pt.x, pt.y - 0.16, pt.z, 1, 1, 1, 0, yaw + PI / 2, 0, 0.2);
+        if (i % 2 === 0) {
+          p(bulbGeo, '#fff7b5', pt.x, pt.y + 0.04, pt.z, 1, 1, 1, 0, 0, 0, 0.6);
+        }
+      }
+    });
   }
 
   // Hero active stall: 「套大鹅」 Ring Toss Stall!
@@ -838,33 +829,37 @@
     turfMesh.position.set(0, 0.06, -0.35);
     root.add(turfMesh);
 
-    // 2. Wooden paddock fence using real Toy.fencePost() & Toy.fenceRail()
-    const up = new T.Vector3(0, 1, 0);
-    const addPost = (x, z) => {
-      const post = Toy.fencePost();
-      post.position.set(x, 0.08, z);
-      post.scale.set(0.46, 0.76, 0.46);
-      root.add(post);
-      return new T.Vector3(x, 0.08, z);
-    };
-    const connect = (a, b) => {
-      for (const h of [0.26, 0.56]) {
-        const p1 = a.clone(); p1.y += h;
-        const p2 = b.clone(); p2.y += h;
-        const d = p2.clone().sub(p1);
-        const rail = Toy.fenceRail();
-        rail.position.lerpVectors(p1, p2, 0.5);
-        rail.scale.set(0.055, d.length(), 0.055);
-        rail.quaternion.setFromUnitVectors(up, d.normalize());
-        root.add(rail);
-      }
-    };
-    const backPts = [-2.75, -1.38, 0, 1.38, 2.75].map(x => addPost(x, -2.18));
-    for (let i = 0; i < backPts.length - 1; i++) connect(backPts[i], backPts[i + 1]);
-    const leftPts = [backPts[0], addPost(-2.75, -0.75), addPost(-2.75, 0.65), addPost(-2.75, 1.55)];
-    const rightPts = [backPts.at(-1), addPost(2.75, -0.75), addPost(2.75, 0.65), addPost(2.75, 1.55)];
-    for (let i = 0; i < leftPts.length - 1; i++) connect(leftPts[i], leftPts[i + 1]);
-    for (let i = 0; i < rightPts.length - 1; i++) connect(rightPts[i], rightPts[i + 1]);
+    // 2. Wooden paddock fence baked into ONE single mesh (saves 30 draw calls!)
+    const paddockFence = sculpt('marketGoosePaddockFence', (o, p) => {
+      const postGeo = new T.CylinderGeometry(0.088, 0.098, 0.72, 10);
+      const capGeo = new T.CylinderGeometry(0.11, 0.10, 0.075, 10);
+      const railGeo = new T.CylinderGeometry(0.045, 0.045, 1, 8);
+      const up = new T.Vector3(0, 1, 0), q = new T.Quaternion(), eul = new T.Euler();
+      const drawPost = (x, z) => {
+        p(postGeo, '#a95620', x, 0.44, z, 1, 1, 1, 0, 0, 0, 0.24);
+        p(capGeo, '#ffba49', x, 0.78, z, 1, 1, 1, 0, 0, 0, 0.36);
+        return new T.Vector3(x, 0.08, z);
+      };
+      const connect = (a, b) => {
+        for (const h of [0.26, 0.56]) {
+          const p1 = a.clone(); p1.y += h;
+          const p2 = b.clone(); p2.y += h;
+          const d = p2.clone().sub(p1);
+          const len = d.length();
+          const mid = new T.Vector3().lerpVectors(p1, p2, 0.5);
+          q.setFromUnitVectors(up, d.normalize());
+          eul.setFromQuaternion(q);
+          p(railGeo, '#c5742b', mid.x, mid.y, mid.z, 1, len, 1, eul.x, eul.y, eul.z, 0.18);
+        }
+      };
+      const backPts = [-2.75, -1.38, 0, 1.38, 2.75].map(x => drawPost(x, -2.18));
+      for (let i = 0; i < backPts.length - 1; i++) connect(backPts[i], backPts[i + 1]);
+      const leftPts = [backPts[0], drawPost(-2.75, -0.75), drawPost(-2.75, 0.65), drawPost(-2.75, 1.55)];
+      const rightPts = [backPts.at(-1), drawPost(2.75, -0.75), drawPost(2.75, 0.65), drawPost(2.75, 1.55)];
+      for (let i = 0; i < leftPts.length - 1; i++) connect(leftPts[i], leftPts[i + 1]);
+      for (let i = 0; i < rightPts.length - 1; i++) connect(rightPts[i], rightPts[i + 1]);
+    });
+    root.add(paddockFence);
 
     // 3. Honey-oak front stall counter
     const counterTop = new T.Mesh(boxGeo(6.15, 0.14, 0.96), mats.wood);

@@ -44,9 +44,9 @@
     colors.set(hex, values);
     return values;
   }
-  const sphere = new T.SphereGeometry(1, 24, 16);
-  const detail = new T.SphereGeometry(1, 14, 10);
-  const small = new T.SphereGeometry(1, 10, 7);
+  const sphere = new T.SphereGeometry(1, 18, 12);
+  const detail = new T.SphereGeometry(1, 12, 8);
+  const small = new T.SphereGeometry(1, 8, 6);
   // Bake local transformations and contact shading once per rigid piece.
   // Each articulated part is drawn in one call and shares its geometry across the flock.
   function sculpt(name, build) {

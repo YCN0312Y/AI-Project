@@ -6,24 +6,35 @@ const { spawn } = require('node:child_process');
 const root = path.join(__dirname, '..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 
-const ART_NAMES = [
-  'street', 'streetPhone', 'sign', 'marketSign',
-  'turtleSign', 'lotterySign', 'clawSign',
-  'counter', 'win', 'mural', 'vendor'
-];
+const ART_SPECS = {
+  street: 1440,
+  streetPhone: 900,
+  counter: 1440,
+  mural: 1440,
+  vendor: 512,
+  sign: 720,
+  marketSign: 720,
+  turtleSign: 720,
+  lotterySign: 720,
+  clawSign: 720,
+  win: 720
+};
+const ART_NAMES = Object.keys(ART_SPECS);
 
 async function encodeWithSharp() {
   const sharp = require('sharp');
   const art = {};
   for (const name of ART_NAMES) {
+    const maxW = ART_SPECS[name];
     const bytes = await sharp(path.join(root, 'Source/art/' + name + '.png'))
-      .webp({ quality: 92, alphaQuality: 100, effort: 6 }).toBuffer();
+      .resize({ width: maxW, withoutEnlargement: true })
+      .webp({ quality: 85, alphaQuality: 95, effort: 6 }).toBuffer();
     art[name] = 'data:image/webp;base64,' + bytes.toString('base64');
   }
   return art;
 }
 
-// Fallback encoder when `sharp` is not installed: converts PNG -> WebP via headless Chrome Canvas.
+// Fallback encoder when `sharp` is not installed: resizes to crisp 2x-retina bounds & converts PNG -> WebP via headless Chrome Canvas.
 async function encodeWithChrome() {
   const candidates = [
     process.env.CHROME_PATH,
@@ -44,16 +55,21 @@ async function encodeWithChrome() {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
       res.end(`<!doctype html><script>
         (async () => {
-          const names = ${JSON.stringify(ART_NAMES)};
+          const specs = ${JSON.stringify(ART_SPECS)};
           const out = {};
-          for (const name of names) {
+          for (const [name, maxW] of Object.entries(specs)) {
             const img = new Image();
             img.src = '/art/' + name + '.png';
             await img.decode();
+            const scale = img.naturalWidth > maxW ? maxW / img.naturalWidth : 1;
             const c = document.createElement('canvas');
-            c.width = img.naturalWidth; c.height = img.naturalHeight;
-            c.getContext('2d').drawImage(img, 0, 0);
-            out[name] = c.toDataURL('image/webp', 0.92);
+            c.width = Math.max(1, Math.round(img.naturalWidth * scale));
+            c.height = Math.max(1, Math.round(img.naturalHeight * scale));
+            const ctx = c.getContext('2d');
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
+            ctx.drawImage(img, 0, 0, c.width, c.height);
+            out[name] = c.toDataURL('image/webp', 0.85);
           }
           await fetch('/done', { method: 'POST', body: JSON.stringify(out) });
         })();

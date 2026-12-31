@@ -42,12 +42,14 @@
   }
 
   let active = false;
+  let rafId = 0;
   let currentStallId = null;
   let transitioning = false;
   let last = performance.now();
   let walkedOnce = false;
   let lastNearbyId = null;
   const keys = new Set();
+  const overlayCache = { pins: {}, price: { x: NaN, y: NaN, fs: 0, show: false }, speech: { x: NaN, y: NaN } };
 
   let pointer = null;
   const JOY_DEAD = 14, JOY_MAX = 46;
@@ -129,6 +131,7 @@
       enterHint.textContent = isCoarse ? stall.priceText : stall.priceText + ' · 按 E / 空格进入';
       if (lastNearbyId !== stall.id) {
         speech.textContent = badgeText ? stall.resumeGreeting : stall.greeting;
+        overlayCache.speech.x = NaN;
         speech.hidden = false;
         lastNearbyId = stall.id;
       }
@@ -143,33 +146,44 @@
     const pxPerUnit = stage.w / (stage.halfW * 2);
     const nearbyId = world.nearbyStall?.id || null;
 
-    // 1. Project all 4 stall signboards cleanly onto their 3D awning fronts
+    // 1. Project all 4 stall signboards cleanly using GPU-composited translate3d (0 layout thrashing!)
     for (const s of Market.STALLS) {
       const { pin } = pins[s.id];
       if (!pin) continue;
       const pt = stage.project(s.x, s.signY, s.signZ);
       const stallPxWidth = pxPerUnit * (s.id === 'goose' ? 5.9 : 5.5);
-      const signW = Math.max(108, Math.min(stallPxWidth * 0.64, stage.w * (stage.portrait ? 0.48 : 0.25)));
-      if (pt.visible && pt.x > -signW * 0.65 && pt.x < stage.w + signW * 0.65) {
-        pin.style.width = signW + 'px';
-        pin.style.left = pt.x + 'px';
-        pin.style.top = pt.y + 'px';
-        pin.classList.toggle('near', nearbyId === s.id);
-        pin.hidden = false;
-      } else {
-        pin.hidden = true;
+      const signW = Math.round(Math.max(108, Math.min(stallPxWidth * 0.64, stage.w * (stage.portrait ? 0.48 : 0.25))));
+      const show = pt.visible && pt.x > -signW * 0.65 && pt.x < stage.w + signW * 0.65;
+      const c = overlayCache.pins[s.id] || (overlayCache.pins[s.id] = { x: NaN, y: NaN, w: 0, show: false, near: false });
+
+      if (show !== c.show) { pin.hidden = !show; c.show = show; }
+      if (show) {
+        if (signW !== c.w) { pin.style.width = signW + 'px'; c.w = signW; }
+        const rx = Math.round(pt.x * 2) * 0.5;
+        const ry = Math.round(pt.y * 2) * 0.5;
+        if (rx !== c.x || ry !== c.y) {
+          pin.style.transform = `translate3d(${rx}px,${ry}px,0) translate(-50%,-62%)`;
+          c.x = rx; c.y = ry;
+        }
+        const isNear = nearbyId === s.id;
+        if (isNear !== c.near) { pin.classList.toggle('near', isNear); c.near = isNear; }
       }
     }
 
-    // 2. Project crisp price text onto Grandpa's easel at the Goose stall (-4.4 + 4.38 = -0.02)
+    // 2. Project crisp price text onto Grandpa's easel at the Goose stall (-0.02)
     const pricePt = stage.project(-0.02, 0.90, -3.44);
-    if (pricePt.visible && pricePt.x > -48 && pricePt.x < stage.w + 48 && pricePt.y > 40 && pricePt.y < stage.h - 20) {
-      pricePin.style.left = pricePt.x + 'px';
-      pricePin.style.top = pricePt.y + 'px';
-      pricePin.style.fontSize = Math.max(9, Math.min(pxPerUnit * 0.20, 17)) + 'px';
-      pricePin.hidden = false;
-    } else {
-      pricePin.hidden = true;
+    const pShow = pricePt.visible && pricePt.x > -48 && pricePt.x < stage.w + 48 && pricePt.y > 40 && pricePt.y < stage.h - 20;
+    const pc = overlayCache.price;
+    if (pShow !== pc.show) { pricePin.hidden = !pShow; pc.show = pShow; }
+    if (pShow) {
+      const px = Math.round(pricePt.x * 2) * 0.5;
+      const py = Math.round(pricePt.y * 2) * 0.5;
+      const fs = Math.round(Math.max(9, Math.min(pxPerUnit * 0.20, 17)) * 10) / 10;
+      if (fs !== pc.fs) { pricePin.style.fontSize = fs + 'px'; pc.fs = fs; }
+      if (px !== pc.x || py !== pc.y) {
+        pricePin.style.transform = `translate3d(${px}px,${py}px,0) translate(-50%,-50%)`;
+        pc.x = px; pc.y = py;
+      }
     }
 
     // 3. Project greeting speech bubble cleanly above the active nearby stall
@@ -177,8 +191,13 @@
       const st = world.nearbyStall;
       const pt = stage.project(st.speechX, st.speechY, st.speechZ);
       if (pt.visible) {
-        speech.style.left = Math.max(96, Math.min(stage.w - 96, pt.x)) + 'px';
-        speech.style.top = Math.max(84, pt.y - 10) + 'px';
+        const sx = Math.round(Math.max(96, Math.min(stage.w - 96, pt.x)) * 2) * 0.5;
+        const sy = Math.round(Math.max(84, pt.y - 10) * 2) * 0.5;
+        const sc = overlayCache.speech;
+        if (sx !== sc.x || sy !== sc.y) {
+          speech.style.transform = `translate3d(${sx}px,${sy}px,0) translate(-50%,-100%)`;
+          sc.x = sx; sc.y = sy;
+        }
       }
     }
   }
@@ -212,6 +231,13 @@
     }, 170);
   }
 
+  function startMarketLoop() {
+    if (!rafId) { last = performance.now(); rafId = requestAnimationFrame(frame); }
+  }
+  function stopMarketLoop() {
+    if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+  }
+
   function closeAllStalls() {
     for (const s of Object.values(app.stalls)) s.close?.();
     currentStallId = null;
@@ -228,6 +254,7 @@
     transitionTo(() => {
       closeAllStalls();
       active = false;
+      stopMarketLoop();
       marketEl.hidden = true;
       currentStallId = id;
       handler.open();
@@ -251,7 +278,7 @@
       updateStallPrompt();
       stage.draw();
       syncProjectedOverlays();
-      last = performance.now();
+      startMarketLoop();
       canvas.focus({ preventScroll: true });
     };
     if (opts.instant) reveal();
@@ -397,9 +424,11 @@
   }
 
   function frame(now) {
+    rafId = 0;
+    if (!active) return;
     const dt = Math.min(0.08, Math.max(0, (now - last) / 1000));
     last = now;
-    if (active && !anyDialogOpen()) {
+    if (!anyDialogOpen() && !document.hidden) {
       let rem = dt;
       while (rem > 0) {
         const stepDt = Math.min(1 / 60, rem);
@@ -413,7 +442,7 @@
         syncProjectedOverlays();
       }
     }
-    requestAnimationFrame(frame);
+    if (active) rafId = requestAnimationFrame(frame);
   }
 
   window.MarketLive = { world, stage, enterStall, showMarket };
@@ -439,5 +468,4 @@
   } else {
     showMarket({ instant: true });
   }
-  requestAnimationFrame(frame);
 })();

@@ -139,7 +139,7 @@
     }
     resize() {
       const {w,h} = this.g;
-      const dpr = Math.min(2,devicePixelRatio || 1);
+      const dpr = Math.min(1.5,devicePixelRatio || 1);
       this.canvas.width = w*dpr; this.canvas.height = h*dpr;
       this.c.setTransform(dpr,0,0,dpr,0,0);
     }

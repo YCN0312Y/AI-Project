@@ -23,19 +23,25 @@
   const sounds = new Sounds(storage.read('sound') !== 'off');
   const keeper = new Keeper(el('speech'),sounds);
   const effects = new Effects(el('fx'),game);
-  let stage;
-  try {
-    stage = new Stage(canvas,game);
-  } catch (error) {
-    console.error(error);
-    el('heading').textContent = '无法启动 3D 画面';
-    el('desc').textContent = '请用支持 WebGL 2 的浏览器打开游戏，并在浏览器设置里开启图形加速。';
-    el('primary').textContent='重新加载';
-    el('primary').onclick=()=>location.reload();
-    panel.showModal();
-    return;
+  let stage = null;
+  let rafId = 0;
+  function ensureStage() {
+    if (stage) return true;
+    try {
+      stage = new Stage(canvas,game);
+      return true;
+    } catch (error) {
+      console.error(error);
+      el('heading').textContent = '无法启动 3D 画面';
+      el('desc').textContent = '请用支持 WebGL 2 的浏览器打开游戏，并在浏览器设置里开启图形加速。';
+      el('primary').textContent='重新加载';
+      el('primary').onclick=()=>location.reload();
+      panel.showModal();
+      return false;
+    }
   }
   let active = !board.hidden;
+  if (active && !ensureStage()) return;
   let mode = 'play', drag = null, charge = null, pose = null;
   let last = performance.now(), dirty = true;
   const keys = new Set();
@@ -365,7 +371,7 @@
     if (!active || !board.clientWidth || !board.clientHeight) return;
     cancelSwing();
     game.resize(board.clientWidth,board.clientHeight);
-    stage.resize(); effects.resize(); dirty=true;
+    stage?.resize(); effects.resize(); dirty=true;
   });
   window.addEventListener('blur',cancelSwing);
   window.addEventListener('pagehide',savePack);
@@ -378,9 +384,16 @@
     }
   });
   canvas.addEventListener('webglcontextrestored',()=>{ dirty=true; });
+  function startLoop() {
+    if (!rafId) { last = performance.now(); rafId = requestAnimationFrame(frame); }
+  }
+  function stopLoop() {
+    if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+  }
   function openGoose() {
     board.hidden=false;
     active=true;
+    if (!ensureStage()) return;
     const w=board.clientWidth || window.innerWidth, h=board.clientHeight || window.innerHeight;
     game.resize(w,h);
     stage.resize();
@@ -390,6 +403,7 @@
     resume();
     stage.draw(pose);
     effects.draw(pose);
+    startLoop();
   }
   function closeGoose() {
     savePack();
@@ -398,6 +412,7 @@
     if (panel.open) panel.close();
     mode='play';
     active=false;
+    stopLoop();
     board.hidden=true;
   }
   registerStall('goose', {
@@ -430,9 +445,11 @@
   }
   window.XiaoJiShi={wallet,sounds,stalls,registerStall,openGoose,closeGoose,toggleSound,syncAllHud};
   function frame(now) {
+    rafId = 0;
+    if (!active) return;
     const dt = Math.min(.08,Math.max(0,(now-last)/1000));
     last=now;
-    if (active && mode==='play') {
+    if (mode==='play' && !document.hidden) {
       if (charge) {
         const direction=Number(keys.has('ArrowRight'))-Number(keys.has('ArrowLeft'));
         charge.slope=Toss.clamp(charge.slope+direction*dt*2.15,-1.66,1.66);
@@ -447,11 +464,11 @@
       if (mode==='play') keeper.update(game);
       dirty=true;
     }
-    if (active && dirty) {
+    if (stage && dirty && !document.hidden) {
       stage.draw(pose); effects.draw(pose);
       dirty=false;
     }
-    requestAnimationFrame(frame);
+    rafId = requestAnimationFrame(frame);
   }
-  stats(); soundIcon(); requestAnimationFrame(frame);
+  stats(); soundIcon(); if (active) startLoop();
 })();
