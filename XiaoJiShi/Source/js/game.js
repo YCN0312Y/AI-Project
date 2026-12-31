@@ -404,12 +404,31 @@
     open: openGoose,
     close: closeGoose,
     syncAudio: soundIcon,
+    syncHud: stats,
     badge() {
       const s = wallet.stalls.goose;
       return s && s.remaining > 0 ? '继续游玩 · 剩 ' + s.remaining + ' 圈' : null;
     }
   });
-  window.XiaoJiShi={wallet,sounds,stalls,registerStall,openGoose,closeGoose,toggleSound};
+  function syncAllHud(bumpCoins = false) {
+    stats();
+    for (const s of Object.values(stalls)) {
+      if (s.syncHud) s.syncHud();
+      else s.syncAudio?.();
+    }
+    window.XiaoJiShi?.syncMarketAudio?.();
+    if (bumpCoins) {
+      for (const id of ['marketCoins', 'coins', 'turtleCoins', 'lotteryCoins', 'clawCoins']) {
+        const node = el(id);
+        if (node) {
+          node.classList.remove('bump');
+          void node.offsetWidth;
+          node.classList.add('bump');
+        }
+      }
+    }
+  }
+  window.XiaoJiShi={wallet,sounds,stalls,registerStall,openGoose,closeGoose,toggleSound,syncAllHud};
   function frame(now) {
     const dt = Math.min(.08,Math.max(0,(now-last)/1000));
     last=now;

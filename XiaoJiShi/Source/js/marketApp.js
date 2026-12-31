@@ -26,6 +26,10 @@
   window.initLotteryStall?.(app);
   window.initClawStall?.(app);
 
+  function anyDialogOpen() {
+    return Boolean(marketPanel.open || el('mailPanel')?.open || el('devPanel')?.open);
+  }
+
   const world = new Market.MarketWorld();
   let stage;
   try {
@@ -62,7 +66,7 @@
     pins[s.id] = { pin, badge, stall: s };
     if (pin) {
       pin.onclick = () => {
-        if (!active || transitioning || marketPanel.open) return;
+        if (!active || transitioning || anyDialogOpen()) return;
         app.sounds.unlock();
         app.sounds.play('click');
         walkedOnce = true;
@@ -77,7 +81,7 @@
     navBtn.dataset.stall = s.id;
     navBtn.textContent = s.name;
     navBtn.onclick = () => {
-      if (!active || transitioning || marketPanel.open) return;
+      if (!active || transitioning || anyDialogOpen()) return;
       app.sounds.unlock();
       app.sounds.play('click');
       walkedOnce = true;
@@ -262,7 +266,7 @@
   app.syncMarketAudio = syncHud;
 
   enterBtn.onclick = () => {
-    if (!active || transitioning || marketPanel.open) return;
+    if (!active || transitioning || anyDialogOpen()) return;
     if (world.nearbyStall) enterStall(world.nearbyStall);
   };
 
@@ -293,7 +297,7 @@
 
   // Pointer: tap/click to walk (or enter stall) + drag for virtual joystick
   canvas.addEventListener('pointerdown', e => {
-    if (!active || transitioning || marketPanel.open || e.button !== 0 || !e.isPrimary) return;
+    if (!active || transitioning || anyDialogOpen() || e.button !== 0 || !e.isPrimary) return;
     e.preventDefault();
     app.sounds.unlock();
     canvas.focus({ preventScroll: true });
@@ -359,7 +363,7 @@
 
   const MOVE_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
   window.addEventListener('keydown', e => {
-    if (!active || transitioning || marketPanel.open || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!active || transitioning || anyDialogOpen() || e.ctrlKey || e.metaKey || e.altKey) return;
     if (MOVE_KEYS.has(e.code)) {
       e.preventDefault();
       keys.add(e.code);
@@ -395,7 +399,7 @@
   function frame(now) {
     const dt = Math.min(0.08, Math.max(0, (now - last) / 1000));
     last = now;
-    if (active && !marketPanel.open) {
+    if (active && !anyDialogOpen()) {
       let rem = dt;
       while (rem > 0) {
         const stepDt = Math.min(1 / 60, rem);
@@ -413,6 +417,10 @@
   }
 
   window.MarketLive = { world, stage, enterStall, showMarket };
+  window.initMailAndDev?.(app, {
+    clearInputs,
+    focusMarket: () => { if (active) canvas.focus({ preventScroll: true }); }
+  });
 
   // Boot decision: explicit #stall hash OR reload during active unfinished stall session -> resume stall; else open Market!
   const hashId = location.hash.replace(/^#/, '');

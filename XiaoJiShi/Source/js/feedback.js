@@ -108,6 +108,9 @@
       } else if (name === 'win') {
         this.tone(880, 1320, .18, .10, 'sine');
         this.tone(1320, 1760, .28, .10, 'sine', .10);
+      } else if (name === 'mail') {
+        this.tone(784, 988, .14, .10, 'sine');
+        this.tone(1175, 1568, .26, .11, 'sine', .11);
       } else this.tone(560,880,.1,.067);
     }
   }

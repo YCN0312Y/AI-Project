@@ -9,19 +9,39 @@
       this.storage = storage;
       this.balance = START;
       this.stalls = {};
+      this.reload();
+    }
+    reload() {
       try {
-        const data = JSON.parse(storage.getItem(KEY));
+        const data = JSON.parse(this.storage.getItem(KEY));
         if (Number.isSafeInteger(data?.coins) && data.coins>=0) {
           this.balance = data.coins;
           this.stalls = data.stalls || {};
+          return true;
         }
       } catch { /* In private browsing the current session still works. */ }
+      return false;
     }
-    save(stall, state) {
-      this.stalls[stall] = state;
+    persist() {
       try {
         this.storage.setItem(KEY,JSON.stringify({coins:this.balance,stalls:this.stalls}));
       } catch { /* Storage can also be unavailable for local files. */ }
+    }
+    save(stall, state) {
+      this.stalls[stall] = state;
+      this.persist();
+    }
+    credit(amount) {
+      if (!Number.isSafeInteger(amount) || amount<=0) return false;
+      this.balance+=amount;
+      this.persist();
+      return true;
+    }
+    setBalance(amount) {
+      if (!Number.isSafeInteger(amount) || amount<0) return false;
+      this.balance=amount;
+      this.persist();
+      return true;
     }
     buy(stall, price, state) {
       if (this.stalls[stall]) return false;

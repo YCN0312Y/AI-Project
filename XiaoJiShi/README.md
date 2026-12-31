@@ -11,6 +11,7 @@
 | 自由走动 | 键盘按 `WASD` 或 `↑ ↓ ← →` 方向键走动；也可以直接点击/轻触石板路面走到目标位置、按住屏幕拖拽虚拟摇杆，或点顶部摊位导览标签让角色自动走过去。 |
 | 选择并进入摊位 | 走到任意摊位前的金色区域，按 `E` / `空格` / `回车` 或点击屏幕下方「进入 xx 摊位」按钮进入；直接点击摊位或摊位招牌也会自动走过去并进入。 |
 | 返回集市 | 在任意摊位中，随时点右上角小房子按钮即可回到集市场景，未扔完的余圈、未刮完的彩票、进行中的赛龟、剩余抓取次数都会自动保留，并在对应摊位招牌下显示提示。 |
+| 邮箱与开发者发钱 | 集市右上角点信封按钮打开「小集市邮箱」，可一键领取开发者发放的零花钱，或粘贴 `XJS-...` 发钱口令/专属链接兑领。连点顶部「小集市」招牌 5 次、按 `Ctrl + Shift + D` 或访问 `?dev=1` 输入口令（默认 `8888`）可进入开发者模式，支持本机秒发到邮箱（同源多标签页实时弹窗）以及生成一次性防重领的发钱口令与链接。 |
 
 ## 四个游乐摊位一览
 
@@ -31,6 +32,7 @@
 | 路径 | 用途 |
 | --- | --- |
 | [Source/js/wallet.js](Source/js/wallet.js) | 小集市通用钱包与各摊位存档（`streetFair.save.v1`） |
+| [Source/js/mail.js](Source/js/mail.js) · [mailApp.js](Source/js/mailApp.js) | 零后端邮箱系统、发钱口令/专属链接编解码校验与开发者发钱面板 |
 | [Source/js/market.js](Source/js/market.js) · [marketModels.js](Source/js/marketModels.js) · [marketStage.js](Source/js/marketStage.js) · [marketApp.js](Source/js/marketApp.js) | 4 摊位 3D 集市场景模拟、建模、渲染与场景切换路由 |
 | [Source/js/round.js](Source/js/round.js) · [flick.js](Source/js/flick.js) · [models.js](Source/js/models.js) · [hand.js](Source/js/hand.js) · [stage.js](Source/js/stage.js) · [keeper.js](Source/js/keeper.js) · [game.js](Source/js/game.js) | 「套大鹅」摊位完整逻辑、3D 渲染与摊主语音交互 |
 | [Source/js/turtle.js](Source/js/turtle.js) · [turtleApp.js](Source/js/turtleApp.js) | 「乌龟赛跑」摊位赔率赛程模拟、3D 跑道与四只 3D 竞速乌龟 |
@@ -45,6 +47,7 @@
 ```powershell
 node dev/market.test.cjs
 node dev/stalls.test.cjs
+node dev/mail.test.cjs
 node dev/round.test.cjs
 node dev/keeper.test.cjs
 node dev/build.cjs

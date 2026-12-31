@@ -50,6 +50,7 @@ jobs:
         run: |
           node dev/market.test.cjs
           node dev/stalls.test.cjs
+          node dev/mail.test.cjs
           node dev/round.test.cjs
           node dev/keeper.test.cjs
 
