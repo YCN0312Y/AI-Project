@@ -1,0 +1,525 @@
+// 3D Pastel Arcade Claw Machine stall ("抓娃娃") renderer & interactive controls.
+(() => {
+  'use strict';
+  const T = THREE;
+  const PI = Math.PI, TAU = PI * 2;
+  const clamp = (x, a, b) => Math.max(a, Math.min(x, b));
+  const el = id => document.getElementById(id);
+
+  function initClawStall(app) {
+    const rootEl = el('claw');
+    const canvas = el('clawCanvas');
+    const fxCanvas = el('clawFx');
+    const fx = fxCanvas.getContext('2d');
+    const shopEl = el('clawShop');
+    const deckEl = el('clawDeck');
+    const countEl = el('clawCount');
+    const dropBtn = el('clawDrop');
+    const toastEl = el('clawToast');
+    const panel = el('clawPanel');
+
+    const machine = new ClawGame.ClawMachine();
+    const saved = app.wallet.stalls.claw;
+    if (saved && Number.isInteger(saved.plays) && saved.plays > 0) {
+      machine.reset(saved);
+    }
+
+    const gl = new T.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power' });
+    gl.setClearColor(0x000000, 0);
+    const scene = new T.Scene();
+    const TILT = 0.44, SIN = Math.sin(TILT), COS = Math.cos(TILT);
+    const camera = new T.OrthographicCamera(-3.5, 3.5, 2.5, -2.5, 0.2, 80);
+    camera.position.set(0, 1.35 + 24 * SIN, 0.05 + 24 * COS);
+    camera.rotation.x = -TILT;
+
+    const box = MarketToy.boxGeo;
+    const { sculpt } = Toy;
+
+    // 1. Pastel Teal & Sakura-Pink 3D Arcade Claw Cabinet Interior!
+    const cabinet = sculpt('clawCabinetInterior', (o, p) => {
+      // Warm cream plush floor + pastel striped back wall + side pillars
+      p(box(4.45, 0.16, 3.15), '#fff5dc', 0, -0.08, 0, 1, 1, 1, 0, 0, 0, 0.08);
+      p(box(4.55, 3.45, 0.16), '#ffeef5', 0, 1.68, -1.62, 1, 1, 1, 0, 0, 0, 0.06);
+      // Decorative pastel polka/star dots on back interior panel
+      for (let i = -3; i <= 3; i++) {
+        o(i % 2 ? '#a2ece4' : '#ffbed2', i * 0.56, 2.15 + (i % 2) * 0.22, -1.52, 0.16, 0.16, 0.04, 0, 0, 0, 0.18);
+        o(i % 2 ? '#ffe078' : '#b7e6ff', i * 0.52, 1.25 - (i % 2) * 0.18, -1.52, 0.13, 0.13, 0.04, 0, 0, 0, 0.18);
+      }
+      // Left & right pastel teal/pink cabinet walls & glowing front columns
+      p(box(0.24, 3.45, 3.15), '#55d2c7', -2.26, 1.68, 0, 1, 1, 1, 0, 0, 0, 0.24);
+      p(box(0.24, 3.45, 3.15), '#ff92b4', 2.26, 1.68, 0, 1, 1, 1, 0, 0, 0, 0.24);
+      // Overhead pastel cabinet crown + ceiling rail tracks
+      p(box(4.8, 0.38, 3.35), '#ff88ab', 0, 3.42, 0, 1, 1, 1, 0, 0, 0, 0.26);
+      for (const s of [-1, 1]) {
+        p(box(0.10, 0.10, 2.95), '#b8c4d2', s * 1.98, 2.92, 0, 1, 1, 1, 0, 0, 0, 0.45);
+      }
+      // Front-left glowing PRIZE CHUTE box (drop zone!)
+      p(box(1.06, 0.42, 0.92), '#333b4d', -1.48, 0.02, 0.92, 1, 1, 1, 0, 0, 0, 0.12);
+      // Clear acrylic rim around prize chute
+      p(box(1.16, 0.56, 0.08), '#ffd04c', -1.48, 0.28, 0.44, 1, 1, 1, 0, 0, 0, 0.42);
+      p(box(0.08, 0.56, 0.98), '#ffd04c', -0.92, 0.28, 0.92, 1, 1, 1, 0, 0, 0, 0.42);
+      p(box(1.16, 0.10, 0.08), '#ff6f9c', -1.48, 0.56, 0.44, 1, 1, 1, 0, 0, 0, 0.35);
+      p(box(0.08, 0.10, 0.98), '#ff6f9c', -0.92, 0.56, 0.92, 1, 1, 1, 0, 0, 0, 0.35);
+    });
+    scene.add(cabinet);
+
+    // 2. Overhead sliding gantry beam, trolley, telescoping steel cable & 3-prong chrome-gold claw!
+    const gantryBeam = sculpt('clawGantryBeam', (o, p) => {
+      p(box(4.0, 0.11, 0.14), '#d2dce6', 0, 0, 0, 1, 1, 1, 0, 0, 0, 0.48);
+    });
+    gantryBeam.position.y = 2.92;
+    scene.add(gantryBeam);
+
+    const trolley = sculpt('clawTrolley', (o, p) => {
+      p(box(0.42, 0.20, 0.36), '#ffbe2e', 0, 0, 0, 1, 1, 1, 0, 0, 0, 0.45);
+      p(new T.CylinderGeometry(0.10, 0.10, 0.22, 12), '#e34e26', 0, -0.14, 0, 1, 1, 1, 0, 0, 0, 0.4);
+    });
+    trolley.position.y = 2.88;
+    scene.add(trolley);
+
+    const cable = sculpt('clawCable', (o, p) => {
+      p(new T.CylinderGeometry(0.025, 0.025, 1.0, 8), '#c7d2df', 0, 0, 0, 1, 1, 1, 0, 0, 0, 0.5);
+    });
+    scene.add(cable);
+
+    const clawHead = new T.Group();
+    const clawHub = sculpt('clawHub', (o, p) => {
+      p(new T.CylinderGeometry(0.14, 0.18, 0.22, 14), '#ffd042', 0, 0.12, 0, 1, 1, 1, 0, 0, 0, 0.55);
+      o('#ff5c38', 0, 0.02, 0, 0.16, 0.09, 0.16, 0, 0, 0, 0.45);
+    });
+    clawHead.add(clawHub);
+
+    const prongs = [];
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * TAU + PI / 6;
+      const pivot = new T.Group();
+      pivot.rotation.y = a;
+      const arm = new T.Group();
+      const mesh = sculpt('clawProng', (o, p) => {
+        p(new T.CylinderGeometry(0.036, 0.034, 0.34, 8), '#dce5f0', 0.13, -0.14, 0, 1, 1, 1, 0, 0, 0.55, 0.55);
+        p(new T.CylinderGeometry(0.032, 0.022, 0.34, 8), '#dce5f0', 0.14, -0.40, 0, 1, 1, 1, 0, 0, -0.48, 0.55);
+        o('#ff6240', 0.04, -0.54, 0, 0.045, 0.045, 0.045, 0, 0, 0, 0.4);
+      });
+      arm.add(mesh);
+      pivot.add(arm);
+      clawHead.add(pivot);
+      prongs.push(arm);
+    }
+    scene.add(clawHead);
+
+    // Glowing floor laser-ring guide directly underneath the claw for effortless depth perception!
+    const guideMat = new T.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      uniforms: { uTime: { value: 0 }, uActive: { value: 1 } },
+      vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+      fragmentShader: `
+        uniform float uTime, uActive;
+        varying vec2 vUv;
+        void main() {
+          float r = length(vUv * 2.0 - 1.0);
+          float outer = 1.0 - smoothstep(0.02, 0.10, abs(r - 0.78));
+          float dotC = 1.0 - smoothstep(0.14, 0.24, r);
+          float pulse = 0.65 + 0.35 * sin(uTime * 5.0);
+          float a = (outer * 0.9 + dotC * 0.65) * pulse * uActive;
+          if (a < 0.02) discard;
+          vec3 col = mix(vec3(0.15, 0.88, 0.84), vec3(1.0, 0.92, 0.38), dotC);
+          gl_FragColor = vec4(col, a);
+        }
+      `
+    });
+    const guideRing = new T.Mesh(new T.PlaneGeometry(0.86, 0.86), guideMat);
+    guideRing.rotation.x = -PI / 2;
+    guideRing.position.y = 0.025;
+    scene.add(guideRing);
+
+    // 3. Adorable Sculpted 3D Plushie Factory!
+    function buildPlushMesh(kind) {
+      const g = new T.Group();
+      if (kind === 'whiteGoose' || kind === 'grayGoose' || kind === 'crownGoose') {
+        const rig = Toy.bird(kind === 'grayGoose');
+        rig.tiara.visible = kind === 'crownGoose';
+        rig.root.scale.setScalar(0.62);
+        g.add(rig.root);
+      } else if (kind === 'pinkBear') {
+        const bear = sculpt('plushPinkBear', (o) => {
+          o('#ffa3bc', 0, 0.26, 0, 0.27, 0.26, 0.23, 0, 0, 0, 0.1);
+          o('#ffd8e3', 0, 0.25, 0.18, 0.15, 0.15, 0.08, 0, 0, 0, 0.08);
+          o('#ff9bb6', 0, 0.58, 0, 0.26, 0.24, 0.24, 0, 0, 0, 0.1);
+          for (const s of [-1, 1]) {
+            o('#ff92b0', s * 0.20, 0.77, -0.02, 0.095, 0.095, 0.07, 0, 0, 0, 0.1);
+            o('#ffc8d8', s * 0.20, 0.77, 0.03, 0.055, 0.055, 0.03, 0, 0, 0, 0.08);
+            o('#2f191d', s * 0.095, 0.60, 0.21, 0.034, 0.038, 0.02, 0, 0, 0, 0.25);
+            o('#ff94b0', s * 0.26, 0.30, 0.06, 0.09, 0.12, 0.09, 0.2, 0, s * 0.3, 0.1);
+            o('#ff94b0', s * 0.14, 0.09, 0.14, 0.10, 0.09, 0.12, 0, 0, 0, 0.1);
+          }
+          o('#fff2e6', 0, 0.53, 0.22, 0.095, 0.072, 0.06, 0, 0, 0, 0.08);
+          o('#5c2e24', 0, 0.55, 0.27, 0.038, 0.026, 0.02, 0, 0, 0, 0.22);
+          o('#26c8c0', 0, 0.40, 0.18, 0.12, 0.055, 0.04, 0, 0, 0, 0.24);
+        });
+        g.add(bear);
+      } else if (kind === 'creamBunny') {
+        const bunny = sculpt('plushCreamBunny', (o) => {
+          o('#fff9ea', 0, 0.24, 0, 0.25, 0.25, 0.22, 0, 0, 0, 0.08);
+          o('#fffdf4', 0, 0.55, 0, 0.24, 0.23, 0.23, 0, 0, 0, 0.08);
+          for (const s of [-1, 1]) {
+            o('#fff9ea', s * 0.12, 0.88, -0.02, 0.072, 0.20, 0.055, 0, 0, -s * 0.18, 0.08);
+            o('#ffb7c8', s * 0.12, 0.87, 0.02, 0.04, 0.14, 0.025, 0, 0, -s * 0.18, 0.08);
+            o('#32191e', s * 0.095, 0.57, 0.20, 0.034, 0.042, 0.02, 0, 0, 0, 0.25);
+            o('#ff9bb0', s * 0.16, 0.51, 0.18, 0.048, 0.032, 0.02, 0, s * 0.4, 0, 0.06);
+            o('#fff9ea', s * 0.14, 0.09, 0.13, 0.095, 0.085, 0.11, 0, 0, 0, 0.08);
+          }
+          o('#ff7c98', 0, 0.52, 0.23, 0.032, 0.024, 0.02, 0, 0, 0, 0.18);
+          o('#ff6240', 0, 0.39, 0.18, 0.11, 0.05, 0.04, 0, 0, 0, 0.24);
+        });
+        g.add(bunny);
+      } else {
+        // luckyCat (招财橘猫!)
+        const cat = sculpt('plushLuckyCat', (o, p) => {
+          o('#ffbe5c', 0, 0.26, 0, 0.27, 0.26, 0.24, 0, 0, 0, 0.14);
+          o('#fff7e2', 0, 0.24, 0.17, 0.16, 0.16, 0.09, 0, 0, 0, 0.1);
+          o('#ffb852', 0, 0.57, 0, 0.27, 0.23, 0.24, 0, 0, 0, 0.14);
+          for (const s of [-1, 1]) {
+            p(new T.CylinderGeometry(0.008, 0.09, 0.18, 4), '#ff9d3b', s * 0.16, 0.78, 0, 1, 1, 1, 0, 0, -s * 0.24, 0.14);
+            o('#30191d', s * 0.10, 0.59, 0.21, 0.036, 0.038, 0.02, 0, 0, 0, 0.25);
+            o('#ff8c7c', s * 0.17, 0.53, 0.19, 0.048, 0.03, 0.02, 0, s * 0.4, 0, 0.06);
+          }
+          // Red collar & shiny golden lucky bell!
+          o('#ef3822', 0, 0.40, 0.16, 0.21, 0.055, 0.12, 0, 0, 0, 0.25);
+          o('#ffda3f', 0, 0.36, 0.25, 0.072, 0.072, 0.06, 0, 0, 0, 0.55);
+        });
+        g.add(cat);
+      }
+      const shade = Toy.shadow();
+      shade.rotation.x = -PI / 2;
+      shade.position.set(0.05, 0.015, 0.04);
+      shade.scale.set(0.42, 0.32, 1);
+      shade.material.uniforms.strength.value = 0.36;
+      g.add(shade);
+      return g;
+    }
+
+    const plushMeshes = new Map();
+    const plushGroup = new T.Group();
+    scene.add(plushGroup);
+
+    // Build pack buttons
+    for (const n of ClawGame.PACKS) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.id = 'clawBuy' + n;
+      btn.innerHTML = '<span>投币 ' + n + ' 次</span><small>' + ClawGame.cost(n) + ' 元</small>';
+      btn.onclick = () => buy(n);
+      shopEl.appendChild(btn);
+    }
+
+    let active = false;
+    let last = performance.now();
+    let bursts = [];
+    let toastTimer = 0;
+    const keys = new Set();
+    const padState = { x: 0, z: 0 };
+
+    function toast(msg, secs = 2.0) {
+      toastEl.textContent = msg;
+      toastEl.hidden = false;
+      toastTimer = secs;
+    }
+
+    function syncHud() {
+      el('clawCoins').textContent = app.wallet.balance;
+      el('clawScore').textContent = machine.score;
+      el('clawLeft').textContent = machine.plays;
+      shopEl.hidden = machine.purchased;
+      countEl.hidden = !machine.purchased;
+      deckEl.hidden = !machine.purchased;
+      dropBtn.disabled = machine.phase !== 'aiming' || machine.plays <= 0;
+      const btn = el('clawAudio');
+      const on = app.sounds.enabled;
+      btn.querySelector('use').setAttribute('href', on ? '#sound-on' : '#sound-off');
+      btn.setAttribute('aria-label', on ? '关闭音效' : '打开音效');
+    }
+
+    function save() {
+      if (machine.purchased && !machine.done) app.wallet.save('claw', machine.snapshot());
+    }
+
+    function buy(plays) {
+      if (machine.purchased && !machine.done) return;
+      app.sounds.unlock(); app.sounds.play('click');
+      const pack = machine.newPack(plays);
+      if (!app.wallet.buy('claw', ClawGame.cost(plays), pack)) {
+        showDialog('poor', plays);
+        return;
+      }
+      machine.reset(pack);
+      if (panel.open) panel.close();
+      syncHud();
+      toast('方向键/摇杆移动抓手，点「下爪」抓娃娃！', 2.6);
+      canvas.focus({ preventScroll: true });
+    }
+
+    function showDialog(kind, plays = machine.lastPack) {
+      keys.clear(); padState.x = padState.z = 0;
+      const over = kind === 'over', poor = kind === 'poor', help = kind === 'help';
+      panel.classList.toggle('award', over && machine.caught > 0);
+      el('clawHeading').textContent = poor ? '余额不足' : help ? '抓娃娃玩法' : '本局结算';
+      if (poor) {
+        el('clawDesc').textContent = '你还有 ' + app.wallet.balance + ' 元，投币 ' + plays + ' 次需要 ' + ClawGame.cost(plays) + ' 元。';
+      } else if (help) {
+        el('clawDesc').innerHTML =
+          '<div class="instructions">' +
+          '<p>单次 <em>5 元</em>，5 次套餐 <em>20 元</em>。用方向键 / <em>WASD</em> 或左下角方向键移动抓手。</p>' +
+          '<p>地面上的 <em>光圈</em> 标示抓手正下方落点，尽量对准玩偶中心再按 <em>空格 / 下爪</em>！</p>' +
+          '<p>小白鹅/灰鹅/草莓熊 <em>8 元</em>，奶油兔 <em>10 元</em>，招财橘猫 <em>12 元</em>，稀有 <em>皇冠金鹅 25 元</em>！</p></div>';
+      } else {
+        const net = machine.score - machine.spent;
+        const list = machine.catches.length ? '抓到：' + machine.catches.join('、') : '这次差一点就抓到啦！';
+        el('clawDesc').innerHTML =
+          '<div class="result">赢得 <b>' + machine.score + '</b> 元</div>' +
+          '<p>' + list + '</p>' +
+          '<p>本局花费 ' + machine.spent + ' 元 · 收支 ' + (net >= 0 ? '+' : '') + net + ' 元 · 余额 <em>' + app.wallet.balance + '</em> 元</p>';
+      }
+      el('clawPrimary').textContent = over ? ClawGame.cost(machine.lastPack) + ' 元再投 ' + machine.lastPack + ' 次' : '知道了';
+      el('clawPrimary').onclick = () => {
+        app.sounds.play('click');
+        if (over) { machine.reset(null); buy(machine.lastPack); return; }
+        panel.close();
+        if (poor) { machine.reset(null); syncHud(); }
+        canvas.focus({ preventScroll: true });
+      };
+      el('clawSecondary').hidden = !over;
+      el('clawSecondary').textContent = '返回集市';
+      el('clawSecondary').onclick = () => {
+        panel.close();
+        machine.reset(null);
+        app.returnToMarket('claw');
+      };
+      panel.showModal();
+    }
+
+    function doDrop() {
+      if (!active || panel.open) return;
+      app.sounds.unlock();
+      if (machine.drop(() => app.sounds.play('claw'))) {
+        save();
+        syncHud();
+      }
+    }
+
+    function onEvent(type, info) {
+      if (type === 'grab') {
+        if (info.held) {
+          app.sounds.play('click');
+          toast('抓住了 ' + info.held.name + '！', 1.6);
+        } else {
+          app.sounds.play('miss');
+          toast('抓空了，下次对准光圈中心！', 1.6);
+        }
+      } else if (type === 'slip') {
+        app.sounds.play('slip');
+        toast('哎呀，' + info.plush.name + ' 滑掉啦！', 1.8);
+      } else if (type === 'catch') {
+        app.sounds.play('win');
+        app.wallet.award('claw', info.plush.value, machine.snapshot());
+        toast('🎉 抓到 ' + info.plush.name + ' +' + info.plush.value + '元！', 2.4);
+        bursts.push({
+          text: info.plush.name + ' +' + info.plush.value + '元',
+          age: 0
+        });
+        syncHud();
+      } else if (type === 'next') {
+        save();
+        syncHud();
+      } else if (type === 'done') {
+        app.sounds.play('done');
+        app.wallet.save('claw', null);
+        syncHud();
+        showDialog('over');
+      }
+    }
+
+    // Bind chunky arcade 4-way buttons (mouse + touch hold!)
+    const dirButtons = [
+      ['clawUp', 0, -1], ['clawDown', 0, 1], ['clawLeftBtn', -1, 0], ['clawRightBtn', 1, 0]
+    ];
+    for (const [id, dx, dz] of dirButtons) {
+      const btn = el(id);
+      const start = e => {
+        e.preventDefault();
+        app.sounds.unlock();
+        padState.x = dx; padState.z = dz;
+        btn.classList.add('pressed');
+      };
+      const stop = () => {
+        if (padState.x === dx && padState.z === dz) { padState.x = 0; padState.z = 0; }
+        btn.classList.remove('pressed');
+      };
+      btn.addEventListener('pointerdown', start);
+      btn.addEventListener('pointerup', stop);
+      btn.addEventListener('pointerleave', stop);
+      btn.addEventListener('pointercancel', stop);
+    }
+    dropBtn.onclick = doDrop;
+
+    window.addEventListener('keydown', e => {
+      if (!active || panel.open || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
+        e.preventDefault(); keys.add(e.code); return;
+      }
+      if ((e.code === 'Space' || e.code === 'Enter') && e.target.tagName !== 'BUTTON') {
+        e.preventDefault(); doDrop();
+      }
+    });
+    window.addEventListener('keyup', e => { keys.delete(e.code); });
+
+    el('clawToMarket').onclick = () => app.returnToMarket('claw');
+    el('clawAudio').onclick = () => { app.toggleSound(); syncHud(); };
+    el('clawHelp').onclick = () => { app.sounds.unlock(); app.sounds.play('click'); showDialog('help'); };
+    panel.addEventListener('cancel', e => {
+      e.preventDefault(); panel.close();
+      if (machine.done) { machine.reset(null); syncHud(); }
+    });
+
+    function resize() {
+      const w = rootEl.clientWidth || window.innerWidth;
+      const h = rootEl.clientHeight || window.innerHeight;
+      const aspect = w / Math.max(1, h);
+      const dpr = Math.min(2, window.devicePixelRatio || 1, Math.sqrt(5200000 / (w * h)));
+      gl.setPixelRatio(dpr);
+      gl.setSize(w, h, false);
+
+      const halfH = Math.max(2.75, 2.72 / aspect);
+      const halfW = halfH * aspect;
+      Object.assign(camera, { left: -halfW, right: halfW, top: halfH, bottom: -halfH });
+      camera.updateProjectionMatrix();
+
+      const fxDpr = Math.min(2, window.devicePixelRatio || 1);
+      fxCanvas.width = w * fxDpr; fxCanvas.height = h * fxDpr;
+      fx.setTransform(fxDpr, 0, 0, fxDpr, 0, 0);
+    }
+
+    function sync3D() {
+      const c = machine.claw;
+      gantryBeam.position.z = c.z;
+      trolley.position.set(c.x, 2.88, c.z);
+
+      const cableLen = Math.max(0.12, 2.82 - c.y);
+      cable.position.set(c.x, c.y + cableLen / 2, c.z);
+      cable.scale.set(1, cableLen, 1);
+
+      clawHead.position.set(c.x, c.y, c.z);
+      clawHead.rotation.set(c.swayZ, 0, c.swayX);
+      for (const arm of prongs) {
+        arm.rotation.z = 0.08 + c.jaw * 0.56;
+      }
+
+      guideRing.position.set(c.x, 0.025, c.z);
+      guideMat.uniforms.uTime.value = machine.time;
+      guideMat.uniforms.uActive.value = machine.phase === 'aiming' ? 1 : 0.25;
+
+      // Sync plushie meshes
+      const liveIds = new Set();
+      for (const p of machine.plushies) {
+        liveIds.add(p.id);
+        let m = plushMeshes.get(p.id);
+        if (!m) {
+          m = buildPlushMesh(p.kind);
+          plushGroup.add(m);
+          plushMeshes.set(p.id, m);
+        }
+        m.position.set(p.x, p.y, p.z);
+        m.rotation.set(p.tiltX, p.yaw, p.tiltZ);
+      }
+      for (const [id, m] of plushMeshes) {
+        if (!liveIds.has(id)) {
+          plushGroup.remove(m);
+          plushMeshes.delete(id);
+        }
+      }
+    }
+
+    function drawFx(dt) {
+      const w = rootEl.clientWidth || window.innerWidth;
+      const h = rootEl.clientHeight || window.innerHeight;
+      fx.clearRect(0, 0, w, h);
+      const colors = ['#ffb00a', '#1fd8d3', '#ff4935', '#ff68a4', '#87d745'];
+      for (const b of bursts) {
+        b.age += dt;
+        const k = clamp(b.age / 1.35, 0, 1);
+        const cx = w * 0.5, cy = h * 0.42;
+        for (let i = 0; i < 24; i++) {
+          const a = i * 2.399;
+          const dist = (35 + k * 210) * (0.7 + 0.35 * Math.cos(i * 4));
+          const px = cx + Math.cos(a) * dist;
+          const py = cy + Math.sin(a) * dist + 140 * k * k;
+          fx.save();
+          fx.globalAlpha = 1 - k;
+          fx.translate(px, py); fx.rotate(i + k * 8);
+          fx.fillStyle = colors[i % colors.length];
+          fx.fillRect(-5, -8, 10, 16);
+          fx.restore();
+        }
+        fx.save();
+        fx.globalAlpha = clamp((1 - k) * 3, 0, 1);
+        fx.translate(cx, cy - k * 55);
+        fx.font = '900 ' + Math.round(clamp(w * 0.045, 22, 38)) + 'px "Microsoft YaHei",sans-serif';
+        fx.textAlign = 'center'; fx.textBaseline = 'middle';
+        fx.lineWidth = 7; fx.lineJoin = 'round'; fx.strokeStyle = '#99330a';
+        fx.fillStyle = '#fff574';
+        fx.strokeText(b.text, 0, 0); fx.fillText(b.text, 0, 0);
+        fx.restore();
+      }
+      bursts = bursts.filter(b => b.age < 1.35);
+    }
+
+    function frame(now) {
+      const dt = Math.min(0.08, Math.max(0, (now - last) / 1000));
+      last = now;
+      if (active && !panel.open) {
+        if (toastTimer > 0) {
+          toastTimer -= dt;
+          if (toastTimer <= 0) toastEl.hidden = true;
+        }
+        const ix = padState.x || (Number(keys.has('KeyD') || keys.has('ArrowRight')) - Number(keys.has('KeyA') || keys.has('ArrowLeft')));
+        const iz = padState.z || (Number(keys.has('KeyS') || keys.has('ArrowDown')) - Number(keys.has('KeyW') || keys.has('ArrowUp')));
+        machine.step(dt, { x: ix, z: iz }, onEvent);
+        sync3D();
+        gl.render(scene, camera);
+        drawFx(dt);
+      }
+      requestAnimationFrame(frame);
+    }
+
+    window.addEventListener('resize', () => { if (active) resize(); });
+
+    app.registerStall('claw', {
+      open() {
+        rootEl.hidden = false;
+        active = true;
+        if (panel.open) panel.close();
+        resize();
+        syncHud();
+        sync3D();
+        gl.render(scene, camera);
+        canvas.focus({ preventScroll: true });
+      },
+      close() {
+        save();
+        keys.clear(); padState.x = padState.z = 0;
+        if (panel.open) panel.close();
+        active = false;
+        rootEl.hidden = true;
+      },
+      syncAudio: syncHud,
+      badge() {
+        const s = app.wallet.stalls.claw;
+        return s && s.plays > 0 ? '继续游玩 · 剩 ' + s.plays + ' 次' : null;
+      }
+    });
+
+    requestAnimationFrame(frame);
+  }
+
+  window.initClawStall = initClawStall;
+})();

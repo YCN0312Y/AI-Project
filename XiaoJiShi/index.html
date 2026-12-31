@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+  <meta name="theme-color" content="#ffd881">
+  <title>小集市 · 街边游乐摊</title>
+  <link rel="icon" href="Source/art/marketSign.png">
+  <link rel="stylesheet" href="Source/game.css">
+</head>
+<body>
+  <svg id="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <defs>
+      <linearGradient id="gold" x2="0" y2="1">
+        <stop stop-color="#ffffae"/><stop offset=".4" stop-color="#ffda3f"/><stop offset="1" stop-color="#ff9e04"/>
+      </linearGradient>
+      <linearGradient id="rim" x2=".4" y2="1">
+        <stop stop-color="#fffbea"/><stop offset=".29" stop-color="#ffe57c"/><stop offset=".66" stop-color="#ffb71a"/><stop offset="1" stop-color="#e16a08"/>
+      </linearGradient>
+      <symbol id="coin" viewBox="0 0 64 64">
+        <circle cx="32" cy="33" r="29" fill="#de6606" stroke="#993710" stroke-width="3"/>
+        <circle cx="32" cy="30" r="29" fill="url(#rim)" stroke="#fff198" stroke-width="2"/>
+        <circle cx="32" cy="30" r="21.5" fill="#e77902" stroke="#ffd74f" stroke-width="2"/>
+        <circle cx="32" cy="32" r="19.5" fill="url(#gold)"/>
+        <path d="M32 14l5 10 11 2-8 8 2 11-10-5-10 5 2-11-8-8 11-2z" fill="#fff4a1" stroke="#ed8803" stroke-width="2.6" stroke-linejoin="round"/>
+        <path d="M11 9l2 6 6 2-6 2-2 6-2-6-6-2 6-2z" fill="white"/>
+      </symbol>
+      <symbol id="cup" viewBox="0 0 48 48">
+        <path d="M13 10H4q0 14 14 14m16-14h9q-1 14-14 14" fill="none" stroke="#ffc42b" stroke-width="4.5"/>
+        <path d="M20 24h8v10l8 4v4H12v-4l8-4z" fill="url(#gold)"/>
+        <path d="M10 5h28q0 24-14 24T10 5" fill="url(#gold)"/>
+        <path d="M15 9q0 7 3 11" stroke="#fffddd" stroke-width="3" stroke-linecap="round"/>
+      </symbol>
+      <symbol id="sound-on" viewBox="0 0 48 48">
+        <path d="M5 17h8L25 7v34L13 31H5z" stroke-width="3" stroke-linejoin="round"/>
+        <path d="M32 16q8 8 0 16m6-23q14 15 0 30" fill="none" stroke-width="4.2" stroke-linecap="round"/>
+      </symbol>
+      <symbol id="sound-off" viewBox="0 0 48 48">
+        <path d="M5 17h8L25 7v34L13 31H5z" stroke-width="3" stroke-linejoin="round"/>
+        <path d="M32 18l11 12m0-12L32 30" fill="none" stroke-width="4.2" stroke-linecap="round"/>
+      </symbol>
+      <symbol id="pause" viewBox="0 0 48 48">
+        <rect x="9" y="7" width="11" height="34" rx="4.5"/><rect x="28" y="7" width="11" height="34" rx="4.5"/>
+      </symbol>
+      <symbol id="help" viewBox="0 0 48 48">
+        <path d="M13 15C13 5 34 3 34 15c0 8-10 7-10 14" fill="none" stroke-width="7.4" stroke-linecap="round"/>
+        <circle cx="24" cy="39" r="4"/>
+      </symbol>
+      <symbol id="back-market" viewBox="0 0 48 48">
+        <path d="M6 23L24 8l18 15" fill="none" stroke-width="5.6" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M12 22v16a3 3 0 0 0 3 3h18a3 3 0 0 0 3-3V22" fill="none" stroke-width="5" stroke-linejoin="round"/>
+        <path d="M20 41V30a4 4 0 0 1 8 0v11" fill="none" stroke-width="4.5" stroke-linecap="round"/>
+      </symbol>
+      <symbol id="hoops" viewBox="0 0 76 72">
+        <g fill="none" stroke-width="7">
+          <ellipse cx="31" cy="35" rx="22" ry="28" transform="rotate(-26,31,35)" stroke="#e34729"/>
+          <ellipse cx="39" cy="35" rx="22" ry="28" transform="rotate(9,39,35)" stroke="#1ad8cc"/>
+          <g transform="rotate(36,44,38)">
+            <ellipse cx="44" cy="38" rx="22" ry="28" stroke="url(#gold)"/>
+            <ellipse cx="44" cy="38" rx="22" ry="28" stroke="#fff6df" stroke-dasharray="9 30.4"/>
+          </g>
+        </g>
+      </symbol>
+    </defs>
+  </svg>
+
+  <!-- 1. 小集市主场景 (4 摊位自由走动) -->
+  <section id="market" aria-label="小集市">
+    <div id="marketSky" aria-hidden="true"></div>
+    <canvas id="marketCanvas" tabindex="0" aria-label="小集市街道，按 WASD 或方向键走动，点击地面行走，走到任意摊位前按 E 或点击按钮进入"></canvas>
+    <canvas id="marketFx" aria-hidden="true"></canvas>
+
+    <button id="pin_turtle" class="stall-pin" type="button" aria-label="前往乌龟赛跑摊位" hidden>
+      <img src="Source/art/turtleSign.png" alt="乌龟赛跑" draggable="false">
+      <span id="badge_turtle" class="pin-badge" hidden></span>
+    </button>
+    <button id="pin_goose" class="stall-pin" type="button" aria-label="前往套大鹅摊位" hidden>
+      <img src="Source/art/sign.png" alt="套大鹅" draggable="false">
+      <span id="badge_goose" class="pin-badge" hidden></span>
+    </button>
+    <button id="pin_lottery" class="stall-pin" type="button" aria-label="前往刮彩票摊位" hidden>
+      <img src="Source/art/lotterySign.png" alt="刮彩票" draggable="false">
+      <span id="badge_lottery" class="pin-badge" hidden></span>
+    </button>
+    <button id="pin_claw" class="stall-pin" type="button" aria-label="前往抓娃娃摊位" hidden>
+      <img src="Source/art/clawSign.png" alt="抓娃娃" draggable="false">
+      <span id="badge_claw" class="pin-badge" hidden></span>
+    </button>
+
+    <div id="marketPricePin" class="world-sign price-pin" aria-hidden="true" hidden><span><i>大鹅/<b>1</b>元</i><i>鹅王/<b>5</b>元</i></span></div>
+    <div id="marketSpeech" role="status" aria-live="polite" aria-atomic="true" hidden></div>
+
+    <header class="market-title"><img src="Source/art/marketSign.png" alt="小集市" draggable="false"></header>
+    <div class="stats">
+      <div class="score"><svg><use href="#coin"/></svg><span>余额</span><strong id="marketCoins">100</strong><span>元</span></div>
+    </div>
+    <nav>
+      <button class="round" id="marketAudio" aria-label="关闭音效" title="音效"><svg><use href="#sound-on"/></svg></button>
+      <button class="round" id="marketHelp" aria-label="集市说明" title="集市说明"><svg><use href="#help"/></svg></button>
+    </nav>
+
+    <div id="stallBar" role="navigation" aria-label="集市摊位导览"></div>
+
+    <div id="enterPrompt" hidden>
+      <button id="enterStall" class="action enter-btn" type="button">
+        <span id="enterLabel">进入摊位</span>
+        <small id="enterHint"></small>
+      </button>
+    </div>
+    <div id="marketHint" aria-live="polite">WASD / 方向键 或 点击地面走动 · 走到摊位前进入</div>
+    <div id="joystick" aria-hidden="true" hidden><div class="joy-knob"></div></div>
+
+    <dialog id="marketPanel" aria-labelledby="marketHeading">
+      <div class="inner">
+        <h2 id="marketHeading">小集市导览</h2>
+        <div id="marketDesc" class="instructions">
+          <p>欢迎来到 <em>小集市</em>！街上现在开放了四个游乐摊位：<em>乌龟赛跑</em>、<em>套大鹅</em>、<em>刮彩票</em>、<em>抓娃娃</em>。</p>
+          <p><strong>走动方式：</strong>用键盘 <em>WASD / 方向键</em>、点击石板路面行走、按住屏幕拖拽虚拟摇杆，或点击上方摊位导览自动走过去。</p>
+          <p><strong>选择摊位：</strong>走到任意摊位前的金色区域，按 <em>E / 空格</em> 或点击下方按钮即可进入游玩；直接点击摊位或招牌也会自动走过去并进入。</p>
+          <p>所有摊位共用同一份钱包余额，未完成的余圈/彩票/赛龟/抓取次数会自动保留，随时可点右上角小房子返回集市。</p>
+        </div>
+        <button id="marketPanelClose" class="action" type="button">知道了</button>
+      </div>
+    </dialog>
+  </section>
+
+  <!-- 2. 套大鹅摊位 -->
+  <main id="game" aria-label="套大鹅" hidden>
+    <div id="street"></div>
+    <div id="mural" aria-hidden="true"></div>
+    <div id="keeper">
+      <div class="uncle" role="img" aria-label="摊主大爷"></div>
+      <div class="price"><span><i>大鹅/<b id="normalPrice">1</b>元</i><i>鹅王/<b id="royalPrice">5</b>元</i></span></div>
+    </div>
+    <div id="counter"></div>
+    <canvas id="play" tabindex="0" aria-label="投圈场，按住手里的圈，向前甩动时松手。键盘按住空格蓄力，左右键转向，松开空格投出"></canvas>
+    <canvas id="fx" aria-hidden="true"></canvas>
+    <h1><img src="Source/art/sign.png" alt="套大鹅" draggable="false"></h1>
+    <div id="speech" role="status" aria-live="polite" aria-atomic="true" hidden></div>
+    <div class="stats">
+      <div class="score"><svg><use href="#coin"/></svg><span>余额</span><strong id="coins">100</strong><span>元</span></div>
+      <div class="best"><svg><use href="#cup"/></svg>本局 <b id="score">0</b>元</div>
+    </div>
+    <nav>
+      <button class="round" id="toMarket" aria-label="返回小集市" title="返回小集市"><svg><use href="#back-market"/></svg></button>
+      <button class="round" id="audio" aria-label="关闭音效" title="音效"><svg><use href="#sound-on"/></svg></button>
+      <button class="round" id="rules" aria-label="玩法说明" title="玩法说明"><svg><use href="#help"/></svg></button>
+      <button class="round" id="break" aria-label="暂停" title="暂停 (Esc)"><svg><use href="#pause"/></svg></button>
+    </nav>
+    <div class="count" id="count" hidden>
+      <svg><use href="#hoops"/></svg><span>剩余</span><strong id="left">0</strong><span>圈</span>
+      <button id="refill" type="button" aria-haspopup="dialog">＋补圈</button>
+    </div>
+    <div id="batch" role="group" aria-label="每次甩出的圈数" hidden>
+      <span>一次扔</span>
+    </div>
+    <div id="shop" class="packs" role="group" aria-label="选择购买数量"></div>
+    <div id="announce" aria-live="polite"></div>
+    <dialog id="panel" aria-labelledby="heading">
+      <div class="inner">
+        <h2 id="heading"></h2>
+        <div id="desc"></div>
+        <div id="refillOptions" class="packs" role="group" aria-label="补买圈数" hidden></div>
+        <div id="quantity" hidden>
+          <div class="stepper">
+            <button id="less" aria-label="减少一个圈">−</button>
+            <input id="amount" type="number" min="1" step="1" inputmode="numeric" aria-label="一次扔几个圈" aria-describedby="amountHint">
+            <button id="more" aria-label="增加一个圈">+</button>
+          </div>
+          <input id="slider" type="range" min="1" step="1" aria-label="滑动调整扔圈数量">
+          <div class="limits"><span>1 圈</span><button id="allRings">全部</button></div>
+          <div id="amountHint" role="status"></div>
+        </div>
+        <button id="primary" class="action"></button>
+        <button id="secondary" class="action light" hidden></button>
+      </div>
+    </dialog>
+  </main>
+
+  <!-- 3. 乌龟赛跑摊位 -->
+  <section id="turtle" class="stall-view" aria-label="乌龟赛跑" hidden>
+    <div class="booth-bg turtle-bg" aria-hidden="true"></div>
+    <canvas id="turtleCanvas" tabindex="0" aria-label="乌龟赛跑赛场，选择看好的冠军乌龟与押注金额开赛，按空格可敲锣助威"></canvas>
+    <canvas id="turtleFx" aria-hidden="true"></canvas>
+    <header class="stall-header"><img src="Source/art/turtleSign.png" alt="乌龟赛跑" draggable="false"></header>
+    <div class="stats">
+      <div class="score"><svg><use href="#coin"/></svg><span>余额</span><strong id="turtleCoins">100</strong><span>元</span></div>
+      <div class="best"><svg><use href="#cup"/></svg>本场 <b id="turtleScore">0</b>元</div>
+    </div>
+    <nav>
+      <button class="round" id="turtleToMarket" aria-label="返回小集市" title="返回小集市"><svg><use href="#back-market"/></svg></button>
+      <button class="round" id="turtleAudio" aria-label="关闭音效" title="音效"><svg><use href="#sound-on"/></svg></button>
+      <button class="round" id="turtleHelp" aria-label="玩法说明" title="玩法说明"><svg><use href="#help"/></svg></button>
+    </nav>
+    <div id="turtleBetPanel" class="turtle-bet-panel">
+      <div id="turtlePicker" class="turtle-picker" role="group" aria-label="选择押注乌龟"></div>
+      <div class="turtle-bet-row">
+        <div id="turtleBets" class="turtle-bets" role="group" aria-label="选择押注金额"></div>
+        <button id="turtleStart" class="action turtle-start" type="button"></button>
+      </div>
+    </div>
+    <div id="turtleCheerBar" class="turtle-cheer-bar" hidden>
+      <button id="turtleCheer" class="action cheer-btn" type="button">敲锣呐喊助威！</button>
+    </div>
+    <dialog id="turtlePanel" aria-labelledby="turtleHeading">
+      <div class="inner">
+        <h2 id="turtleHeading"></h2>
+        <div id="turtleDesc"></div>
+        <button id="turtlePrimary" class="action" type="button"></button>
+        <button id="turtleSecondary" class="action light" type="button" hidden></button>
+      </div>
+    </dialog>
+  </section>
+
+  <!-- 4. 刮彩票摊位 -->
+  <section id="lottery" class="stall-view" aria-label="刮彩票" hidden>
+    <div class="booth-bg lottery-bg" aria-hidden="true"></div>
+    <div class="lottery-desk" aria-hidden="true"></div>
+    <header class="stall-header"><img src="Source/art/lotterySign.png" alt="刮彩票" draggable="false"></header>
+    <div class="stats">
+      <div class="score"><svg><use href="#coin"/></svg><span>余额</span><strong id="lotteryCoins">100</strong><span>元</span></div>
+      <div class="best"><svg><use href="#cup"/></svg>本场 <b id="lotteryScore">0</b>元</div>
+    </div>
+    <nav>
+      <button class="round" id="lotteryToMarket" aria-label="返回小集市" title="返回小集市"><svg><use href="#back-market"/></svg></button>
+      <button class="round" id="lotteryAudio" aria-label="关闭音效" title="音效"><svg><use href="#sound-on"/></svg></button>
+      <button class="round" id="lotteryHelp" aria-label="玩法说明" title="玩法说明"><svg><use href="#help"/></svg></button>
+    </nav>
+    <div class="lottery-stage">
+      <div id="lotteryTiers" class="ticket-tiers" role="group" aria-label="选择彩票面值"></div>
+      <div id="lotteryTicketWrap" class="ticket-wrap" hidden>
+        <div class="lottery-card">
+          <div class="ticket-head">
+            <strong id="ticketTitle">招财大鹅</strong>
+            <div id="ticketLucky" class="ticket-lucky"></div>
+          </div>
+          <p class="ticket-rule">刮出与「中奖号码」相同的数字，或 ★金鹅 / ★皇冠 即中下方奖金！</p>
+          <div class="scratch-box">
+            <div id="ticketGrid" class="ticket-grid"></div>
+            <canvas id="scratchCanvas" aria-label="刮奖涂层，按住涂抹刮开"></canvas>
+          </div>
+        </div>
+        <div class="ticket-actions">
+          <button id="lotteryRevealAll" class="action" type="button">一键刮开</button>
+          <div id="lotteryResultBar" class="lottery-result-bar" hidden>
+            <div id="lotteryResultText" class="lottery-result-text"></div>
+            <div class="lottery-result-btns">
+              <button id="lotteryAgain" class="action" type="button">再来一张</button>
+              <button id="lotterySwitch" class="action light" type="button">换一种票</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div id="scratchCoin" aria-hidden="true" hidden><svg><use href="#coin"/></svg></div>
+    <canvas id="lotteryFx" aria-hidden="true"></canvas>
+    <dialog id="lotteryPanel" aria-labelledby="lotteryHeading">
+      <div class="inner">
+        <h2 id="lotteryHeading"></h2>
+        <div id="lotteryDesc"></div>
+        <button id="lotteryPanelClose" class="action" type="button">知道了</button>
+      </div>
+    </dialog>
+  </section>
+
+  <!-- 5. 抓娃娃机摊位 -->
+  <section id="claw" class="stall-view" aria-label="抓娃娃" hidden>
+    <div class="booth-bg claw-bg" aria-hidden="true"></div>
+    <canvas id="clawCanvas" tabindex="0" aria-label="抓娃娃机，使用方向键或左下角方向键移动抓手，按空格或下爪按钮抓取玩偶"></canvas>
+    <canvas id="clawFx" aria-hidden="true"></canvas>
+    <header class="stall-header"><img src="Source/art/clawSign.png" alt="抓娃娃" draggable="false"></header>
+    <div class="stats">
+      <div class="score"><svg><use href="#coin"/></svg><span>余额</span><strong id="clawCoins">100</strong><span>元</span></div>
+      <div class="best"><svg><use href="#cup"/></svg>本局 <b id="clawScore">0</b>元</div>
+    </div>
+    <nav>
+      <button class="round" id="clawToMarket" aria-label="返回小集市" title="返回小集市"><svg><use href="#back-market"/></svg></button>
+      <button class="round" id="clawAudio" aria-label="关闭音效" title="音效"><svg><use href="#sound-on"/></svg></button>
+      <button class="round" id="clawHelp" aria-label="玩法说明" title="玩法说明"><svg><use href="#help"/></svg></button>
+    </nav>
+    <div class="stall-legend claw-legend">玩偶 <b>8~12</b>元 · 皇冠金鹅 <b>25</b>元</div>
+    <div id="clawToast" class="claw-toast" role="status" aria-live="polite" hidden></div>
+    <div id="clawCount" class="pill-counter claw-counter" hidden><span>剩余</span><strong id="clawLeft">0</strong><span>次</span></div>
+    <div id="clawShop" class="packs stall-shop claw-shop" role="group" aria-label="投币开始抓娃娃"></div>
+    <div id="clawDeck" class="claw-deck" hidden>
+      <div class="dpad" role="group" aria-label="抓手方向控制">
+        <button id="clawUp" type="button" class="dpad-btn up" aria-label="向后移动抓手">▲</button>
+        <button id="clawLeftBtn" type="button" class="dpad-btn left" aria-label="向左移动抓手">◀</button>
+        <button id="clawRightBtn" type="button" class="dpad-btn right" aria-label="向右移动抓手">▶</button>
+        <button id="clawDown" type="button" class="dpad-btn down" aria-label="向前移动抓手">▼</button>
+      </div>
+      <button id="clawDrop" class="action drop-btn" type="button">下 爪！</button>
+    </div>
+    <dialog id="clawPanel" aria-labelledby="clawHeading">
+      <div class="inner">
+        <h2 id="clawHeading"></h2>
+        <div id="clawDesc"></div>
+        <button id="clawPrimary" class="action" type="button"></button>
+        <button id="clawSecondary" class="action light" type="button" hidden></button>
+      </div>
+    </dialog>
+  </section>
+
+  <div id="curtain" aria-hidden="true"></div>
+
+  <script src="Source/vendor/three.min.js"></script>
+  <script src="Source/js/wallet.js"></script>
+  <script src="Source/js/round.js"></script>
+  <script src="Source/js/flick.js"></script>
+  <script src="Source/js/models.js"></script>
+  <script src="Source/js/hand.js"></script>
+  <script src="Source/js/stage.js"></script>
+  <script src="Source/audio/voice.js"></script>
+  <script src="Source/js/feedback.js"></script>
+  <script src="Source/js/keeper.js"></script>
+  <script src="Source/js/market.js"></script>
+  <script src="Source/js/marketModels.js"></script>
+  <script src="Source/js/marketStage.js"></script>
+  <script src="Source/js/turtle.js"></script>
+  <script src="Source/js/lottery.js"></script>
+  <script src="Source/js/claw.js"></script>
+  <script src="Source/js/game.js"></script>
+  <script src="Source/js/turtleApp.js"></script>
+  <script src="Source/js/lotteryApp.js"></script>
+  <script src="Source/js/clawApp.js"></script>
+  <script src="Source/js/marketApp.js"></script>
+</body>
+</html>
