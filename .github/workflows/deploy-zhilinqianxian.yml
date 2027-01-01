@@ -64,8 +64,8 @@ jobs:
           mkdir -p site/GuiXinNiang
           cp -r GuiXinNiang/dist/. site/GuiXinNiang/
           mkdir -p site/XiaoJiShi
-          cp XiaoJiShi/index.html XiaoJiShi/小集市.html site/XiaoJiShi/
-          cp -r XiaoJiShi/Source site/XiaoJiShi/
+          cp XiaoJiShi/小集市.html site/XiaoJiShi/index.html
+          cp XiaoJiShi/小集市.html site/XiaoJiShi/小集市.html
 
       - name: Configure Pages
         uses: actions/configure-pages@v5

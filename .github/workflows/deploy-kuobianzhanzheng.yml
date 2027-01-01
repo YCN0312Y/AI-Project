@@ -36,8 +36,8 @@ jobs:
           mkdir -p KuoBianZhanZheng/site/GuiXinNiang
           cp -r GuiXinNiang/dist/. KuoBianZhanZheng/site/GuiXinNiang/
           mkdir -p KuoBianZhanZheng/site/XiaoJiShi
-          cp XiaoJiShi/index.html XiaoJiShi/小集市.html KuoBianZhanZheng/site/XiaoJiShi/
-          cp -r XiaoJiShi/Source KuoBianZhanZheng/site/XiaoJiShi/
+          cp XiaoJiShi/小集市.html KuoBianZhanZheng/site/XiaoJiShi/index.html
+          cp XiaoJiShi/小集市.html KuoBianZhanZheng/site/XiaoJiShi/小集市.html
 
       - name: Configure Pages
         uses: actions/configure-pages@v5

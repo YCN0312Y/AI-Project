@@ -7,42 +7,42 @@ const root = path.join(__dirname, '..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 
 const ART_SPECS = {
-  fair: 1280, cartons: 1024, cloth: 960,
-  clothLinen: 960, clothGreen: 960, clothPlum: 960,
-  street: 1120,
-  streetPhone: 680,
-  counter: 1120,
-  mural: 1120,
-  vendor: 420,
-  turtleBoss: 420,
-  lotteryBoss: 420,
-  clawBoss: 420,
-  blindBoss: 420,
-  pinballBoss: 420,
-  sign: 540,
-  turtleSign: 540,
-  scratchSign: 540,
-  ticketArt: 1080,
-  clawSign: 540,
-  blindSign: 540,
-  pinballSign: 540,
-  crookedGoose: 320,
-  dazedFrog: 320,
-  officePig: 320,
-  sleepyCat: 320,
-  luckyTiger: 320,
-  magnoliaLamb: 420,
-  miniChick: 260,
-  miniMushroom: 260,
-  miniOnigiri: 260,
-  miniRadish: 260,
-  miniBee: 260,
-  medBunny: 280,
-  medShiba: 280,
-  medBear: 280,
-  medDuck: 280,
-  medFox: 280,
-  win: 540
+  fair: 1120, cartons: 900, cloth: 840,
+  clothLinen: 840, clothGreen: 840, clothPlum: 840,
+  street: 1024,
+  streetPhone: 640,
+  counter: 1024,
+  mural: 1024,
+  vendor: 360,
+  turtleBoss: 360,
+  lotteryBoss: 360,
+  clawBoss: 360,
+  blindBoss: 360,
+  pinballBoss: 360,
+  sign: 460,
+  turtleSign: 460,
+  scratchSign: 460,
+  ticketArt: 900,
+  clawSign: 460,
+  blindSign: 460,
+  pinballSign: 460,
+  crookedGoose: 260,
+  dazedFrog: 260,
+  officePig: 260,
+  sleepyCat: 260,
+  luckyTiger: 260,
+  magnoliaLamb: 320,
+  miniChick: 220,
+  miniMushroom: 220,
+  miniOnigiri: 220,
+  miniRadish: 220,
+  miniBee: 220,
+  medBunny: 240,
+  medShiba: 240,
+  medBear: 240,
+  medDuck: 240,
+  medFox: 240,
+  win: 460
 };
 const ART_NAMES = Object.keys(ART_SPECS);
 
@@ -53,7 +53,7 @@ async function encodeWithSharp() {
     const maxW = ART_SPECS[name];
     const bytes = await sharp(path.join(root, 'Source/art/' + name + '.png'))
       .resize({ width: maxW, withoutEnlargement: true })
-      .webp({ quality: 78, alphaQuality: 90, effort: 6 }).toBuffer();
+      .webp({ quality: 72, alphaQuality: 85, effort: 6 }).toBuffer();
     art[name] = 'data:image/webp;base64,' + bytes.toString('base64');
   }
   return art;
@@ -94,7 +94,7 @@ async function encodeWithChrome() {
             ctx.imageSmoothingEnabled = true;
             ctx.imageSmoothingQuality = 'high';
             ctx.drawImage(img, 0, 0, c.width, c.height);
-            out[name] = c.toDataURL('image/webp', 0.78);
+            out[name] = c.toDataURL('image/webp', 0.72);
           }
           await fetch('/done', { method: 'POST', body: JSON.stringify(out) });
         })();
