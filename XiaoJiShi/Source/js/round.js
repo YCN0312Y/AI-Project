@@ -4,13 +4,14 @@
   'use strict';
   const clamp = (x, a, b) => Math.max(a, Math.min(x, b));
   const mix = (a, b, t) => a + (b - a) * t;
-  const RINGS = 20, PRICE = 10, NORMAL = 1, ROYAL = 5, COOLDOWN = .39;
+  const RINGS = 20, PRICE = 10, NORMAL = 1, GRAY = 3, ROYAL = 10, COOLDOWN = .39;
+  const streakBonus = streak => streak >= 2 ? Math.min(3, streak - 1) : 0;
   const PACKS=Object.freeze([RINGS,50,100]), MAX_RINGS=PACKS.at(-1);
   const cost=count=>PACKS.includes(count) ? count*PRICE/RINGS : null;
   // Two 50 packs (or one 100) can be counted as five 20 packs.
   const validTotal=n=>Number.isSafeInteger(n) && PACKS.some(size=>n>=size && (n-size)%RINGS===0);
   const validCount=(count,left)=>Number.isInteger(count) && count>=1 && count<=left && count<=MAX_RINGS;
-  const THROW_COUNTS=Object.freeze([1,5,10,20]);
+  const THROW_COUNTS=Object.freeze([1,5,10,20,50,100]);
   const GRAVITY=2.6, RELEASE_FLOOR=.918, HOOP_RADIUS=.435;
   const paints = ['#ffb00a', '#1fd8d3', '#ff4935', '#6987ff', '#ff68a4', '#87d745'];
 
@@ -322,23 +323,31 @@
         if (hit) {
           shot.hit = hit;
           const royal = hit.id===this.crownId;
-          shot.reward=royal ? ROYAL : NORMAL;
-          this.score+=shot.reward;
+          const base = royal ? ROYAL : hit.gray ? GRAY : NORMAL;
+          this.streak++;
+          const bonus = streakBonus(this.streak);
+          shot.baseReward = base;
+          shot.streakBonus = bonus;
+          shot.reward = base + bonus;
+          this.score += shot.reward;
           if (royal) { this.royal++; this.crownTime=0; }
           hit.caught = 0;
           this.caught++;
-          this.streak++;
         } else this.streak = 0;
         onEvent?.(hit ? 'hit' : 'miss', shot);
       }
-      this.shots = this.shots.filter(s => s.age - s.duration < (s.hit ? .82 : 4.1));
+      let kept=0;
+      for (const shot of this.shots) {
+        if (shot.age - shot.duration < (shot.hit ? .82 : 4.1)) this.shots[kept++]=shot;
+      }
+      this.shots.length=kept;
       if (this.purchased && !this.remaining && this.shots.every(s => s.resolved)) {
         this.finishAt = Math.min(this.finishAt, this.time + 1.14);
         if (this.time >= this.finishAt) { this.done = true; onEvent?.('done'); }
       }
     }
   }
-  const api = {Round, paints, clamp, mix, RINGS, PRICE, NORMAL, ROYAL, COOLDOWN, THROW_COUNTS, PACKS, MAX_RINGS, cost,validTotal};
+  const api = {Round, paints, clamp, mix, RINGS, PRICE, NORMAL, GRAY, ROYAL, streakBonus, COOLDOWN, THROW_COUNTS, PACKS, MAX_RINGS, cost,validTotal};
   if (typeof module !== 'undefined') module.exports = api;
   else root.Toss = api;
 })(globalThis);

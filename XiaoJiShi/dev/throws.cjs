@@ -56,7 +56,7 @@ async function check(browser,width,height,name) {
     await rings(0);
     await page.waitForTimeout(235);
     await capture('throw20');
-    await page.locator('dialog').waitFor({state:'visible',timeout:5000});
+    await page.locator('#panel').waitFor({state:'visible',timeout:5000});
     const win=Number(await page.locator('#score').textContent());
     assert.equal(Number(await page.locator('#coins').textContent()),90+win);
     console.log(name,'20 simultaneous, reward',win);
@@ -81,7 +81,7 @@ async function check(browser,width,height,name) {
     await selected(5);
     await flick();
     await rings(0);
-    await page.locator('dialog').waitFor({state:'visible',timeout:5000});
+    await page.locator('#panel').waitFor({state:'visible',timeout:5000});
     console.log(name,'5 + 10 + 5 OK');
   }
   assert.deepEqual(errors,[]);

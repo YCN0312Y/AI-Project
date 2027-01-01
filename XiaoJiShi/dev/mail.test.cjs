@@ -47,22 +47,22 @@ test('player modules do not expose any developer mode, passcode, minting, or arb
 test('wallet credit and reload preserve active stall saves', () => {
   const store = memStorage();
   const w = new Wallet(store);
-  assert.equal(w.balance, 100);
+  assert.equal(w.balance, 1000);
   assert(w.buy('goose', 20, { total: 20, remaining: 15, score: 0 }));
-  assert.equal(w.balance, 80);
+  assert.equal(w.balance, 980);
 
   assert.equal(w.credit(0), false);
   assert.equal(w.credit(-50), false);
   assert.equal(w.credit(12.5), false);
   assert.equal(w.credit(500), true);
-  assert.equal(w.balance, 580);
+  assert.equal(w.balance, 1480);
   assert.deepEqual(w.stalls.goose, { total: 20, remaining: 15, score: 0 });
 
   const w2 = new Wallet(store);
-  assert.equal(w2.balance, 580);
+  assert.equal(w2.balance, 1480);
   assert(w2.credit(120));
   assert.equal(w.reload(), true);
-  assert.equal(w.balance, 700);
+  assert.equal(w.balance, 1600);
   assert.deepEqual(w.stalls.goose, { total: 20, remaining: 15, score: 0 });
 });
 
@@ -107,7 +107,7 @@ test('gift code extraction, verification, tamper rejection, one-time redeem, cla
   // Claim single mail
   const cl1 = box.claim(r1.mail.id, wallet);
   assert.equal(cl1.ok, true);
-  assert.equal(wallet.balance, 2100);
+  assert.equal(wallet.balance, 3000);
   assert.equal(box.claim(r1.mail.id, wallet).ok, false);
 
   // Redeem two more and claimAll
@@ -117,7 +117,7 @@ test('gift code extraction, verification, tamper rejection, one-time redeem, cla
   assert.equal(clAll.ok, true);
   assert.equal(clAll.count, 2);
   assert.equal(clAll.totalAmount, 450);
-  assert.equal(wallet.balance, 2550);
+  assert.equal(wallet.balance, 3450);
 
   // Clear claimed, then ensure c1 STILL cannot be redeemed again!
   assert.equal(box.clearClaimed(), 3);

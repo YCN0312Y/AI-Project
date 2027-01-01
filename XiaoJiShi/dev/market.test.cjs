@@ -27,9 +27,9 @@ function insideObstacle(x, z, r = PLAYER_RADIUS - 1e-3) {
   return false;
 }
 
-test('market exposes all 4 active stalls along the street fair', () => {
+test('market exposes all 6 active stalls along the street fair', () => {
   const ids = STALLS.filter(s => s.active).map(s => s.id);
-  assert.deepEqual(ids, ['turtle', 'goose', 'lottery', 'claw']);
+  assert.deepEqual(ids, ['turtle', 'goose', 'lottery', 'claw', 'blind', 'pinball']);
 });
 
 test('player spawns on clear sunlit pavement outside all stall triggers and obstacles', () => {
@@ -67,19 +67,19 @@ test('directional walking moves smoothly, stays within street bounds, and collid
   assert(!insideObstacle(w.player.x, w.player.z));
 });
 
-test('player can walk to every single one of the 4 stalls and trigger entry cleanly', () => {
-  for (const targetId of ['turtle', 'goose', 'lottery', 'claw']) {
+test('player can walk to every single one of the 6 stalls and trigger entry cleanly', () => {
+  for (const targetId of ['turtle', 'goose', 'lottery', 'claw', 'blind', 'pinball']) {
     const w = new MarketWorld(seeded());
     let entered = null;
     assert(w.walkToStall(targetId, true));
-    advance(w, 5.0, null, stall => { entered = stall; });
+    advance(w, 7.5, null, stall => { entered = stall; });
     assert.equal(entered?.id, targetId, 'expected to reach & enter ' + targetId);
     assert.equal(w.target, null);
     assert.equal(w.autoEnter, null);
   }
 });
 
-test('stallAt identifies clicks on all 4 stall footprints', () => {
+test('stallAt identifies clicks on all 5 stall footprints', () => {
   const w = new MarketWorld(seeded());
   for (const s of STALLS) {
     assert.equal(w.stallAt(s.x, -3.5)?.id, s.id);
@@ -125,7 +125,7 @@ test('stall geese wander continuously inside the miniature paddock bounds', () =
   }
 });
 
-test('all 4 3D market stalls and models build cleanly with the bundled three.min.js', () => {
+function loadModels() {
   const fs = require('node:fs');
   const path = require('node:path');
   const vm = require('node:vm');
@@ -139,19 +139,56 @@ test('all 4 3D market stalls and models build cleanly with the bundled three.min
   for (const file of [
     'Source/vendor/three.min.js',
     'Source/js/models.js',
+    'Source/js/batches.js',
     'Source/js/market.js',
-    'Source/js/marketModels.js'
+    'Source/js/turtle.js',
+    'Source/js/marketModels.js',
+    'Source/js/turtleApp.js'
   ]) {
     vm.runInNewContext(fs.readFileSync(path.join(root, file), 'utf8'), sandbox, { filename: file });
   }
+  return sandbox;
+}
+
+test('turtles share a body, with identical ribbon shapes and different ribbon colors', () => {
+  const { TurtleGame, TurtleToy, MarketToy } = loadModels();
+  const rigs = TurtleGame.TURTLES.map(spec => TurtleToy.makeTurtle(spec));
+  const first = rigs[0];
+  for (const rig of rigs.slice(1)) {
+    assert.equal(rig.shellRig.children[0].geometry, first.shellRig.children[0].geometry);
+    assert.equal(rig.headRig.children[0].geometry, first.headRig.children[0].geometry);
+    assert.equal(rig.lids.geometry, first.lids.geometry);
+    assert(rig.legs.every(l => l.leg.children[0].geometry === first.legs[0].leg.children[0].geometry));
+    const ribbon = rig.headRig.children[2].geometry.attributes;
+    const other = first.headRig.children[2].geometry.attributes;
+    assert.deepEqual(ribbon.position.array, other.position.array);
+    assert.notDeepEqual(ribbon.tint.array, other.tint.array);
+  }
+  const { miniTurtles } = MarketToy.turtleStall(MarketToy.createMaterials());
+  assert.equal(miniTurtles.length, 4);
+  for (const mini of miniTurtles.slice(1)) {
+    const attrs = mini.mesh.geometry.attributes;
+    assert.deepEqual(attrs.position.array, miniTurtles[0].mesh.geometry.attributes.position.array);
+    assert.notDeepEqual(attrs.tint.array, miniTurtles[0].mesh.geometry.attributes.tint.array);
+  }
+});
+
+test('all 6 3D market stalls and models build cleanly with the bundled three.min.js', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const root = path.join(__dirname,'..');
+  const sandbox = loadModels();
   const mats = sandbox.MarketToy.createMaterials();
-  assert(mats.flagstone && mats.turf && mats.mural && mats.meadow && mats.turtleAwning && mats.lotteryAwning && mats.clawAwning && mats.glass);
+  assert(mats.flagstone && mats.turf && mats.meadow && mats.turtleAwning && mats.lotteryAwning && mats.clawAwning && mats.pinballAwning && mats.glass);
+  assert.match(fs.readFileSync(path.join(root,'index.html'),'utf8'),/id="marketWall"/);
+  assert.match(fs.readFileSync(path.join(root,'Source/game.css'),'utf8'),/#marketWall\s*\{[^}]*var\(--mural-art\)/);
   assert(sandbox.MarketToy.player().root);
   assert(sandbox.MarketToy.vendor().root);
-  assert(sandbox.MarketToy.gooseStall(mats).root);
-  assert(sandbox.MarketToy.turtleStall(mats).root);
-  assert(sandbox.MarketToy.lotteryStall(mats).root);
-  assert(sandbox.MarketToy.clawStall(mats).root);
+  for (const fn of ['gooseStall', 'turtleStall', 'lotteryStall', 'clawStall', 'blindStall', 'pinballStall']) {
+    const built = sandbox.MarketToy[fn](mats);
+    assert(built.root, fn + ' missing root');
+    assert(built.keeper?.root && built.keeper?.body && built.keeper?.head && built.keeper?.thumbArm, fn + ' missing animated keeper');
+  }
   assert(sandbox.MarketToy.tree('peach'));
   assert(sandbox.MarketToy.tree('jade'));
   assert(sandbox.MarketToy.lanternPost(1).root);
@@ -163,4 +200,64 @@ test('all 4 3D market stalls and models build cleanly with the bundled three.min
     new sandbox.THREE.Vector3(0, 4, 0),
     new sandbox.THREE.Vector3(4, 4, 0)
   ));
+});
+
+test('batched hoops retain colour and transform across capacity boundaries and reuse', () => {
+  const {THREE, Toy} = loadModels();
+  const batches = new Toy.Batches(new THREE.Scene());
+  const rings = Array.from({length:205}, (_,i)=>{
+    const ring = Toy.hoop(i%2 ? '#ff0000' : '#00ff00',true,true);
+    ring.position.set(i,1,2);
+    batches.rigs.add(ring);
+    return ring;
+  });
+  function check(expected) {
+    batches.sync();
+    let n=0;
+    for (const mesh of batches.output.children) {
+      if (!mesh.visible) continue;
+      const g=mesh.geometry, poses=g.attributes.pose;
+      assert(g.instanceCount<=poses.count);
+      for (let i=0;i<g.instanceCount;i++) {
+        const source=expected[n++], start=i*16;
+        assert.equal(poses.array[start+12],source.position.x);
+        assert.equal(poses.array[start+3],source.userData.dye[0]);
+        assert.equal(poses.array[start+7],source.userData.dye[1]);
+      }
+    }
+    assert.equal(n,expected.length);
+  }
+  check(rings);
+  const allocated=batches.output.children.length;
+  for (const ring of rings) ring.visible=false;
+  check([]);
+  rings[179].visible=true;
+  check([rings[179]]);
+  for (const ring of rings) ring.visible=true;
+  check(rings);
+  assert.equal(batches.output.children.length,allocated);
+});
+
+test('3D quality ignores isolated long frames, drops under sustained load, then recovers', () => {
+  const env=loadModels();
+  let time=500;
+  env.performance={now:()=>time};
+  env.devicePixelRatio=1;
+  const changes=[];
+  const gl={setDrawingBufferSize:(w,h,dpr)=>changes.push({w,h,dpr})};
+  const res=new env.Toy.Resolution(gl);
+  res.resize(1280,720);
+  assert.equal(res.resize(1280,720),false);
+  function frames(n,ms) {
+    for(let i=0;i<n;i++) { time+=ms; res.sample(); }
+  }
+  frames(12,34);
+  frames(120,16);
+  assert.equal(changes.length,1);
+  frames(170,34);
+  assert.equal(changes.length,3);
+  assert(changes[2].dpr>=.7 && changes[2].dpr<changes[1].dpr);
+  frames(1000,16);
+  assert.equal(changes.at(-1).dpr,1);
+  assert(changes.every(c=>c.w===1280 && c.h===720));
 });

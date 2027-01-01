@@ -1,4 +1,4 @@
-// Walkable market-street simulation for XiaoJiShi (4 interactive stalls).
+// Walkable market-street simulation for XiaoJiShi (6 interactive stalls).
 // Pure logic (no DOM/WebGL) so movement, collisions, and stall selection can be unit-tested.
 (function (root) {
   'use strict';
@@ -6,46 +6,42 @@
   const mix = (a, b, t) => a + (b - a) * t;
   const PI = Math.PI, TAU = PI * 2;
 
-  const BOUNDS = Object.freeze({ minX: -18.8, maxX: 18.8, minZ: -2.05, maxZ: 4.1 });
+  const BOUNDS = Object.freeze({ minX: -18.8, maxX: 36.4, minZ: -2.05, maxZ: 4.1 });
   const PLAYER_RADIUS = 0.46;
   const WALK_SPEED = 5.4;
 
-  // All 4 active stalls lined along the sunlit Jiangnan market street.
+  // All 6 active stalls lined along the sunlit Jiangnan market street.
   const STALLS = Object.freeze([
     Object.freeze({
       id: 'turtle',
       name: '乌龟赛跑',
       priceText: '押5~50元 · 最高赔5倍',
-      greeting: '来押只冠军龟，最高赔5倍！',
-      resumeGreeting: '赛龟正在进行，快来看！',
+      greeting: '发令枪响喽！红黄白紫四龟争冠，快来押注！',
+      resumeGreeting: '赛道正打得火热，快回来观战！',
       active: true,
       x: -13.2,
       z: -4.6,
-      signY: 3.32,
-      signZ: -2.35,
-      speechX: -11.4,
-      speechY: 2.05,
-      speechZ: -2.4,
+      speechX: -16.32,
+      speechY: 2.18,
+      speechZ: -2.78,
       triggerX: -13.2,
       triggerZ: -1.15,
       triggerRx: 2.75,
       triggerRz: 1.45,
       approachX: -13.2,
       approachZ: -1.15,
-      hitBox: Object.freeze({ minX: -16.1, maxX: -10.3, minZ: -7.5, maxZ: -0.2 }),
+      hitBox: Object.freeze({ minX: -17.15, maxX: -10.3, minZ: -7.5, maxZ: -0.2 }),
       box: Object.freeze({ minX: -15.9, maxX: -10.5, minZ: -7.4, maxZ: -2.25 })
     }),
     Object.freeze({
       id: 'goose',
       name: '套大鹅',
-      priceText: '大鹅 1 元 · 鹅王 5 元',
-      greeting: '来玩两把套大鹅呀！',
-      resumeGreeting: '圈还留着呢，接着套！',
+      priceText: '白鹅1元 · 灰鹅3元 · 鹅王10元 · 连中加奖',
+      greeting: '套圈啦套圈啦！灰鹅3元、鹅王10元，连中还有额外加奖！',
+      resumeGreeting: '圈还给你留着呢，接着套！',
       active: true,
       x: -4.4,
       z: -4.6,
-      signY: 3.32,
-      signZ: -2.30,
       speechX: -0.92,
       speechY: 2.15,
       speechZ: -2.72,
@@ -60,49 +56,63 @@
     }),
     Object.freeze({
       id: 'lottery',
-      name: '刮彩票',
+      name: '刮刮乐',
       priceText: '20/50/100/200元 · 最高2000元',
-      greeting: '来刮张好运彩票，最高2000元！',
-      resumeGreeting: '彩票还没刮完呢，快来看看！',
+      greeting: '八款红火刮刮乐上架啦，最高能刮2000元！',
+      resumeGreeting: '上回的刮刮乐还给你留着呢，接着刮！',
       active: true,
       x: 4.4,
       z: -4.6,
-      signY: 3.32,
-      signZ: -2.35,
-      speechX: 6.1,
-      speechY: 2.05,
-      speechZ: -2.4,
+      speechX: 7.44,
+      speechY: 2.18,
+      speechZ: -2.72,
       triggerX: 4.4,
       triggerZ: -1.15,
       triggerRx: 2.75,
       triggerRz: 1.45,
       approachX: 4.4,
       approachZ: -1.15,
-      hitBox: Object.freeze({ minX: 1.5, maxX: 7.3, minZ: -7.5, maxZ: -0.2 }),
+      hitBox: Object.freeze({ minX: 1.5, maxX: 7.95, minZ: -7.5, maxZ: -0.2 }),
       box: Object.freeze({ minX: 1.7, maxX: 7.1, minZ: -7.4, maxZ: -2.25 })
     }),
     Object.freeze({
       id: 'claw',
       name: '抓娃娃',
       priceText: '5元/次 · 皇冠金鹅25元',
-      greeting: '投币抓玩偶，皇冠金鹅25元！',
-      resumeGreeting: '还有抓取次数呢，接着抓！',
+      greeting: '满柜软萌娃娃等你抓，皇冠金鹅25元哦！',
+      resumeGreeting: '机台还留着次数呢，快来接着抓！',
       active: true,
       x: 13.2,
       z: -4.6,
-      signY: 3.45,
-      signZ: -2.35,
-      speechX: 15.0,
-      speechY: 2.15,
-      speechZ: -2.4,
+      speechX: 16.42,
+      speechY: 2.18,
+      speechZ: -2.75,
       triggerX: 13.2,
       triggerZ: -1.15,
       triggerRx: 2.85,
       triggerRz: 1.45,
       approachX: 13.2,
       approachZ: -1.15,
-      hitBox: Object.freeze({ minX: 10.1, maxX: 16.3, minZ: -7.5, maxZ: -0.2 }),
+      hitBox: Object.freeze({ minX: 10.1, maxX: 17.0, minZ: -7.5, maxZ: -0.2 }),
       box: Object.freeze({ minX: 10.3, maxX: 16.1, minZ: -7.4, maxZ: -2.25 })
+    }),
+    Object.freeze({
+      id:'blind', name:'开盲盒', active:true, priceText:'江南小伙伴 · 每盒10元',
+      greeting:'江南小伙伴到啦！四种包装，十块钱一盒。', resumeGreeting:'你挑好的盲盒还封着呢，快来拆！',
+      x:22, z:-4.6, speechX:25.08, speechY:2.18, speechZ:-2.74,
+      triggerX:22, triggerZ:-1.15, triggerRx:2.8, triggerRz:1.45,
+      approachX:22, approachZ:-1.15,
+      hitBox:Object.freeze({minX:19.1,maxX:25.75,minZ:-7.5,maxZ:-.2}),
+      box:Object.freeze({minX:19.3,maxX:24.7,minZ:-7.4,maxZ:-2.25})
+    }),
+    Object.freeze({
+      id:'pinball', name:'弹弹珠', active:true, priceText:'5元/次 · 1/2/5/10倍最高奖100元',
+      greeting:'童年弹弹珠来咯！5元一弹，10倍顺序走灯直奖100元！', resumeGreeting:'童年弹弹珠来咯！5元一弹，10倍顺序走灯直奖100元！',
+      x:30.8, z:-4.6, speechX:33.9, speechY:2.18, speechZ:-2.74,
+      triggerX:30.8, triggerZ:-1.15, triggerRx:2.8, triggerRz:1.45,
+      approachX:30.8, approachZ:-1.15,
+      hitBox:Object.freeze({minX:27.9,maxX:34.55,minZ:-7.5,maxZ:-.2}),
+      box:Object.freeze({minX:28.1,maxX:33.5,minZ:-7.4,maxZ:-2.25})
     })
   ]);
 
@@ -110,17 +120,19 @@
 
   const OBSTACLES = Object.freeze([
     ...STALLS.map(s => Object.freeze({ type: 'box', ...s.box })),
-    // Lantern posts separating the 4 stalls
+    // Lantern posts separating the stalls
     Object.freeze({ type: 'circle', x: -9.05, z: -2.35, r: 0.42 }),
     Object.freeze({ type: 'circle', x: 0.95, z: -2.35, r: 0.42 }),
     Object.freeze({ type: 'circle', x: 8.75, z: -2.35, r: 0.42 }),
+    Object.freeze({ type: 'circle', x: 17.6, z: -2.35, r: 0.42 }),
+    Object.freeze({ type: 'circle', x: 26.4, z: -2.35, r: 0.42 }),
     // Flanking trees, scooter, bench, and corner flower pots (placed with clean walk clearance)
     Object.freeze({ type: 'circle', x: -19.6, z: -2.75, r: 0.72 }),
-    Object.freeze({ type: 'circle', x: 19.6, z: -2.75, r: 0.72 }),
+    Object.freeze({ type: 'circle', x: 37.2, z: -2.75, r: 0.72 }),
     Object.freeze({ type: 'circle', x: -16.6, z: 0.85, r: 0.82 }),
-    Object.freeze({ type: 'box', minX: 15.6, maxX: 17.6, minZ: 0.65, maxZ: 1.7 }),
+    Object.freeze({ type: 'box', minX: 33.2, maxX: 35.2, minZ: 0.65, maxZ: 1.7 }),
     Object.freeze({ type: 'circle', x: -19.6, z: 4.25, r: 0.62 }),
-    Object.freeze({ type: 'circle', x: 19.6, z: 4.25, r: 0.62 })
+    Object.freeze({ type: 'circle', x: 37.2, z: 4.25, r: 0.62 })
   ]);
 
   function angleLerp(a, b, t) {

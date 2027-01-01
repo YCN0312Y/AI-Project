@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { Round, RINGS, PRICE, NORMAL, ROYAL, PACKS, cost, validTotal } = require('../Source/js/round.js');
-const { Wallet } = require('../Source/js/wallet.js');
+const { Round, RINGS, PRICE, NORMAL, GRAY, ROYAL, streakBonus, PACKS, THROW_COUNTS, cost, validTotal } = require('../Source/js/round.js');
+const { Wallet, START } = require('../Source/js/wallet.js');
 const { Flick,canGrab } = require('../Source/js/flick.js');
 function paid(...args) {
   const g=new Round(...args);
@@ -104,10 +104,10 @@ test('no free throws before purchase and no automatic charge or game over',()=>{
 test('buying a pack debits ten coins once, payments and remaining rings survive reload',()=>{
   const storage={getItem(){return this.data;},setItem(key,value){this.data=value;}};
   const w=new Wallet(storage),g=new Round(1440,900,()=>.5);
-  assert.equal(w.balance,100);
+  assert.equal(w.balance,START);
   assert(w.buy('goose',PRICE,g.newPack()));
   assert(!w.buy('goose',PRICE,g.newPack()));
-  assert.equal(w.balance,90);
+  assert.equal(w.balance,START-PRICE);
   g.reset(w.stalls.goose);
   assert.equal(g.remaining,20);
   assert(aimed(g,1));
@@ -115,23 +115,23 @@ test('buying a pack debits ten coins once, payments and remaining rings survive 
     if(e==='hit') w.award('goose',s.reward,g.snapshot());
   });
   const restored=new Wallet(storage);
-  assert.equal(restored.balance,91);
+  assert.equal(restored.balance,START-PRICE+GRAY); // bird[1] is a gray goose -> 3元!
   g.reset(restored.stalls.goose);
   assert.equal(g.remaining,19);
-  assert.equal(g.score,1);
+  assert.equal(g.score,GRAY);
   assert(!restored.buy('goose',10,g.newPack()));
 });
 test('balance never goes negative, even for empty wallets and repeat visits',()=>{
   const store={getItem(){return this.data;},setItem(k,v){this.data=v;}};
   const w=new Wallet(store);
-  for(let i=0;i<10;i++) {
+  for(let i=0;i<START/PRICE;i++) {
     assert(w.buy('goose',PRICE,{}));
     w.save('goose',null);
   }
   assert(!w.buy('goose',10,{}));
   assert.equal(new Wallet(store).balance,0);
 });
-test('one crown per pack, a capture pays 5 once and ordinary catches pay 1',()=>{
+test('one crown per pack, crown pays 10, gray goose pays 3, white pays 1, and streak adds bonus',()=>{
   const g=paid(1440,900,()=>.5);
   assert.equal(g.crownId,-1);
   const count=g.crownAfter;
@@ -140,12 +140,13 @@ test('one crown per pack, a capture pays 5 once and ordinary catches pay 1',()=>
   const id=g.crownId;
   const before=g.score;
   assert(aimed(g,id)); advance(g,1);
-  assert.equal(ROYAL,5); assert.equal(NORMAL,1);
+  assert.equal(ROYAL,10); assert.equal(GRAY,3); assert.equal(NORMAL,1);
   assert.equal(g.royal,1);
   assert.equal(g.score,before+ROYAL);
   advance(g,3); assert.equal(g.crownId,-1);
   assert(aimed(g,id)); advance(g,1);
-  assert.equal(g.score,before+ROYAL+NORMAL);
+  const baseId = g.birds[id].gray ? GRAY : NORMAL;
+  assert.equal(g.score,before+ROYAL+baseId+streakBonus(2));
   assert.equal(g.crownId,-1);
 });
 test('a neglected crown expires and cannot respawn on reload',()=>{
@@ -274,27 +275,34 @@ test('last shot is scored before results, no extra rings, reset is complete',()=
 });
 test('all 20 rings can score, including the last ring',()=>{
   const g=paid(1366,768,()=>.5);
+  let expected=0;
   for (let i=0;i<RINGS;i++){
-    assert(aimed(g,i%11));
+    const targetId = i%11;
+    const willBeCrown = g.crownId === targetId;
+    assert(aimed(g,targetId));
+    const shot = g.shots.at(-1);
     advance(g,1.12);
+    expected += shot.reward;
+    assert(shot.reward >= (willBeCrown ? ROYAL : g.birds[targetId].gray ? GRAY : NORMAL));
   }
   advance(g,1);
   assert.equal(g.streak,20);
-  assert.equal(g.score,20*NORMAL+(ROYAL-NORMAL)*g.royal);
-  assert(g.done);
+  assert.equal(g.score,expected);
+  assert.equal(g.done,true);
 });
 test('resizing does not consume rings or erase points',()=>{
   const g=paid(1366,768,()=>.5);
   assert(aimed(g,4));
   advance(g,1);
   g.resize(390,844);
-  assert.equal(g.score,1);
+  assert.equal(g.score,GRAY); // bird[4] is gray -> 3元!
   assert.equal(g.remaining,19);
   g.resize(1024,768);
   assert.equal(g.remaining,19);
-  assert.equal(g.score,1);
+  assert.equal(g.score,GRAY);
 });
 test('the default is one and only available throw counts are selectable',()=>{
+  assert.deepEqual(THROW_COUNTS,[1,5,10,20,50,100]);
   const g=paid(1440,900,seeded());
   assert.equal(g.perThrow,1);
   for (const bad of [0,-1,21,25,5.2,'10',NaN]) assert(!g.selectCount(bad));
@@ -315,7 +323,7 @@ test('the three packages keep the same price per hoop and charge once',()=>{
     assert.equal(cost(count),price);
     assert(wallet.buy('goose',cost(count),pack));
     assert(!wallet.buy('goose',cost(count),pack));
-    assert.equal(wallet.balance,100-price);
+    assert.equal(wallet.balance,START-price);
     g.reset(pack);
     assert.equal(g.remaining,count);
     assert.equal(g.used,0);
@@ -348,14 +356,15 @@ test('refills persist cumulative cost, remaining stock and throw selection witho
   assert.equal(g.shots[0],flight);
   assert.equal(g.birds[0],bird);
   assert.equal(g.spent,60);
-  assert.equal(wallet.balance,40);
+  assert.equal(wallet.balance,START-60);
   const reload=new Wallet(db),restored=paid(390,844);
   assert(validTotal(reload.stalls.goose.total));
   restored.reset(reload.stalls.goose);
   assert.deepEqual(restored.snapshot(),g.snapshot());
-  assert.equal(reload.balance,40);
+  assert.equal(reload.balance,START-60);
   assert(g.refill(50,pay));
-  assert.equal(wallet.balance,15);
+  assert.equal(wallet.balance,START-85);
+  wallet.balance=15; wallet.persist();
   const prior=g.snapshot();
   for(const n of [50,100,5,0,-1,'20',21]) assert(!g.refill(n,pay));
   assert.deepEqual(g.snapshot(),prior);
@@ -407,12 +416,12 @@ test('a 100-hoop custom burst resolves every id, with only one payment per goose
     if(type==='hit'){
       assert(!geese.has(shot.hit.id));
       geese.add(shot.hit.id);
-      assert([1,5].includes(shot.reward));
+      assert([NORMAL,GRAY,ROYAL].includes(shot.baseReward));
+      assert.equal(shot.reward, shot.baseReward + shot.streakBonus);
       sum+=shot.reward;
     }
   });
   assert(sum>0);
-  assert.equal(sum,g.caught+4*g.royal);
   assert.equal(g.score,sum);
   assert.equal(finished,1);
 });
@@ -444,9 +453,9 @@ test('a legacy 20-ring pack keeps earnings already paid, then adds the new rewar
   assert.equal(g.score,30);
   assert(aimed(g,1));
   advance(g,1);
-  assert.equal(g.score,31);
+  assert.equal(g.score,30+GRAY); // bird[1] is gray -> 3元
   g.reset(g.snapshot());
-  assert.equal(g.score,31);
+  assert.equal(g.score,30+GRAY);
 });
 test('a long game can produce another king after the first expires',()=>{
   const g=new Round(1440,900,()=>.5);

@@ -82,3 +82,47 @@ test('starting a round clears pending feedback and stale result text',()=>{
   assert.equal(host.finalLine,'');
   assert.equal(spoken.length,1);
 });
+
+test('stall keepers react to specific events with tailored neural voice clips, SFX, priority, and cooldown',()=>{
+  const {StallKeeper,PROFILES}=require('../Source/js/stallKeeper.js');
+  const bossVoices=require('../Source/audio/bossVoices.js');
+  for(const id of ['turtle','lottery','claw','blind','pinball']) {
+    assert(PROFILES[id], 'missing profile for '+id);
+    assert(Object.keys(PROFILES[id].events).length>=7);
+    for(const spec of Object.values(PROFILES[id].events)) {
+      assert(spec.clips.length>=1);
+      for(const [clipId] of spec.clips) {
+        assert.equal(typeof bossVoices[clipId], 'string', 'missing recorded neural clip '+clipId);
+        assert(bossVoices[clipId].length > 1000, 'clip too short: '+clipId);
+      }
+    }
+  }
+  let clock=10;
+  const sfx=[], voice=[];
+  const bubble={dataset:{},style:{},hidden:true,textContent:''};
+  const wrap={dataset:{}};
+  const sounds={play:k=>sfx.push(k), speakBoss:id=>voice.push(id), stopVoice(){}};
+  const k=new StallKeeper('turtle',{wrap,bubble,sounds,random:()=>0,now:()=>clock});
+
+  const r1=k.react('start');
+  assert(r1 && r1.sfx==='whistle' && r1.clipId==='turtle_start_0' && bubble.hidden===false);
+  assert.equal(wrap.dataset.mood,'hype');
+  assert.deepEqual(sfx,['whistle']);
+  assert.deepEqual(voice,['turtle_start_0']);
+
+  // Lower priority event within cooldown is skipped
+  clock+=0.4;
+  assert.equal(k.react('cheer'),null);
+
+  // Higher priority finish event interrupts cleanly
+  clock+=0.2;
+  const r2=k.react('win');
+  assert(r2 && r2.clipId==='turtle_win_0' && r2.sfx==='fanfare');
+  assert.equal(sfx.at(-1),'fanfare');
+  assert.equal(voice.at(-1),'turtle_win_0');
+
+  // Hush resets bubble & mood immediately
+  k.hush();
+  assert.equal(bubble.hidden,true);
+  assert.equal(wrap.dataset.mood,'idle');
+});

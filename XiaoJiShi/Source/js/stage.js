@@ -8,39 +8,39 @@
     constructor(canvas, round) {
       this.canvas = canvas;
       this.round = round;
-      this.gl = new T.WebGLRenderer({canvas, alpha:true, antialias:true, powerPreference:'high-performance'});
+      this.gl = new T.WebGLRenderer({canvas, alpha:true, antialias:true, stencil:false, powerPreference:'high-performance'});
+      this.resolution = new Toy.Resolution(this.gl);
       const world = this.world = new T.Scene();
       this.camera = new T.OrthographicCamera(-1,1,1,-1,.1,40000);
       this.camera.position.set(0,10000 * sin,10000 * cos);
       this.camera.rotation.x = -tilt;
+      this.actors = new Toy.Batches(world);
+      this.rails = new Toy.Batches(world);
       this.flock = round.birds.map(b => {
         const rig = Toy.bird(b.gray);
         rig.ground = Toy.shadow(); rig.contact = Toy.shadow();
-        world.add(rig.root,rig.ground,rig.contact);
+        this.actors.rigs.add(rig.root,rig.ground,rig.contact);
         return rig;
       });
       this.rings=[];
       this.ringBase=0;
       this.stackShade = Toy.shadow();
       this.hand = Toy.hand();
-      world.add(this.stackShade,this.hand.root);
+      this.actors.rigs.add(this.stackShade);
+      world.add(this.hand.root);
       this.offset=new T.Vector3();
       this.resize();
     }
     resize() {
       const {w,h} = this.round;
-      this.gl.setPixelRatio(Math.min(1.5, window.devicePixelRatio || 1, Math.sqrt(1800000/(w*h))));
-      this.gl.setSize(w,h,false);
+      if (!this.resolution.resize(w,h)) return;
       Object.assign(this.camera,{left:-w/2,right:w/2,top:h/2,bottom:-h/2});
       this.camera.updateProjectionMatrix();
       this.buildFence();
     }
     buildFence() {
-      if(this.fence) {
-        this.fence.children.forEach(mesh=>{if(mesh.material!==Toy.material) mesh.material.dispose();});
-        this.world.remove(this.fence);
-      }
-      const fence=this.fence=new T.Group();
+      const fence=this.rails.rigs;
+      fence.clear();
       const g=this.round,{w,h,grassTop,portrait}=g;
       const u=Math.min(h,w*1.48), front=portrait?.79:.80;
       const spans=clamp(Math.round(w/(u*.215)),4,12);
@@ -85,7 +85,7 @@
           edge(last,post); last=post;
         }
       }
-      this.world.add(fence);
+      this.rails.sync();
     }
     // Objects share a ground plane. Lift by the difference between the
     // projected ground point and screen point to preserve true depth testing.
@@ -137,8 +137,8 @@
         arm.rotation.x = .04 * stride + hop*1.2;
       }
       const spread = Math.abs(Math.sin(b.yaw));
-      this.shade(ground,x+length*.141,y-length*.034,length*(.49+spread*.125),length*.149,.415-.085*hop);
-      this.shade(contact,x,y,length*(.31+.08*spread),length*.087,.53-hop*.37);
+      this.shade(ground,x+length*.195,y-length*.044,length*(.57+spread*.11),length*.155,.355-.09*hop);
+      this.shade(contact,x,y,length*(.34+.08*spread),length*.081,.58-hop*.4);
     }
     ringPose(r, x, y, floor, radius, angle, roll, spin) {
       r.visible = true;
@@ -149,10 +149,10 @@
     ringFor(id) {
       const index=id-this.ringBase;
       if (!this.rings[index]) {
-        const ring=Toy.hoop(paints[id%paints.length],index>=RINGS);
+        const ring=Toy.hoop(paints[id%paints.length],index>=RINGS,true);
         ring.ground=Toy.shadow();
         ring.ground.visible=false;
-        this.world.add(ring,ring.ground);
+        this.actors.rigs.add(ring,ring.ground);
         this.rings[index]=ring;
       }
       return this.rings[index];
@@ -255,6 +255,8 @@
       this.held(pose);
       this.round.birds.forEach(b => this.bird(b));
       this.round.shots.forEach(shot => this.shot(shot));
+      this.resolution.sample();
+      this.actors.sync();
       this.gl.render(this.world,this.camera);
     }
   }

@@ -69,7 +69,7 @@
   `;
 
   function createMaterials() {
-    // 1. Sunlit Jiangnan stone flagstones with warm bevels & dappled tree light
+    // 1. Sunlit Jiangnan stone flagstones with warm bevels & dappled tree light (ALU-optimized)
     const flagstone = new T.ShaderMaterial({
       vertexShader: STD_VERT,
       fragmentShader: `
@@ -78,39 +78,26 @@
         varying vec3 vWorld;
         ${TOY_LIT_FN}
         void main() {
-          vec2 p = vWorld.xz * vec2(0.88, 1.15);
-          float row = floor(p.y);
-          p.x += mod(row, 2.0) * 0.48;
-          vec2 cell = floor(p);
-          vec2 f = fract(p);
-          float h = hash21(cell);
-          // Rounded stone slab interior mask
-          vec2 e = min(f, 1.0 - f);
-          float edge = min(e.x, e.y);
-          float slab = smoothstep(0.032, 0.075, edge);
-          // Warm Jiangnan stone tones
-          vec3 stoneA = vec3(0.875, 0.815, 0.725);
-          vec3 stoneB = vec3(0.810, 0.745, 0.650);
-          vec3 stoneC = vec3(0.905, 0.855, 0.765);
-          vec3 stone = mix(stoneA, stoneB, h);
-          stone = mix(stone, stoneC, smoothstep(0.65, 1.0, hash21(cell + 17.3)));
-          // Warm upper-left bevel highlight & subtle lower-right shadow inside each flagstone
-          float bevelHi = smoothstep(0.14, 0.05, f.x) + smoothstep(0.14, 0.05, f.y);
-          float bevelLo = smoothstep(0.86, 0.96, f.x) + smoothstep(0.86, 0.96, f.y);
-          stone += vec3(0.055, 0.048, 0.032) * clamp(bevelHi, 0., 1.) * slab;
-          stone -= vec3(0.055, 0.045, 0.035) * clamp(bevelLo, 0., 1.) * slab;
-          // Painterly micro-speckle
-          float speck = hash21(floor(vWorld.xz * 14.0));
-          stone += (speck - 0.5) * 0.028;
-          vec3 mortar = vec3(0.635, 0.562, 0.478);
-          vec3 base = mix(mortar, stone, slab);
-          // Gentle warm morning sun pools across the plaza
-          float dapple = 0.5 + 0.5 * sin(vWorld.x * 0.45 + vWorld.z * 0.35) * cos(vWorld.x * 0.25 - vWorld.z * 0.52);
-          base += vec3(0.042, 0.032, 0.012) * smoothstep(0.35, 0.85, dapple);
-          // Subtle warm sidewalk highlight near the northern kerb
-          float curbGlow = smoothstep(-1.4, -2.25, vWorld.z);
-          base = mix(base, base * vec3(1.03, 1.02, 0.98), curbGlow);
-          gl_FragColor = vec4(toyShade(base, normalize(vNormal), 0.04), 1.0);
+          vec2 p = vWorld.xz * vec2(.69,1.06);
+          p.x += mod(floor(p.y),2.)*.50;
+          vec2 cell=floor(p), f=fract(p);
+          vec2 e=min(f,1.-f)*vec2(1.54,1.);
+          float d=min(e.x,e.y);
+          float slab=smoothstep(.002,.037,d);
+          vec3 stone=mix(vec3(.74,.684,.633),vec3(.90,.838,.745),hash21(cell)*.57+.29);
+          float bevel = (1.-smoothstep(.028,.082,d)) * (e.x<e.y ? sign(.5-f.x) : sign(.5-f.y));
+          stone += bevel*.058;
+          vec3 base=mix(vec3(.66,.589,.537),stone,slab);
+          float x=vWorld.x,z=vWorld.z;
+          float localX=mod(x-.38,8.8)-4.4;
+          float shade = (1.-smoothstep(2.5,3.65,abs(localX))) * (1.-smoothstep(-1.95,-.61,z));
+          float dz1 = (z+1.99)*3.2, dz2 = (z-4.53)*2.8;
+          float band = 1./(1.+dz1*dz1) + .6/(1.+dz2*dz2);
+          float dap = sin(x*1.7+z*.91)*cos(x*.59-z*1.4);
+          float light=smoothstep(-.48,.75,dap);
+          base *= mix(vec3(1.045,1.02,.98),vec3(.69,.724,.797), shade*.91);
+          base += (light-.5)*vec3(.08,.063,.042) - band*.13;
+          gl_FragColor=vec4(base,1.);
         }
       `
     });
@@ -164,7 +151,7 @@
     });
 
     // 4. Festive striped stall awnings (Red-cream for Goose/Balloon, Crimson-gold for Lottery, Yellow-cream for Claw)
-    function makeAwningMat(colA1, colA2, colB1, colB2, trim) {
+    function makeAwningMat(colA1, colA2, colB1, colB2, trim, stripes=10) {
       return new T.ShaderMaterial({
         side: T.DoubleSide,
         vertexShader: STD_VERT,
@@ -173,23 +160,31 @@
           varying vec3 vNormal;
           ${TOY_LIT_FN}
           void main() {
-            float s = floor(vUv.x * 12.0);
-            float isA = 1.0 - mod(s, 2.0);
-            vec3 aCol = mix(vec3(${colA1}), vec3(${colA2}), vUv.y);
-            vec3 bCol = mix(vec3(${colB1}), vec3(${colB2}), vUv.y);
-            vec3 base = mix(bCol, aCol, isA);
-            float edge = abs(fract(vUv.x * 12.0) - 0.5);
-            base *= 1.0 - 0.08 * smoothstep(0.45, 0.5, edge);
-            if (vUv.y < 0.06) base = vec3(${trim});
-            gl_FragColor = vec4(toyShade(base, normalize(vNormal), 0.12), 1.0);
+            float stripes = ${stripes}.0;
+            float u = vUv.x * stripes, v=vUv.y;
+            float a = 1. - mod(floor(u), 2.);
+            vec3 base = mix(mix(vec3(${colB1}),vec3(${colB2}),v),mix(vec3(${colA1}),vec3(${colA2}),v),a);
+            float edge = abs(fract(u) - .5)*2.;
+            float rib = smoothstep(.80,1.,edge);
+            float fold = sin(6.283*(u-.16))*.033;
+            float sewn = step(.953,edge) * step(.48,fract(v*29.));
+            float d = min(v,1.-v);
+            vec3 gilt = vec3(${trim});
+            base = mix(base, gilt, .68*(1.-smoothstep(.004,.012,abs(d-.053))));
+            base = mix(base, gilt, 1.-smoothstep(.008,.026,d));
+            base *= .93 + .11*sin(v*3.14) - .16*rib + fold;
+            base += vec3(.1,.075,.04)*sewn + vec3(.054,.048,.03)*(1.-vUv.x);
+            gl_FragColor = vec4(base,1.);
           }
         `
       });
     }
-    const awning = makeAwningMat('0.84, 0.20, 0.09', '0.98, 0.34, 0.16', '0.95, 0.88, 0.70', '1.0, 0.98, 0.90', '0.98, 0.76, 0.26');
+    const awning = makeAwningMat('0.84, 0.20, 0.09', '0.98, 0.34, 0.16', '0.95, 0.88, 0.70', '1.0, 0.98, 0.90', '0.98, 0.76, 0.26', 12);
     const turtleAwning = makeAwningMat('0.18, 0.62, 0.36', '0.32, 0.78, 0.44', '0.96, 0.92, 0.75', '1.0, 0.99, 0.90', '1.0, 0.78, 0.26');
-    const lotteryAwning = makeAwningMat('0.76, 0.11, 0.10', '0.94, 0.22, 0.15', '0.95, 0.72, 0.20', '1.0, 0.89, 0.42', '1.0, 0.85, 0.32');
-    const clawAwning = makeAwningMat('0.95, 0.72, 0.16', '1.0, 0.86, 0.34', '0.97, 0.95, 0.86', '1.0, 0.99, 0.94', '0.98, 0.56, 0.66');
+    const lotteryAwning = makeAwningMat('0.71, 0.105, 0.136', '0.95, 0.27, 0.18', '0.99, 0.68, 0.21', '1.0, 0.86, 0.44', '1.0, 0.85, 0.32');
+    const blindAwning = makeAwningMat('0.82, 0.44, 0.22', '0.94, 0.58, 0.32', '0.97, 0.92, 0.81', '1.0, 0.97, 0.90', '0.96, 0.78, 0.36');
+    const clawAwning = makeAwningMat('0.95, 0.42, 0.60', '1.0, 0.58, 0.72', '0.72, 0.95, 0.92', '0.94, 0.99, 0.98', '1.0, 0.80, 0.30');
+    const pinballAwning = makeAwningMat('0.96, 0.66, 0.08', '1.0, 0.84, 0.24', '0.99, 0.96, 0.84', '1.0, 0.99, 0.94', '0.92, 0.28, 0.14');
 
     // Translucent glossy arcade showcase glass
     const glass = new T.ShaderMaterial({
@@ -205,105 +200,6 @@
           vec3 col = vec3(0.88, 0.98, 1.0);
           float alpha = clamp(0.16 + streak1 * 0.26 + streak2 * 0.14 + edge * 0.16, 0.0, 0.65);
           gl_FragColor = vec4(col, alpha);
-        }
-      `
-    });
-
-    // 5. Jiangnan watercolor cultural mural painted on warm ivory plaster wall (echoing mural.png!)
-    const mural = new T.ShaderMaterial({
-      vertexShader: STD_VERT,
-      fragmentShader: `
-        varying vec2 vUv;
-        varying vec3 vNormal;
-        ${TOY_LIT_FN}
-        void main() {
-          vec2 uv = vUv;
-          // Warm sunlit ivory plaster stucco
-          vec3 col = mix(vec3(0.96, 0.91, 0.79), vec3(1.0, 0.97, 0.87), uv.y);
-
-          // Warm apricot sun in upper right-center
-          vec2 sunP = (uv - vec2(0.64, 0.74)) * vec2(5.6, 1.0);
-          float sunD = length(sunP);
-          col = mix(col, vec3(0.99, 0.76, 0.35), smoothstep(0.24, 0.08, sunD) * 0.45);
-          col = mix(col, vec3(0.97, 0.62, 0.25), smoothstep(0.115, 0.095, sunD));
-
-          // Distant misty turquoise Jiangnan mountains
-          float h1 = 0.50 + 0.18 * sin(uv.x * 14.0 + 0.5) + 0.09 * sin(uv.x * 27.0 + 1.8) + 0.05 * cos(uv.x * 41.0);
-          float m1 = smoothstep(h1 + 0.012, h1 - 0.012, uv.y);
-          vec3 hill1 = mix(vec3(0.65, 0.90, 0.78), vec3(0.28, 0.74, 0.66), clamp((uv.y - 0.28) * 1.9, 0., 1.));
-          col = mix(col, hill1, m1);
-
-          // Closer lush jade hills
-          float h2 = 0.40 + 0.13 * sin(uv.x * 18.0 + 2.4) + 0.06 * cos(uv.x * 35.0);
-          float m2 = smoothstep(h2 + 0.01, h2 - 0.01, uv.y);
-          vec3 hill2 = mix(vec3(0.45, 0.83, 0.66), vec3(0.18, 0.64, 0.56), clamp((uv.y - 0.24) * 2.2, 0., 1.));
-          col = mix(col, hill2, m2);
-
-          // Soft cream cloud ribbon drifting across hills
-          float cy = 0.58 + 0.035 * sin(uv.x * 16.0);
-          float cloud = smoothstep(0.045, 0.012, abs(uv.y - cy)) * smoothstep(0.05, 0.25, sin(uv.x * 9.0 + 0.4) * 0.5 + 0.5);
-          col = mix(col, vec3(1.0, 0.97, 0.89), cloud * 0.68);
-
-          // Rippling jade Jiangnan stream along lower wall
-          float riverMask = smoothstep(0.37, 0.35, uv.y) * smoothstep(0.12, 0.14, uv.y);
-          vec3 river = mix(vec3(0.22, 0.68, 0.60), vec3(0.42, 0.86, 0.76), (uv.y - 0.13) * 4.2);
-          float ripple = smoothstep(0.75, 0.95, sin(uv.x * 95.0 + uv.y * 28.0) * cos(uv.y * 120.0));
-          river += vec3(0.25, 0.26, 0.18) * ripple * 0.55;
-          col = mix(col, river, riverMask);
-
-          // Little arched grey stone bridge near x = 0.63
-          vec2 bp = (uv - vec2(0.63, 0.31)) * vec2(5.4, 1.0);
-          float arch = 0.13 - bp.x * bp.x * 0.72;
-          float bridge = step(abs(bp.x), 0.38) * smoothstep(arch + 0.045, arch + 0.032, bp.y) * smoothstep(arch - 0.015, arch, bp.y);
-          col = mix(col, vec3(0.86, 0.79, 0.68), bridge);
-
-          // Whitewashed Jiangnan houses with dark blue-grey curved eaves along left & right banks
-          for (int h = 0; h < 4; h++) {
-            float hx = h == 0 ? 0.19 : h == 1 ? 0.30 : h == 2 ? 0.79 : 0.88;
-            float hw = h == 1 ? 0.042 : 0.034;
-            float hh = h == 1 ? 0.14 : 0.115;
-            float hy = 0.37;
-            float wallM = step(abs(uv.x - hx), hw) * step(hy, uv.y) * step(uv.y, hy + hh);
-            float rx = (uv.x - hx) / (hw * 1.32);
-            float roofY = hy + hh + 0.032 - rx * rx * 0.022;
-            float roofM = step(abs(uv.x - hx), hw * 1.28) * step(hy + hh - 0.008, uv.y) * step(uv.y, roofY);
-            vec3 houseCol = uv.x > hx + hw * 0.35 ? vec3(0.86, 0.83, 0.76) : vec3(0.99, 0.97, 0.92);
-            col = mix(col, houseCol, wallM);
-            col = mix(col, vec3(0.22, 0.31, 0.41), roofM);
-          }
-
-          // Charming pink peach blossom puffs & green lotus accents along the bank
-          for (int i = 0; i < 5; i++) {
-            float fx = 0.10 + float(i) * 0.20;
-            float fy = 0.39 + mod(float(i), 2.0) * 0.05;
-            vec2 dp = (uv - vec2(fx, fy)) * vec2(5.5, 1.0);
-            float bl = smoothstep(0.11, 0.04, length(dp));
-            col = mix(col, vec3(1.0, 0.69, 0.77), bl * 0.88);
-          }
-          // Pink lotus blossoms near far left & right edges
-          for (int s = 0; s < 2; s++) {
-            float lx = s == 0 ? 0.07 : 0.93;
-            vec2 lp = (uv - vec2(lx, 0.23)) * vec2(5.6, 1.0);
-            float leaf = smoothstep(0.20, 0.12, length(lp * vec2(0.75, 1.35) + vec2(0., 0.05)));
-            float petal = smoothstep(0.095, 0.04, length(lp - vec2(0., 0.03)));
-            col = mix(col, vec3(0.38, 0.76, 0.38), leaf * 0.92);
-            col = mix(col, vec3(1.0, 0.62, 0.74), petal);
-          }
-
-          // Fired grey brick plinth across lowest 13%
-          if (uv.y < 0.13) {
-            vec2 bp2 = uv * vec2(78.0, 24.0);
-            bp2.x += mod(floor(bp2.y), 2.0) * 0.5;
-            vec2 bf = fract(bp2);
-            float bEdge = smoothstep(0.06, 0.12, min(min(bf.x, 1.-bf.x), min(bf.y, 1.-bf.y)));
-            col = mix(vec3(0.74, 0.70, 0.65), vec3(0.55, 0.52, 0.50), bEdge);
-          }
-
-          // Soft sunlit dappled tree-leaf shadow near top edge
-          float shadowBand = smoothstep(0.82, 0.99, uv.y) * (0.5 + 0.5 * sin(uv.x * 46.0 + uv.y * 12.0));
-          col -= vec3(0.055, 0.045, 0.025) * shadowBand;
-
-          gl_FragColor = vec4(mix(toyShade(col, normalize(vNormal), 0.03), col, 0.24), 1.0);
         }
       `
     });
@@ -344,10 +240,9 @@
             float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 0.32;
             float inside = 1.0 - smoothstep(-0.02, 0.04, d);
             float ringOuter = (1.0 - smoothstep(0.0, 0.048, abs(d + 0.03)));
-            float angle = atan(p.y, p.x);
-            float dash = step(0.0, sin(angle * 16.0 - uTime * (1.8 + uNear * 2.8)));
-            float ringInner = (1.0 - smoothstep(0.0, 0.032, abs(d + 0.13))) * dash;
-
+            float seam = 1.-smoothstep(.012,.038,abs(d+.12));
+            float dash = step(.15, cos(p.x*36.)*cos(p.y*13.));
+            float ringInner=seam*(.36+.64*dash);
             float chev = 0.0;
             for (int i = 0; i < 2; i++) {
               float cy = -0.14 + float(i) * 0.32;
@@ -357,12 +252,12 @@
               chev = max(chev, cMask * pulse);
             }
 
-            vec3 fillCol = mix(vec3(1.0, 0.84, 0.34), vec3(1.0, 0.94, 0.55), uNear);
+            vec3 fillCol = mix(vec3(.70,.23,.095), vec3(.97,.42,.13), uNear);
             vec3 col = fillCol;
             col = mix(col, vec3(1.0, 0.98, 0.82), clamp(ringOuter + chev, 0., 1.));
-            col = mix(col, vec3(0.95, 0.42, 0.10), ringInner * 0.85);
+            col = mix(col, vec3(1., .79, .34), ringInner * 0.99);
 
-            float baseA = inside * (0.28 + 0.18 * uNear);
+            float baseA = inside * (0.74 + 0.17 * uNear);
             float alpha = clamp(baseA + ringOuter * 0.85 + ringInner * 0.72 + chev * 0.85, 0., 0.96);
             if (alpha < 0.01) discard;
             gl_FragColor = vec4(col, alpha);
@@ -393,7 +288,7 @@
       `
     });
 
-    // 9. Soft sunlit speckled meadow grass for the southern street verge
+    // 9. Soft sunlit speckled meadow grass for the southern street verge (ALU-optimized, zero atan/exp!)
     const meadow = new T.ShaderMaterial({
       vertexShader: STD_VERT,
       fragmentShader: `
@@ -402,21 +297,23 @@
         ${TOY_LIT_FN}
         void main() {
           vec2 p = vWorld.xz;
-          float g1 = hash21(floor(p * 14.0));
-          float g2 = hash21(floor(p * 4.5));
           float wave = 0.5 + 0.5 * sin(p.x * 0.55 + p.y * 0.35) * cos(p.x * 0.32 - p.y * 0.48);
-          vec3 base = mix(vec3(0.47, 0.76, 0.28), vec3(0.60, 0.85, 0.34), g2 * 0.55 + wave * 0.45);
-          base += (g1 - 0.5) * 0.048;
-          // Delicate scattered wild daisies & clover flecks
-          vec2 cell = floor(p * 2.2);
-          vec2 cf = fract(p * 2.2) - 0.5;
+          vec3 base = mix(vec3(.295,.665,.327), vec3(.71,.856,.335), wave * 0.80);
+          base += (hash21(floor(p * 10.0)) - 0.5) * 0.045;
+          vec2 cell = floor(p * 1.64);
+          vec2 cf = fract(p * 1.64) - 0.5;
           float fh = hash21(cell + 9.1);
-          if (fh > 0.82 && length(cf) < 0.09) {
-            base = fh > 0.91 ? vec3(1.0, 0.98, 0.82) : vec3(1.0, 0.78, 0.82);
+          if (fh > .72) {
+            cf += vec2(fract(fh*17.3), fract(fh*31.7))*.44 - .22;
+            float r2 = dot(cf, cf);
+            if (r2 < .024) {
+              vec3 bloom = fh > .832 ? vec3(1.,.99,.865) : vec3(1.,.70,.64);
+              base = r2 < .0042 ? vec3(1.,.67,.10) : bloom;
+            }
           }
-          // Subtle soft vignette darkening far toward bottom edge
           float edgeFade = smoothstep(4.8, 12.5, p.y);
-          base *= mix(1.0, 0.90, edgeFade);
+          float dc = (p.y - 4.85) * 3.6;
+          base *= mix(.97, .78, edgeFade) - .23 / (1. + dc * dc);
           gl_FragColor = vec4(toyShade(base, normalize(vNormal), 0.03), 1.0);
         }
       `
@@ -441,8 +338,8 @@
     }
 
     return {
-      flagstone, turf, wood, awning, turtleAwning, lotteryAwning, clawAwning, glass,
-      mural, roofTile, welcomeMat, makeWelcomeMat, ripple, meadow, makeDustMat
+      flagstone, turf, wood, awning, turtleAwning, lotteryAwning, clawAwning, blindAwning, pinballAwning, glass,
+      roofTile, welcomeMat, makeWelcomeMat, ripple, meadow, makeDustMat
     };
   }
 
@@ -495,9 +392,9 @@
 
     const lids = sculpt('marketPlayerEyes', (o) => {
       for (const s of [-1, 1]) {
-        o('#2f191d', s * 0.118, 0.285, 0.275, 0.044, 0.056, 0.025, 0, s * 0.24, 0, 0.24);
-        o('#ffffff', s * 0.118 - 0.014, 0.306, 0.296, 0.015, 0.018, 0.01, 0, 0, 0, 0.3);
-        o('#ffe4ca', s * 0.118 + 0.014, 0.268, 0.294, 0.008, 0.008, 0.008, 0, 0, 0, 0.1);
+        o('#2f191d', s * 0.118, 0.285, 0.282, 0.051, 0.063, 0.028, 0, s * 0.24, 0, 0.24);
+        o('#ffffff', s * 0.118 - 0.014, 0.307, 0.306, 0.018, 0.021, 0.01, 0, 0, 0, 0.3);
+        o('#ffe4ca', s * 0.118 + 0.014, 0.268, 0.307, 0.008, 0.008, 0.008, 0, 0, 0, 0.1);
       }
     });
 
@@ -557,20 +454,20 @@
 
     const torsoMesh = sculpt('marketVendorTorso', (o, p) => {
       o('#fffaf0', 0, 0.26, 0.05, 0.22, 0.26, 0.18, 0, 0, 0, 0.04);
-      o('#1c8496', -0.10, 0.24, -0.01, 0.19, 0.28, 0.21, 0, 0.1, 0.03, 0.07);
-      o('#1c8496', 0.10, 0.24, -0.01, 0.19, 0.28, 0.21, 0, -0.1, -0.03, 0.07);
-      o('#166f7f', 0, 0.24, -0.08, 0.24, 0.27, 0.18, 0, 0, 0, 0.06);
+      o('#588582', -0.10, 0.24, -0.01, 0.19, 0.28, 0.21, 0, 0.1, 0.03, 0.07);
+      o('#588582', 0.10, 0.24, -0.01, 0.19, 0.28, 0.21, 0, -0.1, -0.03, 0.07);
+      o('#476e6b', 0, 0.24, -0.08, 0.24, 0.27, 0.18, 0, 0, 0, 0.06);
       for (let i = 0; i < 4; i++) {
-        o('#fff1cf', 0, 0.39 - i * 0.105, 0.21, 0.075, 0.018, 0.018, 0, 0, 0, 0.12);
+        o('#e2bd82', 0, 0.39 - i * 0.105, 0.21, 0.075, 0.018, 0.018, 0, 0, 0, 0.12);
       }
       o('#fff9ec', -0.20, 0.36, 0.05, 0.075, 0.18, 0.11, 0.1, 0.1, 0.2, 0.05);
-      o('#b2cde0', -0.205, 0.25, 0.12, 0.068, 0.018, 0.04, 0, 0, 0.15, 0.05);
-      p(new T.CylinderGeometry(0.085, 0.075, 0.24, 12), '#1c8496', -0.29, 0.30, 0, 1, 1, 1, 0, 0, 0.55, 0.07);
+      o('#9ebdb9', -0.205, 0.25, 0.12, 0.068, 0.018, 0.04, 0, 0, 0.15, 0.05);
+      p(new T.CylinderGeometry(0.085, 0.075, 0.24, 12), '#588582', -0.29, 0.30, 0, 1, 1, 1, 0, 0, 0.55, 0.07);
       o('#f2b890', -0.34, 0.16, 0.03, 0.068, 0.068, 0.068, 0, 0, 0, 0.06);
     });
 
     const thumbMesh = sculpt('marketVendorThumbArm', (o, p) => {
-      p(new T.CylinderGeometry(0.085, 0.075, 0.22, 12), '#1c8496', 0.05, -0.04, 0.02, 1, 1, 1, 0.3, 0, -0.52, 0.07);
+      p(new T.CylinderGeometry(0.085, 0.075, 0.22, 12), '#588582', 0.05, -0.04, 0.02, 1, 1, 1, 0.3, 0, -0.52, 0.07);
       p(new T.CylinderGeometry(0.065, 0.062, 0.18, 12), '#f2b890', 0.15, 0.04, 0.10, 1, 1, 1, -0.4, 0, -0.22, 0.06);
       o('#f6bf97', 0.18, 0.13, 0.14, 0.072, 0.072, 0.068, 0, 0, 0, 0.06);
       o('#f6bf97', 0.16, 0.22, 0.14, 0.032, 0.068, 0.032, 0, 0, 0.14, 0.08);
@@ -608,6 +505,344 @@
     const ground = Toy.shadow(), contact = Toy.shadow();
     ground.rotation.x = contact.rotation.x = -PI / 2;
     return { root, body, head, thumbArm, ground, contact };
+  }
+
+  // Stall 1 Boss: 「乌龟赛跑」 Energetic Young Referee (red headband, red-and-white tracksuit jacket, silver whistle, checkered flag!)
+  function turtleBoss() {
+    const root = new T.Group();
+    const body = new T.Group();
+    const head = new T.Group();
+    const waveArm = new T.Group();
+
+    const lowerMesh = sculpt('marketTurtleBossLower', (o, p) => {
+      for (const s of [-1, 1]) {
+        p(new T.CylinderGeometry(0.11, 0.095, 0.34, 12), '#262b38', s * 0.12, 0.22, 0, 1, 1, 1, 0, 0, 0, 0.06);
+        p(boxGeo(0.024, 0.28, 0.04), '#fff9ee', s * 0.22, 0.22, 0.01, 1, 1, 1, 0, 0, 0, 0.1);
+        o('#dc2f26', s * 0.125, 0.068, 0.045, 0.094, 0.064, 0.148, 0, s * 0.14, 0, 0.18);
+        o('#fff9ee', s * 0.125, 0.024, 0.045, 0.10, 0.025, 0.154, 0, s * 0.14, 0, 0.12);
+      }
+      o('#262b38', 0, 0.38, 0, 0.25, 0.13, 0.19, 0, 0, 0, 0.06);
+    });
+
+    const torsoMesh = sculpt('marketTurtleBossTorso', (o, p) => {
+      // Crisp white tee under bright red-and-white athletic zip tracksuit jacket + silver whistle on black lanyard!
+      o('#fffdf8', 0, 0.26, 0.06, 0.20, 0.25, 0.18, 0, 0, 0, 0.05);
+      o('#d82b24', -0.115, 0.24, -0.01, 0.185, 0.28, 0.21, 0, 0.12, 0.03, 0.12);
+      o('#d82b24', 0.115, 0.24, -0.01, 0.185, 0.28, 0.21, 0, -0.12, -0.03, 0.12);
+      o('#b8221c', 0, 0.24, -0.08, 0.24, 0.27, 0.18, 0, 0, 0, 0.10);
+      // Standing white-trimmed tracksuit collar + zipper edge lines
+      p(new T.TorusGeometry(0.15, 0.032, 8, 20), '#d82b24', 0, 0.44, -0.01, 1.05, 0.85, 1.0, PI / 2, 0, 0, 0.12);
+      for (const s of [-1, 1]) {
+        p(boxGeo(0.032, 0.34, 0.03), '#fffaf2', s * 0.085, 0.25, 0.195, 1, 1, 1, 0, 0, 0, 0.14);
+        // White athletic shoulder stripes
+        p(boxGeo(0.11, 0.035, 0.09), '#fffaf2', s * 0.21, 0.43, 0.02, 1, 1, 1, 0, 0, -s * 0.26, 0.14);
+      }
+      // Black lanyard + gleaming silver referee whistle on chest
+      p(new T.CylinderGeometry(0.012, 0.012, 0.25, 6), '#24242a', -0.045, 0.34, 0.20, 1, 1, 1, 0.15, 0, -0.28, 0.16);
+      p(new T.CylinderGeometry(0.012, 0.012, 0.25, 6), '#24242a', 0.045, 0.34, 0.20, 1, 1, 1, 0.15, 0, 0.28, 0.16);
+      o('#d8e2ec', 0, 0.21, 0.235, 0.044, 0.034, 0.068, 0, 0, 0, 0.58);
+      // Right tracksuit sleeve with white stripe
+      p(new T.CylinderGeometry(0.084, 0.074, 0.24, 10), '#d82b24', 0.28, 0.30, 0.01, 1, 1, 1, 0, 0, -0.56, 0.12);
+      p(new T.CylinderGeometry(0.078, 0.078, 0.04, 10), '#fffaf2', 0.32, 0.21, 0.03, 1, 1, 1, 0, 0, -0.56, 0.14);
+      o('#f4bd95', 0.34, 0.16, 0.05, 0.068, 0.068, 0.068, 0, 0, 0, 0.06);
+    });
+
+    const waveMesh = sculpt('marketTurtleBossArm', (o, p) => {
+      p(new T.CylinderGeometry(0.082, 0.072, 0.22, 10), '#d82b24', -0.05, -0.03, 0.02, 1, 1, 1, 0.25, 0, 0.55, 0.12);
+      p(new T.CylinderGeometry(0.076, 0.076, 0.04, 10), '#fffaf2', -0.11, 0.02, 0.06, 1, 1, 1, 0.25, 0, 0.55, 0.14);
+      p(new T.CylinderGeometry(0.064, 0.06, 0.18, 10), '#f4bd95', -0.15, 0.06, 0.09, 1, 1, 1, -0.35, 0, 0.22, 0.06);
+      o('#f6c29b', -0.18, 0.15, 0.13, 0.07, 0.07, 0.066, 0, 0, 0, 0.06);
+      // Checkered racing starter flag held outward in his left hand!
+      p(new T.CylinderGeometry(0.018, 0.02, 0.72, 8), '#c76e24', -0.21, 0.38, 0.15, 1, 1, 1, 0, 0, 0.14, 0.24);
+      o('#ffd448', -0.26, 0.74, 0.15, 0.04, 0.04, 0.04, 0, 0, 0, 0.5);
+      for (let r = 0; r < 2; r++) {
+        for (let c = 0; c < 3; c++) {
+          p(boxGeo(0.13, 0.125, 0.03), (r + c) % 2 === 0 ? '#fffcf0' : '#26222c',
+            -0.31 - c * 0.125, 0.63 - r * 0.12 - c * 0.018, 0.15, 1, 1, 1, 0, 0, 0.14, 0.22);
+        }
+      }
+    });
+    waveArm.add(waveMesh);
+    waveArm.position.set(-0.24, 0.36, 0.02);
+
+    const headMesh = sculpt('marketTurtleBossHead', (o, p) => {
+      o('#f5be96', 0, 0.31, 0, 0.32, 0.305, 0.30, 0, 0, 0, 0.06);
+      for (const s of [-1, 1]) {
+        o('#ebb086', s * 0.31, 0.29, -0.02, 0.062, 0.08, 0.045, 0, 0, s * 0.1, 0.05);
+        o('#ff917e', s * 0.18, 0.22, 0.24, 0.07, 0.042, 0.024, 0.1, s * 0.5, 0, 0.04);
+        o('#2b1d17', s * 0.12, 0.38, 0.265, 0.072, 0.026, 0.024, 0, s * 0.2, -s * 0.14, 0.08);
+        o('#261513', s * 0.115, 0.31, 0.285, 0.042, 0.042, 0.024, 0, s * 0.22, 0, 0.24);
+        o('#ffffff', s * 0.115 - 0.012, 0.326, 0.302, 0.014, 0.015, 0.01, 0, 0, 0, 0.32);
+      }
+      o('#eba078', 0, 0.255, 0.305, 0.052, 0.038, 0.038, 0, 0, 0, 0.08);
+      o('#b83424', 0, 0.155, 0.275, 0.092, 0.052, 0.032, 0.1, 0, 0, 0.08);
+      o('#fffdf8', 0, 0.175, 0.292, 0.08, 0.024, 0.022, 0, 0, 0, 0.12);
+      // Spiky dark hair + bright red athletic headband with trailing tie tails!
+      o('#261e1b', 0, 0.42, -0.05, 0.34, 0.27, 0.315, -0.1, 0, 0, 0.14);
+      o('#352a26', -0.12, 0.57, 0.08, 0.14, 0.11, 0.12, 0.1, 0.2, 0.35, 0.16);
+      o('#352a26', 0.12, 0.58, 0.07, 0.14, 0.12, 0.12, 0.1, -0.2, -0.35, 0.16);
+      o('#2c221f', 0.0, 0.61, 0.12, 0.13, 0.11, 0.11, 0.2, 0, 0.08, 0.16);
+      p(new T.TorusGeometry(0.312, 0.054, 10, 26), '#e02b24', 0, 0.455, 0.015, 1.0, 0.96, 1.0, PI / 2 + 0.14, 0, 0, 0.18);
+      // Fluttering red headband tie tails behind right ear
+      o('#e02b24', 0.34, 0.43, -0.08, 0.11, 0.036, 0.034, 0, -0.25, -0.45, 0.18);
+      o('#c8221c', 0.32, 0.36, -0.12, 0.10, 0.034, 0.032, 0, -0.3, -0.82, 0.18);
+    });
+    head.add(headMesh);
+    head.position.set(0, 0.45, 0);
+
+    body.add(torsoMesh, waveArm, head);
+    body.position.set(0, 0.37, 0);
+    root.add(lowerMesh, body);
+
+    const ground = Toy.shadow();
+    ground.rotation.x = -PI / 2;
+    return { root, body, head, thumbArm: waveArm, ground };
+  }
+
+  // Stall 3 Boss: 「刮刮乐」 Warm Jiangnan Shopkeeper (cream floral blouse, terracotta pinafore apron, flower-bun hair!)
+  function lotteryBoss() {
+    const root = new T.Group();
+    const body = new T.Group();
+    const head = new T.Group();
+    const waveArm = new T.Group();
+
+    const lowerMesh = sculpt('marketLotteryBossLower', (o, p) => {
+      // Terracotta apron skirt over cream trousers + warm chestnut shoes
+      p(new T.CylinderGeometry(0.22, 0.30, 0.28, 14), '#b45034', 0, 0.30, 0, 1, 1, 1, 0, 0, 0, 0.10);
+      for (const s of [-1, 1]) {
+        p(new T.CylinderGeometry(0.08, 0.072, 0.18, 10), '#efe2cc', s * 0.11, 0.13, 0, 1, 1, 1, 0, 0, 0, 0.06);
+        o('#8a5234', s * 0.115, 0.052, 0.04, 0.086, 0.05, 0.132, 0, s * 0.12, 0, 0.14);
+      }
+    });
+
+    const torsoMesh = sculpt('marketLotteryBossTorso', (o, p) => {
+      // Cream floral blouse under warm terracotta/rust-brown pinafore apron with straps & front pocket!
+      o('#f6e7cf', 0, 0.25, 0, 0.23, 0.26, 0.185, 0, 0, 0, 0.06);
+      // Terracotta apron bib, straps & stitched pocket
+      p(boxGeo(0.32, 0.38, 0.12), '#b85336', 0, 0.21, 0.13, 1, 1, 1, 0, 0, 0, 0.12);
+      p(boxGeo(0.20, 0.13, 0.04), '#9e4128', 0, 0.13, 0.20, 1, 1, 1, 0, 0, 0, 0.12);
+      for (const s of [-1, 1]) {
+        p(boxGeo(0.055, 0.24, 0.18), '#b85336', s * 0.13, 0.39, 0.04, 1, 1, 1, 0.1, 0, -s * 0.08, 0.12);
+        o('#f2d6a2', s * 0.125, 0.34, 0.195, 0.022, 0.022, 0.018, 0, 0, 0, 0.3);
+      }
+      // Cream puff-sleeve left arm with subtle coral blossom dots
+      o('#f6e7cf', -0.25, 0.34, 0.01, 0.11, 0.11, 0.10, 0, 0, 0, 0.08);
+      o('#eba39a', -0.32, 0.34, 0.06, 0.026, 0.026, 0.022, 0, 0, 0, 0.1);
+      p(new T.CylinderGeometry(0.06, 0.056, 0.19, 10), '#ffd2b4', -0.30, 0.20, 0.04, 1, 1, 1, 0.1, 0, 0.36, 0.06);
+    });
+
+    const waveMesh = sculpt('marketLotteryBossArm', (o, p) => {
+      o('#f6e7cf', 0.03, 0.0, 0.01, 0.105, 0.105, 0.095, 0, 0, 0, 0.08);
+      p(new T.CylinderGeometry(0.06, 0.056, 0.19, 10), '#ffd2b4', 0.12, 0.05, 0.08, 1, 1, 1, -0.35, 0, -0.45, 0.06);
+      o('#ffd2b4', 0.17, 0.13, 0.12, 0.066, 0.066, 0.064, 0, 0, 0, 0.06);
+      // Fanned trio of red-and-gold scratch-off tickets layered cleanly in depth (zero z-clipping!)
+      for (const [rz, dx, dy, dz, col] of [
+        [0.30, -0.075, -0.01, 0.125, '#e6331e'],
+        [0.03, 0.005, 0.015, 0.152, '#ffbe28'],
+        [-0.24, 0.085, -0.005, 0.179, '#cf2018']
+      ]) {
+        p(boxGeo(0.165, 0.245, 0.015), col, 0.21 + dx, 0.29 + dy, dz, 1, 1, 1, -0.08, 0, rz, 0.3);
+        p(boxGeo(0.105, 0.095, 0.006), '#e6ebf2', 0.21 + dx, 0.275 + dy, dz + 0.010, 1, 1, 1, -0.08, 0, rz, 0.45);
+      }
+    });
+    waveArm.add(waveMesh);
+    waveArm.position.set(0.24, 0.35, 0.02);
+
+    const headMesh = sculpt('marketLotteryBossHead', (o) => {
+      o('#ffd1b2', 0, 0.31, 0, 0.315, 0.30, 0.295, 0, 0, 0, 0.06);
+      for (const s of [-1, 1]) {
+        o('#f7bd9a', s * 0.305, 0.285, -0.02, 0.058, 0.072, 0.042, 0, 0, s * 0.1, 0.05);
+        o('#ff948e', s * 0.18, 0.22, 0.235, 0.068, 0.04, 0.022, 0.1, s * 0.5, 0, 0.04);
+        o('#321916', s * 0.112, 0.315, 0.28, 0.042, 0.048, 0.024, 0, s * 0.22, 0, 0.24);
+        o('#ffffff', s * 0.112 - 0.012, 0.332, 0.297, 0.014, 0.016, 0.01, 0, 0, 0, 0.32);
+      }
+      o('#e25a4e', 0, 0.165, 0.278, 0.062, 0.032, 0.022, 0.1, 0, 0, 0.14);
+      // Dark hair gathered into a warm romantic updo bun + pink peach-blossom flower pin!
+      o('#35221a', 0, 0.39, -0.05, 0.345, 0.28, 0.325, -0.1, 0, 0, 0.14);
+      o('#422a20', -0.11, 0.49, 0.16, 0.145, 0.095, 0.12, 0.18, 0.2, 0.28, 0.14);
+      o('#422a20', 0.11, 0.49, 0.16, 0.145, 0.095, 0.12, 0.18, -0.2, -0.28, 0.14);
+      o('#35221a', 0.04, 0.65, -0.06, 0.18, 0.14, 0.17, -0.1, 0, -0.12, 0.14);
+      for (const s of [-1, 1]) {
+        o('#3c261d', s * 0.285, 0.27, 0.06, 0.06, 0.14, 0.07, 0.08, 0, s * 0.16, 0.14);
+      }
+      // Pink peach-blossom ornament on left side of updo bun
+      o('#ff9ab4', -0.22, 0.56, 0.11, 0.068, 0.068, 0.045, 0, 0.35, 0.25, 0.24);
+      o('#ffb8cc', -0.27, 0.50, 0.14, 0.052, 0.052, 0.04, 0, 0.4, 0.15, 0.24);
+      o('#ffe066', -0.22, 0.56, 0.145, 0.028, 0.028, 0.024, 0, 0, 0, 0.38);
+      o('#6ba85e', -0.17, 0.60, 0.11, 0.044, 0.024, 0.022, 0, 0, 0.5, 0.16);
+    });
+    head.add(headMesh);
+    head.position.set(0, 0.45, 0);
+
+    body.add(torsoMesh, waveArm, head);
+    body.position.set(0, 0.37, 0);
+    root.add(lowerMesh, body);
+
+    const ground = Toy.shadow();
+    ground.rotation.x = -PI / 2;
+    return { root, body, head, thumbArm: waveArm, ground };
+  }
+
+  // Stall 4 Boss: 「抓娃娃」 Bubbly Sporty Arcade Girl (pink star visor, pink-and-white zip jacket, high ponytail, mini pink bear!)
+  function clawBoss() {
+    const root = new T.Group();
+    const body = new T.Group();
+    const head = new T.Group();
+    const waveArm = new T.Group();
+
+    const lowerMesh = sculpt('marketClawBossLower', (o, p) => {
+      // Crisp white pleated tennis skirt + white socks + pink sporty sneakers
+      p(new T.CylinderGeometry(0.21, 0.31, 0.26, 14), '#f2f5f9', 0, 0.29, 0, 1, 1, 1, 0, 0, 0, 0.12);
+      p(new T.CylinderGeometry(0.315, 0.32, 0.032, 14), '#ff78a0', 0, 0.17, 0, 1, 1, 1, 0, 0, 0, 0.16);
+      for (const s of [-1, 1]) {
+        p(new T.CylinderGeometry(0.064, 0.058, 0.18, 10), '#fffaf2', s * 0.11, 0.12, 0, 1, 1, 1, 0, 0, 0, 0.08);
+        o('#ff6e98', s * 0.115, 0.052, 0.04, 0.084, 0.052, 0.132, 0, s * 0.12, 0, 0.22);
+        o('#fffaf2', s * 0.115, 0.02, 0.04, 0.09, 0.022, 0.138, 0, s * 0.12, 0, 0.12);
+      }
+    });
+
+    const torsoMesh = sculpt('marketClawBossTorso', (o, p) => {
+      // Pink-and-white sporty zip jacket (white center chest panel, pink side panels & sleeves, yellow star patch!)
+      o('#fffaf2', 0, 0.25, 0.04, 0.20, 0.26, 0.18, 0, 0, 0, 0.08);
+      o('#ff739b', -0.115, 0.24, -0.01, 0.18, 0.27, 0.20, 0, 0.12, 0.03, 0.14);
+      o('#ff739b', 0.115, 0.24, -0.01, 0.18, 0.27, 0.20, 0, -0.12, -0.03, 0.14);
+      o('#ef5d88', 0, 0.24, -0.08, 0.23, 0.27, 0.18, 0, 0, 0, 0.12);
+      p(new T.TorusGeometry(0.145, 0.034, 8, 20), '#ff739b', 0, 0.44, -0.01, 1.05, 0.85, 1.0, PI / 2, 0, 0, 0.14);
+      p(boxGeo(0.022, 0.34, 0.025), '#f3b7c8', 0, 0.24, 0.215, 1, 1, 1, 0, 0, 0, 0.2);
+      // Yellow star patch on left chest
+      o('#ffd844', 0.125, 0.28, 0.195, 0.056, 0.056, 0.024, 0, -0.18, 0.15, 0.4);
+      // Left sporty pink sleeve with white cuff
+      p(new T.CylinderGeometry(0.082, 0.072, 0.24, 10), '#ff739b', -0.27, 0.30, 0.01, 1, 1, 1, 0, 0, 0.52, 0.14);
+      p(new T.CylinderGeometry(0.076, 0.076, 0.04, 10), '#fffaf2', -0.32, 0.21, 0.02, 1, 1, 1, 0, 0, 0.52, 0.12);
+      o('#ffd2b5', -0.34, 0.16, 0.04, 0.064, 0.064, 0.064, 0, 0, 0, 0.06);
+    });
+
+    const waveMesh = sculpt('marketClawBossArm', (o, p) => {
+      p(new T.CylinderGeometry(0.08, 0.072, 0.21, 10), '#ff739b', 0.05, -0.02, 0.02, 1, 1, 1, 0.25, 0, -0.52, 0.14);
+      p(new T.CylinderGeometry(0.075, 0.075, 0.04, 10), '#fffaf2', 0.12, 0.04, 0.07, 1, 1, 1, -0.25, 0, -0.38, 0.12);
+      o('#ffd2b5', 0.17, 0.12, 0.12, 0.066, 0.066, 0.064, 0, 0, 0, 0.06);
+      // Cute mini strawberry-pink plush bear held up in her hand!
+      o('#ffa1bb', 0.20, 0.20, 0.16, 0.12, 0.12, 0.105, 0, 0, -0.1, 0.12);
+      o('#ffa1bb', 0.21, 0.34, 0.16, 0.115, 0.105, 0.105, 0, 0, -0.1, 0.12);
+      o('#ffdbe5', 0.20, 0.20, 0.24, 0.065, 0.065, 0.04, 0, 0, 0, 0.08);
+      for (const s of [-1, 1]) {
+        o('#ff8eb0', 0.21 + s * 0.085, 0.43, 0.15, 0.044, 0.044, 0.036, 0, 0, 0, 0.12);
+        o('#2f191d', 0.21 + s * 0.042, 0.35, 0.255, 0.016, 0.02, 0.012, 0, 0, 0, 0.24);
+      }
+      o('#26c8c0', 0.21, 0.26, 0.24, 0.055, 0.025, 0.024, 0, 0, 0, 0.24);
+    });
+    waveArm.add(waveMesh);
+    waveArm.position.set(0.24, 0.35, 0.02);
+
+    const headMesh = sculpt('marketClawBossHead', (o, p) => {
+      o('#ffd4b8', 0, 0.31, 0, 0.315, 0.295, 0.29, 0, 0, 0, 0.06);
+      for (const s of [-1, 1]) {
+        o('#ff99aa', s * 0.18, 0.22, 0.23, 0.072, 0.042, 0.022, 0.1, s * 0.5, 0, 0.04);
+        o('#321922', s * 0.115, 0.31, 0.275, 0.046, 0.054, 0.024, 0, s * 0.22, 0, 0.26);
+        o('#ffffff', s * 0.115 - 0.014, 0.33, 0.295, 0.016, 0.018, 0.01, 0, 0, 0, 0.34);
+      }
+      o('#e55c6e', 0, 0.165, 0.272, 0.056, 0.03, 0.022, 0.1, 0, 0, 0.14);
+      // Warm wavy brown hair + high fluffy ponytail + bright pink star sun visor!
+      o('#6c422c', 0, 0.39, -0.04, 0.34, 0.27, 0.315, -0.1, 0, 0, 0.16);
+      o('#7d4e34', -0.11, 0.48, 0.16, 0.14, 0.085, 0.11, 0.2, 0.2, 0.28, 0.16);
+      o('#7d4e34', 0.11, 0.48, 0.16, 0.14, 0.085, 0.11, 0.2, -0.2, -0.28, 0.16);
+      // High bouncy wavy ponytail cascading down back-left
+      o('#6c422c', -0.24, 0.54, -0.16, 0.14, 0.19, 0.14, -0.22, 0, 0.38, 0.16);
+      o('#7a4b32', -0.30, 0.35, -0.15, 0.12, 0.17, 0.12, -0.1, 0, 0.22, 0.16);
+      // Bright pink sun visor band + visor brim + yellow star badge!
+      p(new T.TorusGeometry(0.32, 0.058, 10, 26), '#ff6c96', 0, 0.47, 0.02, 1.0, 0.96, 1.0, PI / 2 + 0.16, 0, 0, 0.22);
+      p(boxGeo(0.46, 0.048, 0.26), '#ff6c96', 0, 0.44, 0.28, 1, 1, 1, 0.14, 0, 0, 0.26);
+      o('#ffd844', -0.10, 0.51, 0.31, 0.045, 0.045, 0.024, 0, 0.22, 0.15, 0.45);
+    });
+    head.add(headMesh);
+    head.position.set(0, 0.45, 0);
+
+    body.add(torsoMesh, waveArm, head);
+    body.position.set(0, 0.37, 0);
+    root.add(lowerMesh, body);
+
+    const ground = Toy.shadow();
+    ground.rotation.x = -PI / 2;
+    return { root, body, head, thumbArm: waveArm, ground };
+  }
+
+  // Stall 5 Boss: 「开盲盒」 Relaxed Designer-Toy Curator (olive-cream striped tee, dark denim overalls, wavy hair & round glasses!)
+  function blindBoss() {
+    const root = new T.Group();
+    const body = new T.Group();
+    const head = new T.Group();
+    const waveArm = new T.Group();
+
+    const lowerMesh = sculpt('marketBlindBossLower', (o, p) => {
+      for (const s of [-1, 1]) {
+        p(new T.CylinderGeometry(0.11, 0.095, 0.34, 12), '#33425c', s * 0.12, 0.22, 0, 1, 1, 1, 0, 0, 0, 0.08);
+        o('#f7f2e6', s * 0.125, 0.064, 0.045, 0.092, 0.060, 0.144, 0, s * 0.14, 0, 0.18);
+        o('#dcd3bf', s * 0.125, 0.022, 0.045, 0.098, 0.024, 0.150, 0, s * 0.14, 0, 0.10);
+      }
+      o('#33425c', 0, 0.38, 0, 0.25, 0.13, 0.19, 0, 0, 0, 0.08);
+    });
+
+    const torsoMesh = sculpt('marketBlindBossTorso', (o, p) => {
+      // Olive-green & cream horizontal striped tee under dark indigo denim overalls!
+      o('#f0ead8', 0, 0.25, 0, 0.235, 0.265, 0.19, 0, 0, 0, 0.06);
+      for (const sy of [0.16, 0.27, 0.38]) {
+        p(new T.CylinderGeometry(0.225, 0.225, 0.055, 16), '#667452', 0, sy, 0, 1.05, 1, 0.85, 0, 0, 0, 0.07);
+      }
+      // Dark indigo denim overalls bib, shoulder straps, brass buttons & chest pocket
+      p(boxGeo(0.32, 0.34, 0.12), '#364662', 0, 0.19, 0.135, 1, 1, 1, 0, 0, 0, 0.10);
+      p(boxGeo(0.18, 0.11, 0.04), '#2a374e', 0, 0.21, 0.20, 1, 1, 1, 0, 0, 0, 0.12);
+      for (const s of [-1, 1]) {
+        p(boxGeo(0.056, 0.24, 0.18), '#364662', s * 0.13, 0.38, 0.04, 1, 1, 1, 0.1, 0, -s * 0.06, 0.10);
+        o('#e5b954', s * 0.125, 0.32, 0.20, 0.024, 0.024, 0.018, 0, 0, 0, 0.45);
+      }
+      // Left striped short sleeve + warm forearm
+      p(new T.CylinderGeometry(0.084, 0.078, 0.15, 10), '#667452', -0.26, 0.34, 0.01, 1, 1, 1, 0, 0, 0.54, 0.08);
+      p(new T.CylinderGeometry(0.082, 0.080, 0.045, 10), '#f0ead8', -0.29, 0.29, 0.01, 1, 1, 1, 0, 0, 0.54, 0.06);
+      p(new T.CylinderGeometry(0.062, 0.058, 0.14, 10), '#ffcfb0', -0.34, 0.20, 0.03, 1, 1, 1, 0, 0, 0.38, 0.06);
+    });
+
+    const waveMesh = sculpt('marketBlindBossArm', (o, p) => {
+      p(new T.CylinderGeometry(0.082, 0.076, 0.15, 10), '#667452', 0.04, -0.02, 0.02, 1, 1, 1, 0.25, 0, -0.55, 0.08);
+      p(new T.CylinderGeometry(0.080, 0.078, 0.042, 10), '#f0ead8', 0.08, 0.01, 0.04, 1, 1, 1, 0.25, 0, -0.55, 0.06);
+      p(new T.CylinderGeometry(0.062, 0.058, 0.15, 10), '#ffcfb0', 0.14, 0.07, 0.09, 1, 1, 1, -0.3, 0, -0.3, 0.06);
+      o('#ffcfb0', 0.17, 0.14, 0.12, 0.066, 0.066, 0.064, 0, 0, 0, 0.06);
+      // Illustrated sunny-yellow animal blind-box carton (matching cartons.png!) held up!
+      p(boxGeo(0.22, 0.31, 0.16), '#f4d168', 0.22, 0.32, 0.15, 1, 1, 1, 0.06, 0.24, -0.12, 0.22);
+      p(boxGeo(0.23, 0.075, 0.17), '#d9482e', 0.22, 0.45, 0.15, 1, 1, 1, 0.06, 0.24, -0.12, 0.24);
+      p(boxGeo(0.16, 0.16, 0.02), '#fff7df', 0.24, 0.31, 0.23, 1, 1, 1, 0.06, 0.24, -0.12, 0.14);
+      o('#ff8b38', 0.24, 0.31, 0.245, 0.048, 0.048, 0.018, 0, 0.24, 0, 0.24);
+    });
+    waveArm.add(waveMesh);
+    waveArm.position.set(0.24, 0.36, 0.02);
+
+    const headMesh = sculpt('marketBlindBossHead', (o, p) => {
+      o('#ffcfb0', 0, 0.31, 0, 0.315, 0.30, 0.295, 0, 0, 0, 0.06);
+      for (const s of [-1, 1]) {
+        o('#f4b994', s * 0.305, 0.29, -0.02, 0.06, 0.075, 0.044, 0, 0, s * 0.1, 0.05);
+        o('#ff9484', s * 0.18, 0.22, 0.23, 0.066, 0.038, 0.022, 0.1, s * 0.5, 0, 0.04);
+        o('#2b1a2e', s * 0.115, 0.31, 0.278, 0.042, 0.048, 0.024, 0, s * 0.22, 0, 0.24);
+        o('#ffffff', s * 0.115 - 0.012, 0.328, 0.296, 0.014, 0.016, 0.01, 0, 0, 0, 0.32);
+        // Thin round dark-metal frames matching blindBoss.png!
+        p(new T.TorusGeometry(0.088, 0.012, 8, 18), '#3e3842', s * 0.115, 0.31, 0.292, 1, 1, 0.7, 0, s * 0.18, 0, 0.45);
+      }
+      p(boxGeo(0.06, 0.016, 0.016), '#3e3842', 0, 0.315, 0.305, 1, 1, 1, 0, 0, 0, 0.45);
+      o('#c84c38', 0, 0.165, 0.275, 0.062, 0.03, 0.022, 0.1, 0, 0, 0.1);
+      // Fluffy wavy dark hair with soft volume & curly bangs
+      o('#262028', 0, 0.40, -0.04, 0.36, 0.29, 0.33, -0.1, 0, 0, 0.14);
+      o('#342c36', -0.13, 0.51, 0.16, 0.16, 0.105, 0.13, 0.2, 0.2, 0.32, 0.14);
+      o('#342c36', 0.14, 0.51, 0.15, 0.155, 0.105, 0.125, 0.2, -0.2, -0.32, 0.14);
+      o('#2d2630', 0.01, 0.64, 0.02, 0.28, 0.12, 0.26, -0.05, 0, 0.08, 0.14);
+    });
+    head.add(headMesh);
+    head.position.set(0, 0.45, 0);
+
+    body.add(torsoMesh, waveArm, head);
+    body.position.set(0, 0.37, 0);
+    root.add(lowerMesh, body);
+
+    const ground = Toy.shadow();
+    ground.rotation.x = -PI / 2;
+    return { root, body, head, thumbArm: waveArm, ground };
   }
 
   function tree(kind = 'peach') {
@@ -650,7 +885,16 @@
             [-0.04, 3.62, 0.04, 0.50, 0.40, 0.48, '#b5ee6d']
           ];
       for (const [x, y, z, rx, ry, rz, col] of puffs) {
-        o(col, x, y, z, rx, ry, rz, 0, 0, 0, 0.08, v => 0.86 + 0.18 * Math.max(-0.5, v.y));
+        o(col, x, y, z, rx, ry, rz, 0, 0, 0, 0.08, v => 0.82 + 0.22 * Math.max(-0.5, v.y));
+      }
+      // Small sprays break up the round silhouette of the flowering canopy.
+      for(let i=0;i<43;i++) {
+        const a=i*2.39996, t=Math.sqrt((i+.45)/43);
+        const x=1.42*Math.cos(a)*t, y=3.09+.71*Math.sin(a)*t;
+        const z=1.11-.65*t*t;
+        const color=isPeach ? (i%3?'#ffd6ce':'#fff2dc') : (i%3?'#c4e75f':'#9adb61');
+        o(color,x,y,z,.092,.053,.078,-.42,0,Math.sin(a)*.85,.10);
+        if (isPeach && i%2===0) o('#ffcf47',x,y+.032,z+.049,.04,.04,.04);
       }
     });
   }
@@ -704,6 +948,9 @@
         const r = i === 0 ? 0 : 0.18;
         o(palette[i % palette.length], Math.cos(a) * r, i === 0 ? 0.78 : 0.69, Math.sin(a) * r,
           0.115, 0.105, 0.115, 0, 0, 0, 0.16);
+        o('#fff29e',Math.cos(a)*r,(i===0?.78:.69)+.084,Math.sin(a)*r+.058,.044,.033,.043);
+        o(i%2?'#398454':'#93d148',Math.cos(a)*.297,.55,Math.sin(a)*.297,.075,.042,.156,
+          .37,PI/2-a,.18,.05);
       }
     });
   }
@@ -820,6 +1067,44 @@
     });
   }
 
+  // The cloth arches between its supports and rolls down over a scalloped hem.
+  function canopy(width, strips, material, lift=0) {
+    const columns=strips*8;
+    const cloth=new T.PlaneGeometry(width,1,columns,9);
+    const {position,uv}=cloth.attributes;
+    for(let i=0;i<position.count;i++) {
+      const row=Math.floor(i/(columns+1));
+      const u=uv.getX(i), side=Math.pow(Math.abs(u*2-1),6);
+      const fold=.5-.5*Math.cos(TAU*u*strips);
+      const t=Math.min(row/7,1);
+      const fabric=.055*fold+.095*side;
+      const y=3.69-.025*t+.062*Math.sin(PI*t)+fabric+lift;
+      const hem=row===8?.082:row===9?.25+.135*fold:0;
+      position.setXYZ(i,position.getX(i),y-hem,-2.49+t*4.92+(row>7?.043:0));
+      uv.setY(i,row===9 ? 0 : row===8 ? .039 : 1-.92*t);
+    }
+    return new T.Mesh(cloth,material);
+  }
+
+  function medallion(p,x,z) {
+    const coin = new T.CylinderGeometry(.155,.155,.046,16);
+    p(coin,'#f3aa3b',x,.46,z,1,1,1,PI/2);
+    p(boxGeo(.124,.124,.061),'#9d411c',x,.46,z,1,1,1,0,0,PI/4);
+    for(const side of [-1,1]) {
+      p(boxGeo(.25,.026,.026),'#efa642',x+side*.35,.46,z,1,1,1);
+      p(boxGeo(.058,.058,.03),'#ffd36c',x+side*.48,.46,z,1,1,1,0,0,PI/4);
+    }
+  }
+
+  function trim(p,o,width,n,y,wood) {
+    p(boxGeo(width,.085,.13),wood,0,y+.14,2.34,1,1,1);
+    for(let i=0;i<n;i++) {
+      const x=width*((i+.5)/n-.5);
+      o('#bd611d',x,y,2.47,.066,.066,.057);
+      o('#fff8aa',x,y+.006,2.508,.046,.05,.041,0,0,0,.62);
+    }
+  }
+
   // Hero active stall: 「套大鹅」 Ring Toss Stall!
   function gooseStall(mats) {
     const root = new T.Group();
@@ -869,6 +1154,7 @@
     const counterBody = sculpt('marketGooseCounterBody', (o, p) => {
       p(boxGeo(5.88, 0.88, 0.82), '#a54f1c', 0, 0.44, 1.92, 1, 1, 1, 0, 0, 0, 0.14);
       for (const x of [-1.85, 0, 1.85]) {
+        medallion(p,x,2.39);
         p(boxGeo(1.52, 0.56, 0.08), '#cf7528', x, 0.46, 2.32, 1, 1, 1, 0, 0, 0, 0.18);
         p(boxGeo(1.36, 0.42, 0.09), '#8c3d15', x, 0.46, 2.33, 1, 1, 1, 0, 0, 0, 0.1);
       }
@@ -900,29 +1186,21 @@
     // 5. Four lacquer canopy pillars + sleeker scalloped red-and-cream striped awning
     const frame = sculpt('marketGooseAwningFrame', (o, p) => {
       for (const [x, z] of [[-2.95, 2.15], [2.95, 2.15], [-2.95, -2.25], [2.95, -2.25]]) {
-        const h = z > 0 ? 2.95 : 3.42;
+        const h = 3.57;
         p(new T.CylinderGeometry(0.11, 0.13, h, 12), '#c43e1b', x, h / 2, z, 1, 1, 1, 0, 0, 0, 0.24);
         p(new T.CylinderGeometry(0.15, 0.15, 0.11, 12), '#ffc544', x, 0.16, z, 1, 1, 1, 0, 0, 0, 0.38);
         p(new T.CylinderGeometry(0.145, 0.145, 0.10, 12), '#ffc544', x, h - 0.11, z, 1, 1, 1, 0, 0, 0, 0.38);
       }
-      p(boxGeo(6.3, 0.16, 0.22), '#9c3114', 0, 2.92, 2.15, 1, 1, 1, 0, 0, 0, 0.2);
-      p(boxGeo(6.3, 0.16, 0.22), '#9c3114', 0, 3.38, -2.25, 1, 1, 1, 0, 0, 0, 0.2);
-      const flaps = 12, span = 6.4;
-      for (let i = 0; i < flaps; i++) {
-        const fx = -span / 2 + (i + 0.5) * (span / flaps);
-        o(i % 2 === 0 ? '#ef4320' : '#fff4d4', fx, 2.80, 2.38, span / flaps * 0.52, 0.23, 0.085, 0, 0, 0, 0.14);
-        if (i % 2 === 0) o('#fff7b0', fx, 2.68, 2.26, 0.068, 0.068, 0.068, 0, 0, 0, 0.55);
-      }
+      p(boxGeo(6.3, 0.16, 0.22), '#9c3114', 0, 3.55, 2.15, 1, 1, 1, 0, 0, 0, 0.2);
+      p(boxGeo(6.3, 0.16, 0.22), '#9c3114', 0, 3.58, -2.25, 1, 1, 1, 0, 0, 0, 0.2);
+      trim(p,o,6.48,12,3.455,'#ac3d20');
       for (const s of [-1, 1]) {
-        o('#ffbe32', s * 3.26, 2.92, 2.22, 0.14, 0.14, 0.14, 0, 0, 0, 0.42);
+        o('#ffbe32', s * 3.24, 3.69, 2.42, 0.14, 0.14, 0.14, 0, 0, 0, 0.42);
       }
     });
     root.add(frame);
 
-    const awningRoof = new T.Mesh(boxGeo(6.48, 0.12, 3.35), mats.awning);
-    awningRoof.position.set(0, 3.16, 0.78);
-    awningRoof.rotation.x = 0.20;
-    root.add(awningRoof);
+    root.add(canopy(6.48,12,mats.awning));
 
     // 6. Sculpted 3D Grandpa Vendor standing clearly visible beside the right corner of the counter!
     const keeper = vendor();
@@ -937,14 +1215,14 @@
 
     // 7. Sculpted 3D Wooden A-frame Price Easel tucked neatly beside Grandpa
     const easel = sculpt('marketPriceEasel3D', (o, p) => {
-      p(new T.CylinderGeometry(0.04, 0.045, 1.24, 8), '#8a4319', -0.44, 0.58, 0.05, 1, 1, 1, -0.14, 0, 0.06, 0.16);
-      p(new T.CylinderGeometry(0.04, 0.045, 1.24, 8), '#8a4319', 0.44, 0.58, 0.05, 1, 1, 1, -0.14, 0, -0.06, 0.16);
-      p(new T.CylinderGeometry(0.036, 0.04, 1.18, 8), '#733412', 0, 0.55, -0.26, 1, 1, 1, 0.34, 0, 0, 0.14);
-      p(boxGeo(1.18, 0.90, 0.08), '#a85b27', 0, 0.88, 0.04, 1, 1, 1, -0.14, 0, 0, 0.18);
-      p(boxGeo(1.02, 0.74, 0.09), '#fff8d4', 0, 0.88, 0.05, 1, 1, 1, -0.14, 0, 0, 0.08);
+      p(new T.CylinderGeometry(0.04, 0.045, 1.44, 8), '#8a4319', -0.48, 0.68, 0.05, 1, 1, 1, -0.12, 0, 0.06, 0.16);
+      p(new T.CylinderGeometry(0.04, 0.045, 1.44, 8), '#8a4319', 0.48, 0.68, 0.05, 1, 1, 1, -0.12, 0, -0.06, 0.16);
+      p(new T.CylinderGeometry(0.036, 0.04, 1.38, 8), '#733412', 0, 0.65, -0.28, 1, 1, 1, 0.32, 0, 0, 0.14);
+      p(boxGeo(1.32, 1.04, 0.08), '#a85b27', 0, 1.02, 0.04, 1, 1, 1, -0.12, 0, 0, 0.18);
+      p(boxGeo(1.16, 0.88, 0.09), '#fff8d4', 0, 1.02, 0.05, 1, 1, 1, -0.12, 0, 0, 0.08);
     });
-    easel.position.set(4.38, 0, 1.12);
-    easel.rotation.y = -0.18;
+    easel.position.set(4.36, 0, 0.96);
+    easel.rotation.y = 0;
     root.add(easel);
 
     // 8. Glowing interactive golden welcome mat in front of the counter
@@ -969,25 +1247,42 @@
     const root = new T.Group();
 
     // Raised lush miniature 4-lane grass race track inside the booth
-    const trackMesh = new T.Mesh(boxGeo(5.1, 0.14, 2.85), mats.turf);
-    trackMesh.position.set(0, 0.12, -0.25);
+    const trackY = 0.56;
+    const trackMesh = new T.Mesh(boxGeo(5.1, trackY, 2.85), mats.turf);
+    trackMesh.position.set(0, trackY / 2, -0.25);
     root.add(trackMesh);
 
     const body = sculpt('marketTurtleBooth', (o, p) => {
       // Four varnished emerald-gold canopy pillars
       for (const [x, z] of [[-2.62, 2.05], [2.62, 2.05], [-2.62, -2.15], [2.62, -2.15]]) {
-        const h = z > 0 ? 2.95 : 3.38;
+        const h = 3.57;
         p(new T.CylinderGeometry(0.11, 0.13, h, 12), '#2b8a4e', x, h / 2, z, 1, 1, 1, 0, 0, 0, 0.24);
         p(new T.CylinderGeometry(0.15, 0.15, 0.11, 12), '#ffd048', x, 0.16, z, 1, 1, 1, 0, 0, 0, 0.4);
         p(new T.CylinderGeometry(0.145, 0.145, 0.10, 12), '#ffd048', x, h - 0.12, z, 1, 1, 1, 0, 0, 0, 0.4);
       }
-      // White chalk lane lines & checkered finish strip on miniature turf track!
-      for (const lz of [-0.95, -0.25, 0.45]) {
-        p(boxGeo(4.75, 0.03, 0.06), '#fff9de', 0, 0.20, lz, 1, 1, 1, 0, 0, 0, 0.1);
+      // Alternating grass lane shading, white chalk dividers, start & dashed midline (matching turtleApp!)
+      for (let i = 0; i < 4; i++) {
+        p(boxGeo(4.82, 0.016, 0.60), i % 2 === 0 ? '#57b54c' : '#7ccb52', 0, trackY + 0.006, -1.25 + i * 0.62, 1, 1, 1, 0, 0, 0, 0.06);
+      }
+      for (const lz of [-0.94, -0.32, 0.30]) {
+        p(boxGeo(4.78, 0.022, 0.055), '#fff9de', 0, trackY + 0.016, lz, 1, 1, 1, 0, 0, 0, 0.1);
+      }
+      p(boxGeo(0.08, 0.022, 2.48), '#fff9de', -1.88, trackY + 0.016, -0.32, 1, 1, 1, 0, 0, 0, 0.1);
+      for (let d = 0; d < 5; d++) {
+        p(boxGeo(0.06, 0.022, 0.26), '#fff6cc', 0.05, trackY + 0.016, -1.32 + d * 0.52, 1, 1, 1, 0, 0, 0, 0.1);
+      }
+      // Honey-oak rear arena fence along back of track (matching turtleApp interior!)
+      for (let i = 0; i <= 5; i++) {
+        const fx = -2.30 + i * 0.92;
+        p(new T.CylinderGeometry(0.058, 0.066, 0.52, 8), '#a95620', fx, trackY + 0.26, -1.62, 1, 1, 1, 0, 0, 0, 0.22);
+        p(new T.CylinderGeometry(0.075, 0.068, 0.055, 8), '#ffba49', fx, trackY + 0.52, -1.62, 1, 1, 1, 0, 0, 0, 0.36);
+      }
+      for (const rh of [0.18, 0.38]) {
+        p(boxGeo(4.65, 0.055, 0.055), '#c5742b', 0, trackY + rh, -1.62, 1, 1, 1, 0, 0, 0, 0.18);
       }
       // Miniature checkered finish gate on the right end of the track
       for (let i = 0; i < 6; i++) {
-        p(boxGeo(0.18, 0.04, 0.42), i % 2 === 0 ? '#fffbe8' : '#2a242c', 2.02, 0.205, -1.30 + i * 0.42, 1, 1, 1, 0, 0, 0, 0.15);
+        p(boxGeo(0.18, 0.032, 0.42), i % 2 === 0 ? '#fffbe8' : '#2a242c', 2.02, trackY + 0.02, -1.30 + i * 0.42, 1, 1, 1, 0, 0, 0, 0.15);
       }
       for (const fz of [-1.42, 0.92]) {
         p(new T.CylinderGeometry(0.05, 0.06, 1.35, 8), '#e6421e', 2.02, 0.85, fz, 1, 1, 1, 0, 0, 0, 0.28);
@@ -999,6 +1294,7 @@
       // Green & honey wooden betting counter apron
       p(boxGeo(5.22, 0.88, 0.84), '#287a46', 0, 0.44, 1.85, 1, 1, 1, 0, 0, 0, 0.18);
       for (const cx of [-1.58, 0, 1.58]) {
+        medallion(p,cx,2.33);
         p(boxGeo(1.28, 0.54, 0.08), '#ffcb46', cx, 0.46, 2.26, 1, 1, 1, 0, 0, 0, 0.35);
         p(boxGeo(1.12, 0.40, 0.09), '#3b9c5c', cx, 0.46, 2.27, 1, 1, 1, 0, 0, 0, 0.18);
       }
@@ -1007,17 +1303,11 @@
       o('#ffd43e', 1.75, 1.15, 1.85, 0.15, 0.12, 0.15, 0, 0, 0, 0.55);
       o('#ff5228', 1.75, 1.27, 1.85, 0.045, 0.045, 0.045, 0, 0, 0, 0.45);
       // Four colored bet plaques along the counter edge (matching 1~4号 turtles!)
-      const bCols = ['#44b84a', '#22a8c4', '#e65232', '#f0b61e'];
-      for (let i = 0; i < 4; i++) {
-        p(boxGeo(0.42, 0.06, 0.36), bCols[i], -1.65 + i * 0.65, 1.05, 1.90, 1, 1, 1, 0, 0, 0, 0.3);
+      for (const { id: i, band } of TurtleGame.TURTLES) {
+        p(boxGeo(0.42, 0.06, 0.36), band, -1.65 + i * 0.65, 1.05, 1.90, 1, 1, 1, 0, 0, 0, 0.3);
       }
       // Scalloped emerald & cream valance + glowing bulbs
-      const flaps = 10, span = 5.6;
-      for (let i = 0; i < flaps; i++) {
-        const fx = -span / 2 + (i + 0.5) * (span / flaps);
-        o(i % 2 === 0 ? '#2f9653' : '#fff6d8', fx, 2.82, 2.28, span / flaps * 0.52, 0.22, 0.085, 0, 0, 0, 0.18);
-        if (i % 2 === 0) o('#fff8b0', fx, 2.68, 2.15, 0.068, 0.068, 0.068, 0, 0, 0, 0.6);
-      }
+      trim(p,o,5.7,10,3.455,'#287946');
     });
     root.add(body);
 
@@ -1025,33 +1315,27 @@
     counterTop.position.set(0, 0.96, 1.85);
     root.add(counterTop);
 
-    const awningRoof = new T.Mesh(boxGeo(5.7, 0.12, 3.35), mats.turtleAwning);
-    awningRoof.position.set(0, 3.16, 0.72);
-    awningRoof.rotation.x = 0.20;
-    root.add(awningRoof);
+    root.add(canopy(5.7,10,mats.turtleAwning));
 
     // Four adorable miniature 3D turtles waddling along the booth's miniature lanes!
     const miniTurtles = [];
-    const miniSpecs = [
-      { id: 'm0', shell: '#44b84a', band: '#f03b24', z: -1.25 },
-      { id: 'm1', shell: '#22a8c4', band: '#ffc928', z: -0.60 },
-      { id: 'm2', shell: '#e65232', band: '#fff8e2', z: 0.05 },
-      { id: 'm3', shell: '#f0b61e', band: '#735ce8', z: 0.70 }
-    ];
-    for (let i = 0; i < miniSpecs.length; i++) {
-      const ms = miniSpecs[i];
+    for (const ms of TurtleGame.TURTLES) {
+      const i = ms.id, z = -1.25 + i * 0.62;
       const tMesh = sculpt('marketMiniTurtle_' + ms.id, (o) => {
         o(ms.shell, 0, 0.22, 0, 0.34, 0.22, 0.27, 0, 0, 0, 0.38);
-        o('#86d96c', 0.36, 0.22, 0, 0.14, 0.12, 0.12, 0, 0, 0, 0.14);
-        o(ms.band, 0.35, 0.28, 0, 0.13, 0.04, 0.13, 0, 0, 0, 0.25);
+        o(ms.rim, 0, 0.15, 0, 0.36, 0.082, 0.29, 0, 0, 0, 0.18);
+        o(ms.skin, 0.40, 0.22, 0, 0.16, 0.145, 0.14, 0, 0, 0, 0.14);
+        o(ms.band, 0.40, 0.30, 0, 0.172, 0.052, 0.15, 0, 0, 0, 0.15);
+        o(ms.band, 0.245, 0.355, 0.065, 0.115, 0.036, 0.044, 0, 0.35, -0.55, 0.15);
+        o('#30201b', 0.48, 0.235, 0.109, 0.024, 0.032, 0.026);
         for (const [lx, lz] of [[0.18, 0.22], [0.18, -0.22], [-0.18, 0.22], [-0.18, -0.22]]) {
-          o('#86d96c', lx, 0.09, lz, 0.09, 0.07, 0.08, 0, 0, 0, 0.12);
+          o(ms.skin, lx, 0.09, lz, 0.09, 0.07, 0.08, 0, 0, 0, 0.12);
         }
       });
-      tMesh.position.set(-1.5 + i * 0.5, 0.19, ms.z);
+      tMesh.position.set(-1.5 + i * 0.5, trackY, z);
       tMesh.scale.setScalar(0.82);
       root.add(tMesh);
-      miniTurtles.push({ mesh: tMesh, phase: i * 1.65, z: ms.z });
+      miniTurtles.push({ mesh: tMesh, phase: i * 1.65, trackY });
     }
 
     const welcomeMatMat = mats.makeWelcomeMat();
@@ -1067,16 +1351,106 @@
     shade.material.uniforms.strength.value = 0.44;
     root.add(shade);
 
-    return { root, miniTurtles, welcomeMat, welcomeMatMat };
+    // Sculpted 3D Race Referee Uncle standing beside the west counter corner!
+    const keeper = turtleBoss();
+    keeper.root.position.set(-3.12, 0, 1.82);
+    keeper.root.rotation.y = 0.34;
+    keeper.root.scale.setScalar(1.14);
+    root.add(keeper.root);
+    keeper.ground.position.set(-3.08, 0.02, 1.86);
+    keeper.ground.scale.set(0.68, 0.44, 1);
+    keeper.ground.material.uniforms.strength.value = 0.44;
+    root.add(keeper.ground);
+
+    return { root, keeper, miniTurtles, welcomeMat, welcomeMatMat };
   }
 
-  // Stall 3: 「刮彩票」 Lucky Scratch-Off Lottery Booth!
+  // Stall 5: 「开盲盒」 Sunlit Linen-Table Blind Box Booth (ONLY the 4 illustrated blind-box cartons on the table, matching #blind interior!)
+  function blindStall(mats) {
+    const root = new T.Group();
+    root.add(canopy(5.7, 10, mats.blindAwning));
+    root.add(sculpt('blindStall', (o, p) => {
+      const box = (color, x, y, z, w, h, d, g = 0.22) => p(boxGeo(w, h, d), color, x, y, z, 1, 1, 1, 0, 0, 0, g);
+      const gold = '#f5c24e', cream = '#fff5d8', woodCol = '#a65824', linen = '#be9258', linenDark = '#99703c';
+      // 4 illustrated carton themes matching Source/art/cartons.png (暖阳小铺 / 糖果派对 / 复古乐园 / 春日花园)
+      const cartonStyles = [
+        { body: '#f4d168', cap: '#d9482e', panel: '#fff6dc', dot: '#f08232' },
+        { body: '#eab4d6', cap: '#c95490', panel: '#fff3fa', dot: '#87b8e8' },
+        { body: '#cf3b2b', cap: '#f5c246', panel: '#ffefc8', dot: '#e85b34' },
+        { body: '#8ec77b', cap: '#f2889b', panel: '#f6ffe8', dot: '#ffd14c' }
+      ];
+      function carton(x, y, z, idx, scale = 1, yaw = 0) {
+        const st = cartonStyles[idx % 4];
+        const w = 0.44 * scale, h = 0.62 * scale, d = 0.28 * scale;
+        p(boxGeo(w, h, d), st.body, x, y + h * 0.5, z, 1, 1, 1, 0, yaw, 0, 0.20);
+        p(boxGeo(w * 1.02, h * 0.22, d * 1.02), st.cap, x, y + h * 0.90, z, 1, 1, 1, 0, yaw, 0, 0.24);
+        p(boxGeo(w * 0.78, h * 0.54, 0.025), st.panel, x, y + h * 0.46, z + d * 0.505, 1, 1, 1, 0, yaw, 0, 0.14);
+        o(st.dot, x, y + h * 0.46, z + d * 0.53, w * 0.21, w * 0.21, 0.028, 0, yaw, 0, 0.24);
+      }
+      // Four warm cedar-wood pillars with brass rings & string bulbs
+      for (const [x, z] of [[-2.55, 2.05], [2.55, 2.05], [-2.55, -2.12], [2.55, -2.12]]) {
+        p(new T.CylinderGeometry(0.11, 0.13, 3.56, 12), woodCol, x, 1.78, z, 1, 1, 1, 0, 0, 0, 0.22);
+        p(new T.CylinderGeometry(0.15, 0.15, 0.11, 12), gold, x, 0.16, z, 1, 1, 1, 0, 0, 0, 0.40);
+        p(new T.CylinderGeometry(0.145, 0.145, 0.10, 12), gold, x, 3.44, z, 1, 1, 1, 0, 0, 0, 0.40);
+      }
+      // Sunlit fairground wooden rear display shelves holding extra stocked cartons (clean warm craft-fair backdrop!)
+      box('#7d431d', 0, 1.48, -1.68, 4.72, 2.52, 0.16, 0.16);
+      box('#f4e6c8', 0, 1.54, -1.58, 4.44, 2.26, 0.06, 0.06);
+      box(gold, 0, 2.74, -1.54, 4.78, 0.10, 0.24, 0.38);
+      for (const sy of [1.32, 2.02]) {
+        box('#a85d28', 0, sy, -1.36, 4.46, 0.10, 0.46, 0.20);
+        for (let c = 0; c < 6; c++) {
+          carton(-1.82 + c * 0.728, sy + 0.05, -1.32, c + (sy > 1.8 ? 2 : 0), 0.86);
+        }
+      }
+      // Warm draped honey-linen tablecloth counter (matching #blind linen cloth!)
+      box(linen, 0, 0.45, 1.65, 5.26, 0.90, 1.28, 0.10);
+      // Soft vertical cloth pleats + golden-cream brocade hem along front of tablecloth
+      for (let i = -4; i <= 4; i++) {
+        box(i % 2 === 0 ? linenDark : '#cc9f62', i * 0.56, 0.45, 2.30, 0.22, 0.86, 0.04, 0.08);
+      }
+      box('#ebd294', 0, 0.08, 2.31, 5.28, 0.10, 0.06, 0.28);
+      box('#cfaa72', 0, 0.94, 1.65, 5.38, 0.10, 1.38, 0.12);
+      // ONLY 12 neatly arranged illustrated blind-box cartons on the table (2 rows x 6 cols, ZERO figurines!)
+      for (let row = 0; row < 2; row++) {
+        const cz = row === 0 ? 1.34 : 1.88;
+        const scale = row === 0 ? 0.96 : 1.0;
+        for (let col = 0; col < 6; col++) {
+          const idx = row * 6 + col;
+          carton(-1.95 + col * 0.78, 0.99, cz, idx, scale, (col - 2.5) * 0.02);
+        }
+      }
+      trim(p, o, 5.7, 10, 3.455, '#b65f2a');
+    }));
+    const welcomeMatMat = mats.makeWelcomeMat();
+    const mat = new T.Mesh(new T.PlaneGeometry(4.2, 2.1), welcomeMatMat);
+    mat.rotation.x = -PI / 2;
+    mat.position.set(0, 0.025, 3.45);
+    const shade = Toy.shadow();
+    shade.rotation.x = -PI / 2;
+    shade.position.set(0.16, 0.015, 2.02);
+    shade.scale.set(3.2, 0.9, 1);
+    root.add(mat, shade);
+
+    // Sculpted 3D Blind-Box Curator standing beside the east counter corner!
+    const keeper = blindBoss();
+    keeper.root.position.set(3.08, 0, 1.86);
+    keeper.root.rotation.y = -0.34;
+    keeper.root.scale.setScalar(1.14);
+    keeper.ground.position.set(3.12, 0.02, 1.90);
+    keeper.ground.scale.set(0.68, 0.44, 1);
+    keeper.ground.material.uniforms.strength.value = 0.44;
+    root.add(keeper.root, keeper.ground);
+
+    return { root, keeper, welcomeMatMat };
+  }
+
   function lotteryStall(mats) {
     const root = new T.Group();
     const body = sculpt('marketLotteryBooth', (o, p) => {
       // Crimson-lacquer & gold lucky pavilion pillars and back display board
       for (const [x, z] of [[-2.55, 2.05], [2.55, 2.05], [-2.55, -2.15], [2.55, -2.15]]) {
-        const h = z > 0 ? 2.95 : 3.38;
+        const h = 3.57;
         p(new T.CylinderGeometry(0.11, 0.13, h, 12), '#b82419', x, h / 2, z, 1, 1, 1, 0, 0, 0, 0.26);
         p(new T.CylinderGeometry(0.15, 0.15, 0.11, 12), '#ffd048', x, 0.16, z, 1, 1, 1, 0, 0, 0, 0.42);
         p(new T.CylinderGeometry(0.145, 0.145, 0.10, 12), '#ffd048', x, h - 0.12, z, 1, 1, 1, 0, 0, 0, 0.42);
@@ -1091,30 +1465,60 @@
       // Crimson & gold counter apron
       p(boxGeo(5.15, 0.88, 0.84), '#9e2118', 0, 0.44, 1.85, 1, 1, 1, 0, 0, 0, 0.18);
       for (const cx of [-1.55, 0, 1.55]) {
+        medallion(p,cx,2.33);
         p(boxGeo(1.28, 0.56, 0.08), '#ffbe38', cx, 0.46, 2.26, 1, 1, 1, 0, 0, 0, 0.36);
         p(boxGeo(1.12, 0.42, 0.09), '#c72b1e', cx, 0.46, 2.27, 1, 1, 1, 0, 0, 0, 0.18);
       }
-      // Fanned neat stacks of red-and-gold scratch cards across the counter!
-      for (let i = 0; i < 6; i++) {
-        const tx = -1.75 + i * 0.58;
-        p(boxGeo(0.42, 0.06, 0.58), i % 2 === 0 ? '#ef3b22' : '#ffba26', tx, 1.04, 1.88, 1, 1, 1, 0, (i - 2.5) * 0.06, 0, 0.26);
-        p(boxGeo(0.30, 0.07, 0.30), '#d9dde6', tx, 1.045, 1.92, 1, 1, 1, 0, (i - 2.5) * 0.06, 0, 0.42);
+      // Neatly angled scratch-card stacks + shiny golden scratch coin on the honey-oak counter!
+      const counterTickets = ['#bf151d', '#007976', '#c6800b', '#1b4094', '#8130ac'];
+      for (let i = 0; i < 5; i++) {
+        const tx = -1.78 + i * 0.68;
+        p(boxGeo(0.46, 0.06, 0.62), counterTickets[i], tx, 1.04, 1.86, 1, 1, 1, 0, (i - 2) * 0.07, 0, 0.24);
+        p(boxGeo(0.34, 0.07, 0.24), '#ffe9a8', tx, 1.045, 1.97, 1, 1, 1, 0, (i - 2) * 0.07, 0, 0.36);
+        p(boxGeo(0.34, 0.068, 0.14), '#ffbe26', tx, 1.045, 1.72, 1, 1, 1, 0, (i - 2) * 0.07, 0, 0.38);
       }
+      p(new T.CylinderGeometry(0.14, 0.14, 0.045, 16), '#ffd238', 1.38, 1.05, 1.92, 1, 1, 1, 0, 0, 0, 0.56);
       // Cute 3D Golden Lucky Cat figurine waving on the right corner of the counter!
-      o('#fff7df', 1.95, 1.24, 1.82, 0.22, 0.24, 0.20, 0, -0.25, 0, 0.28);
-      o('#fff7df', 1.95, 1.54, 1.82, 0.23, 0.20, 0.20, 0, -0.25, 0, 0.28);
-      o('#ff4b2c', 1.95, 1.38, 1.94, 0.21, 0.05, 0.18, 0, 0, 0, 0.22);
-      o('#ffd232', 1.95, 1.34, 2.02, 0.07, 0.07, 0.06, 0, 0, 0, 0.48);
+      o('#fff7df', 1.98, 1.24, 1.82, 0.22, 0.24, 0.20, 0, -0.25, 0, 0.28);
+      o('#fff7df', 1.98, 1.54, 1.82, 0.23, 0.20, 0.20, 0, -0.25, 0, 0.28);
+      o('#ff4b2c', 1.98, 1.38, 1.94, 0.21, 0.05, 0.18, 0, 0, 0, 0.22);
+      o('#ffd232', 1.98, 1.34, 2.02, 0.07, 0.07, 0.06, 0, 0, 0, 0.48);
       for (const s of [-1, 1]) {
-        p(new T.CylinderGeometry(0.01, 0.08, 0.16, 4), '#ff7c7c', 1.95 + s * 0.14, 1.74, 1.82, 1, 1, 1, 0, 0, -s * 0.25, 0.2);
+        p(new T.CylinderGeometry(0.01, 0.08, 0.16, 4), '#ff7c7c', 1.98 + s * 0.14, 1.74, 1.82, 1, 1, 1, 0, 0, -s * 0.25, 0.2);
+      }
+      for (const s of [-1,1]) {
+        o('#49252b',1.98+.092*s,1.60,1.994,.022,.036,.022);
+        o('#ff927c',1.98+.119*s,1.55,1.986,.034,.018,.015);
+      }
+      o('#ac4228',1.98,1.555,2.017,.023,.016,.018);
+      o('#fff7df',2.21,1.39,1.92,.075,.16,.075,0,0,-.45);
+      o('#fff7df',2.27,1.53,1.92,.08,.087,.07);
+      // Exact 2-row x 4-col lacquered wood & gold ticket rack matching the 8 LotteryGame.DESIGNS inside!
+      const shelfColors = [
+        ['#1b4094', '#e34c12', '#8130ac', '#046486'], // lower shelf: 星光闪耀, 福猫送宝, 紫钻奇缘, 金龙腾飞
+        ['#bf151d', '#007976', '#c6800b', '#ae2217']  // upper shelf: 好运连连, 招财大鹅, 金玉满堂, 鸿运当头
+      ];
+      p(boxGeo(4.78, 2.38, 0.26), '#521d0c', 0, 1.82, -0.42, 1, 1, 1, 0, 0, 0, 0.18);
+      p(boxGeo(4.86, 0.10, 0.34), '#ffca58', 0, 3.00, -0.36, 1, 1, 1, 0, 0, 0, 0.42);
+      for (const sx of [-2.39, 2.39]) p(boxGeo(0.12, 2.44, 0.34), '#8a3916', sx, 1.82, -0.36, 1, 1, 1, 0, 0, 0, 0.22);
+      for (let j = 0; j < 2; j++) {
+        const z = 0.56 - j * 0.52, yBase = 1.06 + j * 0.88;
+        p(boxGeo(4.66, 0.14, 0.54), '#8e3d16', 0, yBase, z, 1, 1, 1, 0, 0, 0, 0.22);
+        p(boxGeo(4.70, 0.05, 0.08), '#ffd573', 0, yBase + 0.07, z + 0.25, 1, 1, 1, 0, 0, 0, 0.42);
+        for (let i = 0; i < 4; i++) {
+          const x = -1.62 + i * 1.08;
+          const color = shelfColors[j][i];
+          // Standing paper ticket card with golden prize stripe, corner price tag & silver/gold foil grid
+          p(boxGeo(0.78, 0.92, 0.05), color, x, yBase + 0.50, z - 0.02, 1, 1, 1, -0.22, 0, 0, 0.26);
+          p(boxGeo(0.76, 0.13, 0.06), '#ffd654', x, yBase + 0.54, z + 0.01, 1, 1, 1, -0.22, 0, 0, 0.44);
+          p(boxGeo(0.22, 0.14, 0.06), '#ffefbe', x + 0.27, yBase + 0.86, z - 0.06, 1, 1, 1, -0.22, 0, 0, 0.34);
+          p(boxGeo(0.62, 0.32, 0.06), '#f3dfb0', x, yBase + 0.28, z + 0.07, 1, 1, 1, -0.22, 0, 0, 0.45);
+          // Cream rack price label along shelf front rail
+          p(boxGeo(0.46, 0.12, 0.05), '#fff2ce', x, yBase + 0.01, z + 0.28, 1, 1, 1, 0, 0, 0, 0.22);
+        }
       }
       // Scalloped crimson & gold valance + bulbs
-      const flaps = 10, span = 5.6;
-      for (let i = 0; i < flaps; i++) {
-        const fx = -span / 2 + (i + 0.5) * (span / flaps);
-        o(i % 2 === 0 ? '#cc2419' : '#ffcf48', fx, 2.82, 2.28, span / flaps * 0.52, 0.22, 0.085, 0, 0, 0, 0.22);
-        if (i % 2 === 0) o('#fff8b5', fx, 2.68, 2.15, 0.068, 0.068, 0.068, 0, 0, 0, 0.6);
-      }
+      trim(p,o,5.7,10,3.455,'#9f2b21');
     });
     root.add(body);
 
@@ -1122,16 +1526,13 @@
     counterTop.position.set(0, 0.96, 1.85);
     root.add(counterTop);
 
-    const awningRoof = new T.Mesh(boxGeo(5.7, 0.12, 3.65), mats.lotteryAwning);
-    awningRoof.position.set(0, 3.16, 0.55);
-    awningRoof.rotation.x = 0.19;
-    root.add(awningRoof);
+    root.add(canopy(5.7,10,mats.lotteryAwning));
 
     // Two swaying mini red lanterns under the eaves!
     const lanterns = [];
     for (const lx of [-2.25, 2.25]) {
       const l = lantern();
-      l.root.position.set(lx, 2.84, 2.22);
+      l.root.position.set(lx, 3.45, 2.22);
       l.root.scale.setScalar(0.75);
       root.add(l.root);
       lanterns.push(l.swing);
@@ -1150,77 +1551,133 @@
     shade.material.uniforms.strength.value = 0.44;
     root.add(shade);
 
-    return { root, lanterns, welcomeMat, welcomeMatMat };
+    // Sculpted 3D Lucky-Shop Auntie fanning scratch-off tickets beside the right counter corner!
+    const keeper = lotteryBoss();
+    keeper.root.position.set(3.04, 0, 1.88);
+    keeper.root.rotation.y = -0.34;
+    keeper.root.scale.setScalar(1.13);
+    keeper.ground.position.set(3.08, 0.02, 1.92);
+    keeper.ground.scale.set(0.68, 0.44, 1);
+    keeper.ground.material.uniforms.strength.value = 0.44;
+    root.add(keeper.root, keeper.ground);
+
+    return { root, keeper, lanterns, welcomeMat, welcomeMatMat };
   }
 
-  // Stall 4: 「抓娃娃」 Pastel Teal & Sakura-Pink Twin Arcade Claw Machines (matching right side of street.png!)
+  // Stall 4: 「抓娃娃」 Hero Mint-Teal & Sakura-Pink Dual-Tone Arcade Claw Machine (1:1 match with clawCabinet.js!)
   function clawStall(mats) {
     const root = new T.Group();
     const body = sculpt('marketClawBooth', (o, p) => {
-      // Back sunlit shopframe & canopy supports
+      const pink = '#ff729c', rose = '#d84770', mint = '#35cabe', cream = '#fff3d1', gold = '#ffbd39', dark = '#49354c';
+      // Mint-teal & sakura-pink canopy supports matching the dual-tone machine!
       for (const [x, z] of [[-2.75, 2.0], [2.75, 2.0], [-2.75, -2.1], [2.75, -2.1]]) {
-        const h = z > 0 ? 3.12 : 3.55;
-        p(new T.CylinderGeometry(0.10, 0.12, h, 10), '#e5922b', x, h / 2, z, 1, 1, 1, 0, 0, 0, 0.24);
+        const h = 3.72;
+        p(new T.CylinderGeometry(0.10, 0.12, h, 10), x < 0 ? mint : pink, x, h / 2, z, 1, 1, 1, 0, 0, 0, 0.28);
+        p(new T.CylinderGeometry(0.145, 0.145, 0.10, 10), gold, x, 0.16, z, 1, 1, 1, 0, 0, 0, 0.44);
       }
-      // Two adorable side-by-side pastel arcade claw machines (Left: Mint Teal, Right: Sakura Pink!)
-      const machines = [
-        { cx: -1.18, main: '#57d4c8', dark: '#2ca99e', accent: '#c9faf4' },
-        { cx: 1.18, main: '#ff8fb1', dark: '#e2628b', accent: '#ffe1ec' }
-      ];
-      for (const m of machines) {
-        // Lower cabinet base & prize dispenser door
-        p(boxGeo(1.92, 1.15, 1.72), m.main, m.cx, 0.575, 0.85, 1, 1, 1, 0, 0, 0, 0.26);
-        p(boxGeo(0.72, 0.56, 0.12), m.dark, m.cx - 0.35, 0.45, 1.70, 1, 1, 1, 0, 0, 0, 0.18);
-        // Arcade control deck with joystick + glowing red drop button!
-        p(boxGeo(1.88, 0.16, 0.42), m.accent, m.cx, 1.16, 1.82, 1, 1, 1, 0.18, 0, 0, 0.22);
-        p(new T.CylinderGeometry(0.03, 0.03, 0.22, 8), '#e0e6ec', m.cx - 0.32, 1.30, 1.86, 1, 1, 1, 0, 0, 0, 0.4);
-        o('#ff4834', m.cx - 0.32, 1.41, 1.86, 0.085, 0.085, 0.085, 0, 0, 0, 0.45);
-        p(new T.CylinderGeometry(0.11, 0.12, 0.08, 12), '#ffca2c', m.cx + 0.32, 1.25, 1.86, 1, 1, 1, 0, 0, 0, 0.42);
-        // Four slim showcase corner pillars + cream interior floor & back panel
-        p(boxGeo(1.78, 1.42, 0.14), '#fff9ec', m.cx, 1.86, 0.04, 1, 1, 1, 0, 0, 0, 0.1);
-        p(boxGeo(1.82, 0.08, 1.62), '#fff5dc', m.cx, 1.18, 0.85, 1, 1, 1, 0, 0, 0, 0.1);
-        for (const [px, pz] of [[-0.88, 1.64], [0.88, 1.64], [-0.88, 0.06], [0.88, 0.06]]) {
-          p(boxGeo(0.15, 1.46, 0.15), m.main, m.cx + px, 1.88, pz, 1, 1, 1, 0, 0, 0, 0.28);
+
+      // Single hero dual-tone Mint-Teal & Sakura-Pink Claw Machine matching clawCabinet.js inside!
+      // Lower mint cabinet base + dark-teal plinth
+      p(boxGeo(3.68, 1.02, 2.18), mint, 0, 0.56, 0.72, 1, 1, 1, 0.0, 0, 0, 0.30);
+      p(boxGeo(3.76, 0.14, 2.24), '#1f938e', 0, 0.08, 0.72, 1, 1, 1, 0, 0, 0, 0.24);
+      // Recessed lower-left acrylic prize chute with cream frame & gold handles
+      p(boxGeo(1.16, 0.68, 0.16), '#1e293e', -1.06, 0.48, 1.78, 1, 1, 1, 0, 0, 0, 0.22);
+      p(boxGeo(1.28, 0.09, 0.18), cream, -1.06, 0.82, 1.82, 1, 1, 1, 0, 0, 0, 0.28);
+      p(boxGeo(1.28, 0.09, 0.18), cream, -1.06, 0.14, 1.82, 1, 1, 1, 0, 0, 0, 0.28);
+      for (const s of [-1, 1]) {
+        p(boxGeo(0.10, 0.74, 0.18), cream, -1.06 + s * 0.59, 0.48, 1.82, 1, 1, 1, 0, 0, 0, 0.28);
+        p(boxGeo(0.05, 0.22, 0.06), gold, -1.06 + s * 0.08, 0.48, 1.90, 1, 1, 1, 0, 0, 0, 0.48);
+      }
+      // Lower-right coin acceptor panel with shiny gold disc & speaker slats
+      p(boxGeo(0.84, 0.62, 0.14), cream, 1.12, 0.48, 1.82, 1, 1, 1, 0, 0, 0, 0.26);
+      p(boxGeo(0.70, 0.48, 0.16), '#314458', 1.12, 0.48, 1.84, 1, 1, 1, 0, 0, 0, 0.24);
+      p(new T.CylinderGeometry(0.14, 0.14, 0.05, 16), gold, 1.00, 0.49, 1.92, 1, 1, 1, PI / 2, 0, 0, 0.52);
+      o('#f45b43', 1.28, 0.49, 1.92, 0.06, 0.06, 0.04, 0, 0, 0, 0.4);
+      for (let i = -2; i <= 2; i++) {
+        p(boxGeo(0.05, 0.30 - Math.abs(i) * 0.04, 0.06), '#187979', 0.14 + i * 0.11, 0.48, 1.82, 1, 1, 1, 0, 0, 0, 0.24);
+      }
+
+      // Projecting sakura-pink & cream control deck with red ball joystick & push button!
+      p(boxGeo(3.84, 0.22, 0.56), pink, 0, 1.08, 1.92, 1, 1, 1, 0, 0, 0, 0.30);
+      p(boxGeo(3.72, 0.06, 0.48), cream, 0, 1.20, 1.92, 1, 1, 1, 0, 0, 0, 0.24);
+      p(new T.CylinderGeometry(0.13, 0.15, 0.06, 14), dark, -0.62, 1.25, 2.02, 1, 1, 1, 0, 0, 0, 0.45);
+      p(new T.CylinderGeometry(0.032, 0.032, 0.22, 8), '#e6e9f5', -0.62, 1.36, 2.02, 1, 1, 1, 0, 0, 0, 0.48);
+      o('#fd4337', -0.62, 1.48, 2.02, 0.105, 0.105, 0.105, 0, 0, 0, 0.65);
+      p(new T.CylinderGeometry(0.13, 0.15, 0.06, 14), dark, 0.66, 1.25, 2.02, 1, 1, 1, 0, 0, 0, 0.45);
+      o('#ff5a33', 0.66, 1.31, 2.02, 0.11, 0.065, 0.11, 0, 0, 0, 0.55);
+
+      // Pastel showcase interior: cream/peach checkered floor + blush back wall with bear motifs!
+      p(boxGeo(3.48, 1.82, 0.14), '#ffedf3', 0, 2.06, -0.32, 1, 1, 1, 0, 0, 0, 0.08);
+      for (let i = -2; i <= 2; i++) {
+        o(i % 2 ? '#a2ece4' : '#ffb4c9', i * 0.62, 2.26, -0.23, 0.16, 0.16, 0.04, 0, 0, 0, 0.12);
+      }
+      for (let r = 0; r < 3; r++) {
+        for (let c = 0; c < 6; c++) {
+          p(boxGeo(0.55, 0.05, 0.62), (r + c) % 2 ? '#fce8c8' : '#fffaf0',
+            -1.38 + c * 0.55, 1.15, -0.05 + r * 0.64, 1, 1, 1, 0, 0, 0, 0.1);
         }
-        // Rounded pastel cabinet crown / marquee top!
-        p(boxGeo(1.96, 0.34, 1.78), m.main, m.cx, 2.74, 0.85, 1, 1, 1, 0, 0, 0, 0.3);
-        p(boxGeo(1.52, 0.18, 0.10), '#fff9cc', m.cx, 2.74, 1.72, 1, 1, 1, 0, 0, 0, 0.45);
-        // Tiny chrome-gold claw hanging inside the showcase
-        p(new T.CylinderGeometry(0.02, 0.02, 0.45, 8), '#c8d0dc', m.cx + 0.1, 2.38, 0.92, 1, 1, 1, 0, 0, 0, 0.45);
-        o('#ffd042', m.cx + 0.1, 2.12, 0.92, 0.12, 0.10, 0.12, 0, 0, 0, 0.48);
-        // Cute colorful miniature plushie pile visible behind the glass!
-        const plushSpecs = [
-          [-0.45, 1.38, 1.05, '#fffdf5'], [0.05, 1.42, 0.92, '#ffb2c6'],
-          [0.52, 1.38, 1.08, '#ffd478'], [-0.22, 1.44, 0.55, '#c7c5d0'],
-          [0.32, 1.46, 0.58, '#fff2b0']
-        ];
-        for (const [ox, oy, oz, col] of plushSpecs) {
-          o(col, m.cx + ox, oy, oz, 0.22, 0.22, 0.20, 0, 0, 0, 0.12);
-          o('#301a1e', m.cx + ox - 0.06, oy + 0.04, oz + 0.18, 0.03, 0.035, 0.02, 0, 0, 0, 0.2);
-          o('#301a1e', m.cx + ox + 0.06, oy + 0.04, oz + 0.18, 0.03, 0.035, 0.02, 0, 0, 0, 0.2);
-        }
       }
-      // Sunny yellow & cream scalloped valance along awning front
-      const flaps = 10, span = 5.8;
-      for (let i = 0; i < flaps; i++) {
-        const fx = -span / 2 + (i + 0.5) * (span / flaps);
-        o(i % 2 === 0 ? '#ffc42e' : '#fff9e6', fx, 2.98, 2.25, span / flaps * 0.52, 0.22, 0.085, 0, 0, 0, 0.18);
-        if (i % 2 === 0) o('#fffce0', fx, 2.84, 2.12, 0.068, 0.068, 0.068, 0, 0, 0, 0.6);
+      // Dual-tone vertical enamel showcase pillars (Left Mint, Right Pink, with glowing bulbs!)
+      for (const s of [-1, 1]) {
+        const col = s < 0 ? mint : pink;
+        p(boxGeo(0.24, 1.86, 0.24), col, s * 1.76, 2.08, 1.66, 1, 1, 1, 0, 0, 0, 0.34);
+        p(boxGeo(0.24, 1.86, 0.24), col, s * 1.76, 2.08, -0.30, 1, 1, 1, 0, 0, 0, 0.30);
+        p(boxGeo(0.18, 1.86, 1.88), col, s * 1.79, 2.08, 0.68, 1, 1, 1, 0, 0, 0, 0.26);
+        for (let b = 0; b < 5; b++) o('#fff8d2', s * 1.76, 1.38 + b * 0.34, 1.79, 0.045, 0.045, 0.025, 0, 0, 0, 0.45);
       }
+
+      // Rounded sakura-pink lighted marquee crown with glowing marquee bulbs!
+      p(boxGeo(3.92, 0.48, 2.30), rose, 0, 3.18, 0.72, 1, 1, 1, 0, 0, 0, 0.32);
+      p(boxGeo(3.86, 0.38, 2.28), pink, 0, 3.22, 0.74, 1, 1, 1, 0, 0, 0, 0.36);
+      p(boxGeo(3.60, 0.24, 0.10), '#ffb6c6', 0, 3.22, 1.88, 1, 1, 1, 0, 0, 0, 0.32);
+      for (let j = -5; j <= 5; j++) {
+        o('#fff7b3', j * 0.32, 3.22, 1.94, 0.065, 0.065, 0.045, 0, 0, 0, 0.62);
+      }
+
+      // Chrome gantry bar + coral-gold side carriages + yellow trolley + 3-prong chrome-gold claw!
+      p(boxGeo(3.36, 0.09, 0.11), '#dce5f0', 0, 2.86, 0.88, 1, 1, 1, 0, 0, 0, 0.5);
+      for (const s of [-1, 1]) p(boxGeo(0.20, 0.16, 0.22), '#ff6040', s * 1.60, 2.86, 0.88, 1, 1, 1, 0, 0, 0, 0.42);
+      p(boxGeo(0.34, 0.16, 0.28), '#ffbe2e', 0.22, 2.82, 0.88, 1, 1, 1, 0, 0, 0, 0.48);
+      p(new T.CylinderGeometry(0.022, 0.022, 0.44, 8), '#c7d2df', 0.22, 2.54, 0.88, 1, 1, 1, 0, 0, 0, 0.5);
+      o('#ffd042', 0.22, 2.28, 0.88, 0.14, 0.11, 0.14, 0, 0, 0, 0.54);
+      for (const s of [-1, 0, 1]) {
+        p(new T.CylinderGeometry(0.025, 0.02, 0.30, 8), '#dce5f0', 0.22 + s * 0.11, 2.08, 0.88 + (s === 0 ? 0.1 : -0.05), 1, 1, 1, 0, 0, -s * 0.32, 0.55);
+      }
+
+      // Recognizable interior plushies inside the showcase (Crown Goose, Pink Bear, Cream Bunny, Orange Cat, White Goose!)
+      // 1. Crowned Golden Goose (center-right hero prize!)
+      o('#fffef6', 0.35, 1.38, 0.92, 0.26, 0.22, 0.22, 0, 0, 0, 0.1);
+      o('#fffef6', 0.35, 1.66, 0.98, 0.18, 0.17, 0.17, 0, 0, 0, 0.1);
+      o('#ff8c2c', 0.35, 1.62, 1.14, 0.09, 0.05, 0.07, 0, 0, 0, 0.2);
+      o('#ffd438', 0.35, 1.86, 0.98, 0.11, 0.08, 0.11, 0, 0, 0, 0.58);
+      // 2. Strawberry Pink Bear (left-center)
+      o('#ffa3bc', -0.45, 1.36, 1.05, 0.24, 0.22, 0.20, 0, 0, 0, 0.12);
+      o('#ff9bb6', -0.45, 1.64, 1.05, 0.22, 0.20, 0.20, 0, 0, 0, 0.12);
+      for (const s of [-1, 1]) o('#ff88aa', -0.45 + s * 0.17, 1.80, 1.04, 0.08, 0.08, 0.06, 0, 0, 0, 0.12);
+      // 3. Cream Bunny with tall pink-lined ears (right)
+      o('#fff9ea', 1.12, 1.36, 1.02, 0.22, 0.22, 0.20, 0, 0, 0, 0.1);
+      o('#fffdf4', 1.12, 1.62, 1.02, 0.20, 0.19, 0.19, 0, 0, 0, 0.1);
+      for (const s of [-1, 1]) o('#fff9ea', 1.12 + s * 0.10, 1.90, 1.01, 0.065, 0.18, 0.05, 0, 0, -s * 0.16, 0.1);
+      // 4. Orange Lucky Cat with gold bell (back-left)
+      o('#ffbe5c', -0.92, 1.38, 0.42, 0.23, 0.22, 0.20, 0, 0, 0, 0.14);
+      o('#ffb852', -0.92, 1.64, 0.42, 0.22, 0.19, 0.20, 0, 0, 0, 0.14);
+      o('#ef3822', -0.92, 1.50, 0.56, 0.17, 0.05, 0.09, 0, 0, 0, 0.25);
+      o('#ffda3f', -0.92, 1.47, 0.62, 0.06, 0.06, 0.05, 0, 0, 0, 0.55);
+      // 5. Gray Goose (back-right)
+      o('#c5cad6', 0.85, 1.38, 0.40, 0.24, 0.20, 0.20, 0, 0, 0, 0.1);
+      o('#c5cad6', 0.85, 1.63, 0.46, 0.16, 0.15, 0.15, 0, 0, 0, 0.1);
+
+      // Sakura-pink & gold scalloped valance matching the pink/mint awning!
+      trim(p,o,5.9,10,3.605,'#d84c76');
     });
     root.add(body);
 
-    // Glossy translucent front glass panes on both claw machines
-    for (const cx of [-1.18, 1.18]) {
-      const glassPane = new T.Mesh(new T.PlaneGeometry(1.66, 1.38), mats.glass);
-      glassPane.position.set(cx, 1.88, 1.66);
-      root.add(glassPane);
-    }
+    // Glossy translucent front glass pane across the single hero claw machine!
+    const glassPane = new T.Mesh(new T.PlaneGeometry(3.36, 1.80), mats.glass);
+    glassPane.position.set(0, 2.08, 1.72);
+    root.add(glassPane);
 
-    const awningRoof = new T.Mesh(boxGeo(5.9, 0.12, 3.6), mats.clawAwning);
-    awningRoof.position.set(0, 3.32, 0.55);
-    awningRoof.rotation.x = 0.19;
-    root.add(awningRoof);
+    root.add(canopy(5.9,10,mats.clawAwning,.15));
 
     const welcomeMatMat = mats.makeWelcomeMat();
     const welcomeMat = new T.Mesh(new T.PlaneGeometry(4.4, 2.1), welcomeMatMat);
@@ -1235,7 +1692,194 @@
     shade.material.uniforms.strength.value = 0.42;
     root.add(shade);
 
-    return { root, welcomeMat, welcomeMatMat };
+    // Sculpted 3D Pastel Arcade Attendant holding a mini pink bear beside the right machine!
+    const keeper = clawBoss();
+    keeper.root.position.set(3.22, 0, 1.85);
+    keeper.root.rotation.y = -0.36;
+    keeper.root.scale.setScalar(1.13);
+    keeper.ground.position.set(3.26, 0.02, 1.89);
+    keeper.ground.scale.set(0.68, 0.44, 1);
+    keeper.ground.material.uniforms.strength.value = 0.44;
+    root.add(keeper.root, keeper.ground);
+
+    return { root, keeper, welcomeMat, welcomeMatMat };
+  }
+
+  // Stall 6 Boss: 「弹弹珠」 Warm 40yo Mustachioed Mechanic Uncle (mustard rolled-sleeve shirt, dark denim overalls, NO glasses, marble jar!)
+  function pinballBoss() {
+    const root = new T.Group();
+    const body = new T.Group();
+    const head = new T.Group();
+    const waveArm = new T.Group();
+
+    const lowerMesh = sculpt('marketPinballBossLower', (o, p) => {
+      for (const s of [-1, 1]) {
+        p(new T.CylinderGeometry(0.115, 0.098, 0.34, 12), '#384558', s * 0.125, 0.22, 0, 1, 1, 1, 0, 0, 0, 0.08);
+        o('#543826', s * 0.13, 0.068, 0.045, 0.098, 0.066, 0.15, 0, s * 0.14, 0, 0.16);
+        o('#3a2518', s * 0.13, 0.022, 0.045, 0.104, 0.025, 0.156, 0, s * 0.14, 0, 0.10);
+      }
+      o('#384558', 0, 0.38, 0, 0.26, 0.135, 0.195, 0, 0, 0, 0.08);
+    });
+
+    const torsoMesh = sculpt('marketPinballBossTorso', (o, p) => {
+      // Warm mustard-ochre work shirt + dark charcoal-blue denim overalls with brass buttons & tool pocket!
+      o('#d8a034', 0, 0.25, 0, 0.245, 0.27, 0.20, 0, 0, 0, 0.09);
+      p(new T.TorusGeometry(0.155, 0.036, 8, 20), '#c58c24', 0, 0.44, 0.0, 1.05, 0.85, 1.0, PI / 2, 0, 0, 0.10);
+      // Dark charcoal-blue denim overalls bib, straps & brass buttons
+      p(boxGeo(0.34, 0.35, 0.13), '#3b495e', 0, 0.19, 0.14, 1, 1, 1, 0, 0, 0, 0.10);
+      p(boxGeo(0.19, 0.12, 0.04), '#2d384a', 0, 0.21, 0.21, 1, 1, 1, 0, 0, 0, 0.12);
+      for (const s of [-1, 1]) {
+        p(boxGeo(0.06, 0.24, 0.19), '#3b495e', s * 0.135, 0.38, 0.04, 1, 1, 1, 0.1, 0, -s * 0.06, 0.10);
+        o('#e4b64c', s * 0.13, 0.32, 0.21, 0.025, 0.025, 0.018, 0, 0, 0, 0.46);
+      }
+      // Left rolled-up mustard sleeve + sturdy tanned forearm
+      p(new T.CylinderGeometry(0.092, 0.086, 0.15, 10), '#d8a034', -0.27, 0.34, 0.01, 1, 1, 1, 0, 0, 0.54, 0.10);
+      p(new T.CylinderGeometry(0.090, 0.090, 0.04, 10), '#c08724', -0.30, 0.28, 0.02, 1, 1, 1, 0, 0, 0.54, 0.10);
+      p(new T.CylinderGeometry(0.068, 0.064, 0.15, 10), '#eab086', -0.35, 0.19, 0.04, 1, 1, 1, 0, 0, 0.38, 0.06);
+    });
+
+    const waveMesh = sculpt('marketPinballBossArm', (o, p) => {
+      p(new T.CylinderGeometry(0.090, 0.084, 0.15, 10), '#d8a034', 0.04, -0.02, 0.02, 1, 1, 1, 0.25, 0, -0.55, 0.10);
+      p(new T.CylinderGeometry(0.068, 0.064, 0.15, 10), '#eab086', 0.14, 0.06, 0.09, 1, 1, 1, -0.3, 0, -0.32, 0.06);
+      o('#eab086', 0.17, 0.13, 0.12, 0.070, 0.070, 0.066, 0, 0, 0, 0.06);
+      // Clear jar filled with colorful gleaming cat's-eye glass marbles held up!
+      p(new T.CylinderGeometry(0.115, 0.115, 0.22, 14), '#d8f4ff', 0.21, 0.29, 0.15, 1, 1, 1, 0.08, 0, -0.12, 0.55);
+      p(new T.CylinderGeometry(0.092, 0.092, 0.055, 12), '#d18e44', 0.21, 0.42, 0.15, 1, 1, 1, 0.08, 0, -0.12, 0.18);
+      for (const [dx, dy, dz, col] of [
+        [-0.04, 0.25, 0.05, '#ff3b5c'], [0.05, 0.25, 0.04, '#1e90ff'],
+        [0.0, 0.31, 0.06, '#21b86c'], [-0.04, 0.33, -0.03, '#ffcb38'],
+        [0.04, 0.32, -0.03, '#9a5bff']
+      ]) {
+        o(col, 0.21 + dx, dy, 0.15 + dz, 0.046, 0.046, 0.046, 0, 0, 0, 0.65);
+      }
+    });
+    waveArm.add(waveMesh);
+    waveArm.position.set(0.24, 0.36, 0.02);
+
+    const headMesh = sculpt('marketPinballBossHead', (o) => {
+      o('#eab086', 0, 0.31, 0, 0.325, 0.31, 0.30, 0, 0, 0, 0.06);
+      for (const s of [-1, 1]) {
+        o('#de9e74', s * 0.315, 0.29, -0.02, 0.064, 0.082, 0.046, 0, 0, s * 0.1, 0.05);
+        o('#ea8773', s * 0.18, 0.22, 0.235, 0.072, 0.044, 0.024, 0.1, s * 0.5, 0, 0.04);
+        // Thick friendly dark eyebrows + squinting smiling eyes (NO glasses!)
+        o('#2b201c', s * 0.12, 0.39, 0.27, 0.076, 0.028, 0.026, 0, s * 0.2, -s * 0.12, 0.08);
+        o('#2b1a16', s * 0.118, 0.32, 0.285, 0.046, 0.026, 0.02, 0, s * 0.22, 0, 0.2);
+      }
+      o('#df9568', 0, 0.26, 0.31, 0.062, 0.046, 0.044, 0, 0, 0, 0.08);
+      // Warm mustache + hearty smiling mouth
+      o('#2b201c', -0.055, 0.205, 0.296, 0.074, 0.032, 0.030, 0, 0.14, 0.22, 0.08);
+      o('#2b201c', 0.055, 0.205, 0.296, 0.074, 0.032, 0.030, 0, -0.14, -0.22, 0.08);
+      o('#a62f26', 0, 0.148, 0.276, 0.088, 0.046, 0.03, 0.1, 0, 0, 0.08);
+      o('#fffdf8', 0, 0.164, 0.292, 0.076, 0.020, 0.02, 0, 0, 0, 0.12);
+      // Short neat dark hair
+      o('#29211e', 0, 0.42, -0.04, 0.345, 0.25, 0.315, -0.1, 0, 0, 0.12);
+      o('#342a26', 0, 0.56, 0.05, 0.24, 0.10, 0.18, 0.12, 0, 0, 0.12);
+    });
+    head.add(headMesh);
+    head.position.set(0, 0.45, 0);
+
+    body.add(torsoMesh, waveArm, head);
+    body.position.set(0, 0.37, 0);
+    root.add(lowerMesh, body);
+
+    const ground = Toy.shadow();
+    ground.rotation.x = -PI / 2;
+    return { root, body, head, thumbArm: waveArm, ground };
+  }
+
+  // Stall 6: 「弹弹珠」 Nostalgic Street-Fair Marble Pinball Stall (two sunny-yellow inclined pinball cabinets!)
+  function pinballStall(mats) {
+    const root = new T.Group();
+    const body = sculpt('marketPinballStall', (o, p) => {
+      // Warm timber frame posts supporting the sunny golden-yellow & cream awning
+      for (const x of [-2.68, 2.68]) {
+        for (const z of [-2.35, 1.98]) {
+          p(new T.CylinderGeometry(0.11, 0.12, 3.65, 10), '#a8521c', x, 1.82, z, 1, 1, 1, 0, 0, 0, 0.22);
+        }
+      }
+      // Low honey-wood display platform counter
+      p(boxGeo(5.42, 0.82, 2.72), '#b86022', 0, 0.41, 0.35, 1, 1, 1, 0, 0, 0, 0.16);
+      p(boxGeo(5.60, 0.14, 2.86), '#dc8834', 0, 0.88, 0.35, 1, 1, 1, 0, 0, 0, 0.24);
+      // Decorative front lacquer panels
+      for (const x of [-1.72, 0, 1.72]) {
+        p(boxGeo(1.42, 0.56, 0.08), '#7a3512', x, 0.42, 1.72, 1, 1, 1, 0, 0, 0, 0.14);
+        p(boxGeo(1.26, 0.42, 0.09), '#ffcf48', x, 0.42, 1.73, 1, 1, 1, 0, 0, 0, 0.36);
+        p(boxGeo(1.16, 0.32, 0.10), '#b84214', x, 0.42, 1.74, 1, 1, 1, 0, 0, 0, 0.22);
+      }
+
+      // Two iconic bright sunny-yellow inclined glass marble pinball cabinets matching the video 1:1!
+      const ledColors = ['#ff3b5c', '#ffd93d', '#3bf56c', '#38d9ff', '#ff7ae5'];
+      for (const mx of [-1.22, 1.22]) {
+        // Yellow molded base & upright back marquee
+        p(boxGeo(1.82, 1.98, 1.48), '#f8c622', mx, 1.92, 0.36, 1, 1, 1, 0, 0, 0, 0.28);
+        p(boxGeo(1.90, 0.38, 1.54), '#ffe24d', mx, 2.94, 0.36, 1, 1, 1, 0, 0, 0, 0.34);
+        // Dark red 7-segment display + chrome coin slot on top header
+        p(boxGeo(0.46, 0.24, 0.08), '#23130d', mx - 0.16, 2.94, 1.13, 1, 1, 1, 0, 0, 0, 0.18);
+        p(boxGeo(0.32, 0.12, 0.09), '#ff3434', mx - 0.16, 2.94, 1.15, 1, 1, 1, 0, 0, 0, 0.65);
+        p(boxGeo(0.24, 0.30, 0.08), '#c7d2df', mx + 0.52, 2.92, 1.13, 1, 1, 1, 0, 0, 0, 0.48);
+
+        // Cream inclined pinball playfield panel inside yellow frame
+        p(boxGeo(1.52, 1.38, 0.12), '#f2e8ba', mx, 2.04, 1.06, 1, 1, 1, -0.26, 0, 0, 0.12);
+        // Center white bone bumper + colorful glowing peg dots + red bottom target LEDs!
+        o('#ffffff', mx - 0.04, 2.12, 1.14, 0.22, 0.09, 0.06, -0.26, 0, 0.32, 0.45);
+        for (let r = 0; r < 3; r++) {
+          for (let c = -2; c <= 2; c++) {
+            const col = ledColors[(r * 3 + c + 6) % ledColors.length];
+            o(col, mx + c * 0.24, 2.48 - r * 0.34, 1.04 + r * 0.09, 0.052, 0.052, 0.045, 0, 0, 0, 0.62);
+          }
+        }
+        // Bottom row of lit red LED holes
+        for (let h = 0; h < 10; h++) {
+          const lit = h < 3;
+          o(lit ? '#ff2d2d' : '#6b4928', mx + (h-4.5) * 0.136, 1.54, 1.24, 0.055, 0.055, 0.045, 0, 0, 0, lit ? 0.68 : 0.15);
+        }
+
+        // Front lower yellow control lip with green arcade button, dispense tray, and red pull plunger knob!
+        p(boxGeo(1.86, 0.44, 0.54), '#fac924', mx, 1.16, 1.26, 1, 1, 1, 0, 0, 0, 0.30);
+        p(boxGeo(0.76, 0.20, 0.12), '#592e10', mx - 0.34, 1.14, 1.52, 1, 1, 1, 0, 0, 0, 0.14);
+        o('#20d658', mx + 0.32, 1.24, 1.54, 0.11, 0.11, 0.065, 0, 0, 0, 0.58);
+        p(new T.CylinderGeometry(0.032, 0.032, 0.22, 8), '#dce4ee', mx + 0.72, 1.06, 1.52, 1, 1, 1, PI / 2, 0, 0, 0.45);
+        o('#ee2c1e', mx + 0.72, 1.06, 1.64, 0.095, 0.095, 0.095, 0, 0, 0, 0.62);
+      }
+
+      // Sunny-orange scalloped awning valance trim
+      trim(p, o, 5.8, 10, 3.605, '#d97214');
+    });
+    root.add(body);
+
+    // Translucent inclined glass panes over both pinball playfields
+    for (const mx of [-1.22, 1.22]) {
+      const glassPane = new T.Mesh(new T.PlaneGeometry(1.52, 1.38), mats.glass);
+      glassPane.position.set(mx, 2.08, 1.17);
+      glassPane.rotation.x = -0.26;
+      root.add(glassPane);
+    }
+
+    root.add(canopy(5.8, 10, mats.pinballAwning, 0.15));
+
+    const welcomeMatMat = mats.makeWelcomeMat();
+    const welcomeMat = new T.Mesh(new T.PlaneGeometry(4.4, 2.1), welcomeMatMat);
+    welcomeMat.rotation.x = -PI / 2;
+    welcomeMat.position.set(0, 0.025, 3.45);
+    root.add(welcomeMat);
+
+    const shade = Toy.shadow();
+    shade.rotation.x = -PI / 2;
+    shade.position.set(0.16, 0.015, 1.45);
+    shade.scale.set(3.15, 1.02, 1);
+    shade.material.uniforms.strength.value = 0.42;
+    root.add(shade);
+
+    const keeper = pinballBoss();
+    keeper.root.position.set(3.10, 0, 1.86);
+    keeper.root.rotation.y = -0.34;
+    keeper.root.scale.setScalar(1.13);
+    keeper.ground.position.set(3.14, 0.02, 1.90);
+    keeper.ground.scale.set(0.68, 0.44, 1);
+    keeper.ground.material.uniforms.strength.value = 0.44;
+    root.add(keeper.root, keeper.ground);
+
+    return { root, keeper, welcomeMat, welcomeMatMat };
   }
 
   // Scenic reserved empty bay for future stalls (strictly decorative)
@@ -1281,6 +1925,11 @@
     createMaterials,
     player,
     vendor,
+    turtleBoss,
+    lotteryBoss,
+    clawBoss,
+    blindBoss,
+    pinballBoss,
     tree,
     lantern,
     lanternPost,
@@ -1291,8 +1940,9 @@
     buntingSpan,
     gooseStall,
     turtleStall,
-    lotteryStall,
+    lotteryStall, blindStall,
     clawStall,
+    pinballStall,
     emptyBay
   };
 })(THREE, Toy);

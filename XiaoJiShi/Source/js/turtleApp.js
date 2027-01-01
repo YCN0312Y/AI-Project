@@ -7,33 +7,35 @@
   const mix = (a, b, t) => a + (b - a) * t;
   const el = id => document.getElementById(id);
 
-  // Reusable articulated 3D sculpted racing turtle (used both in the 3D race arena AND on the market street!)
+  // All four racers share the same articulated body. Only the ribbon carries a lane color.
   function makeTurtle(spec) {
     const root = new T.Group();
     const shellRig = new T.Group();
     const headRig = new T.Group();
     const { sculpt } = Toy;
 
-    const shellMesh = sculpt('turtleShell_' + spec.id, (o, p) => {
+    const shellMesh = sculpt('turtleShell', (o, p) => {
       // Cream plastron underside
       o('#fff3cf', 0, 0.14, 0, 0.42, 0.11, 0.34, 0, 0, 0, 0.08);
       // Rim skirt around shell edge
       p(new T.TorusGeometry(0.37, 0.068, 10, 22), spec.rim, 0, 0.19, 0, 1.15, 0.94, 0.85, PI / 2, 0, 0, 0.28);
-      // Glossy domed shell body
-      o(spec.shell, 0, 0.29, 0, 0.43, 0.26, 0.34, 0, 0, 0, spec.crown ? 0.56 : 0.36,
-        v => 0.88 + 0.16 * Math.max(-0.4, v.y));
-      // Raised hexagonal scute plates across top of shell
-      o(spec.shellDark, 0, 0.49, 0, 0.18, 0.085, 0.15, 0, 0, 0, 0.32);
-      o(spec.shellDark, -0.22, 0.40, 0, 0.13, 0.08, 0.13, 0, 0, 0.45, 0.3);
-      o(spec.shellDark, 0.22, 0.40, 0, 0.13, 0.08, 0.13, 0, 0, -0.45, 0.3);
-      o(spec.shellDark, 0, 0.39, 0.19, 0.14, 0.075, 0.10, 0.45, 0, 0, 0.3);
-      o(spec.shellDark, 0, 0.39, -0.19, 0.14, 0.075, 0.10, -0.45, 0, 0, 0.3);
+      // Emerald dome, tiled with softly raised shell plates.
+      o(spec.shellDark, 0, 0.29, 0, 0.43, 0.26, 0.34, 0, 0, 0, 0.23,
+        v => 0.9 + 0.12 * Math.max(-0.4, v.y));
+      o('#72cc57', 0, 0.507, 0, 0.162, 0.062, 0.13, 0, 0, 0, 0.24);
+      for (const s of [-1, 1]) {
+        o(spec.shell, 0.267*s, 0.451, 0, 0.138, 0.064, 0.131, 0, 0, -0.48*s, 0.25);
+        o(spec.shell, 0, 0.437, 0.219*s, 0.16, 0.066, 0.121, 0.63*s, 0, 0, 0.26);
+        for (const side of [-1, 1]) {
+          o(spec.shell, 0.229*side, 0.371, 0.193*s, 0.124, 0.075, 0.104, 0.72*s, 0, -0.58*side, 0.22);
+        }
+      }
       // Cute wiggling little tail at back (-X)
       o(spec.skin, -0.45, 0.16, 0, 0.11, 0.055, 0.06, 0, 0, -0.22, 0.1);
     });
     shellRig.add(shellMesh);
 
-    const headMesh = sculpt('turtleHead_' + spec.id, (o, p) => {
+    const headMesh = sculpt('turtleHead', (o, p) => {
       // Neck + plump smiling head facing +X (race direction!)
       p(new T.CylinderGeometry(0.085, 0.105, 0.22, 10), spec.skin, 0.05, 0.03, 0, 1, 1, 1, 0, 0, -0.85, 0.12);
       o(spec.skin, 0.22, 0.14, 0, 0.175, 0.155, 0.155, 0, 0, 0, 0.14);
@@ -42,28 +44,24 @@
         o('#ff9684', 0.27, 0.10, s * 0.125, 0.045, 0.03, 0.02, 0, s * 0.4, 0, 0.06);
       }
       o('#b8442a', 0.36, 0.08, 0, 0.045, 0.024, 0.065, 0, 0, 0, 0.1);
-      // Signature colorful racing headband + twin fluttering tails!
-      p(new T.TorusGeometry(0.148, 0.034, 8, 20), spec.band, 0.20, 0.21, 0, 1.05, 1.0, 1.02, PI / 2, 0.15, 0, 0.22);
-      o(spec.band, 0.02, 0.24, 0.05, 0.09, 0.03, 0.035, 0, 0.3, 0.25, 0.2);
-      o(spec.band, 0.01, 0.21, -0.05, 0.09, 0.03, 0.035, 0, -0.3, -0.2, 0.2);
-      // Golden racing crown for #4 Crown Gold Turtle!
-      if (spec.crown) {
-        p(new T.CylinderGeometry(0.09, 0.068, 0.075, 14), '#ffbe14', 0.22, 0.33, 0, 1, 1, 1, 0, 0, -0.1, 0.52);
-        o('#ff3b22', 0.29, 0.33, 0, 0.026, 0.028, 0.028, 0, 0, 0, 0.65);
-        for (let i = 0; i < 5; i++) {
-          const a = (i / 5) * TAU;
-          o('#ffe358', 0.22 + Math.cos(a) * 0.075, 0.38, Math.sin(a) * 0.075, 0.022, 0.028, 0.022, 0, 0, 0, 0.55);
-        }
-      }
+    });
+
+    const ribbon = sculpt('turtleRibbon_' + spec.band, (o, p) => {
+      p(new T.TorusGeometry(0.131, 0.04, 8, 24), spec.band, 0.214, 0.25, 0, 1.08, 1, 1.02, PI / 2, 0.075, 0, 0.12);
+      o(spec.band, 0.08, 0.25, 0.065, 0.057, 0.054, 0.054, 0, 0, 0, 0.17);
+      o(spec.band, -0.003, 0.33, 0.076, 0.112, 0.034, 0.045, 0, 0.14, -0.73, 0.14);
+      o(spec.band, -0.018, 0.266, 0.129, 0.115, 0.031, 0.044, 0, 0.57, -0.05, 0.14);
     });
 
     const lids = sculpt('turtleEyes', (o) => {
       for (const s of [-1, 1]) {
-        o('#2b171b', 0.31, 0.175, s * 0.105, 0.035, 0.044, 0.028, 0, s * 0.35, 0, 0.26);
-        o('#ffffff', 0.33, 0.192, s * 0.115, 0.013, 0.015, 0.012, 0, 0, 0, 0.35);
+        o('#2b171b', 0.324, 0.175, s * 0.11, 0.035, 0.045, 0.028, 0, s * 0.35, 0, 0.26);
+        o('#ffffff', 0.344, 0.192, s * 0.129, 0.013, 0.015, 0.012, 0, 0, 0, 0.35);
       }
     });
-    headRig.add(headMesh, lids);
+    headRig.add(headMesh, lids, ribbon);
+    headRig.scale.setScalar(1.16);
+    headRig.rotation.set(0, -0.18, 0.19);
     headRig.position.set(0.32, 0.18, 0);
     shellRig.add(headRig);
 
@@ -74,7 +72,7 @@
     ];
     for (const [lx, ly, lz, phaseSign] of legSpecs) {
       const leg = new T.Group();
-      const mesh = sculpt('turtleLeg_' + spec.id, (o) => {
+      const mesh = sculpt('turtleLeg', (o) => {
         o(spec.skin, 0, -0.05, 0, 0.11, 0.085, 0.095, 0, 0, 0, 0.12);
         o('#ffe699', 0.05, -0.10, 0, 0.075, 0.035, 0.07, 0, 0, 0, 0.15);
       });
@@ -106,6 +104,9 @@
     const panel = el('turtlePanel');
 
     const race = new TurtleGame.TurtleRace();
+    const keeper = window.StallKeeper ? new window.StallKeeper.StallKeeper('turtle', {
+      wrap: el('turtleKeeper'), bubble: el('turtleSpeech'), sounds: app.sounds
+    }) : null;
     const saved = app.wallet.stalls.turtle;
 
     // Lazy-init 3D Racing Arena WebGL context on first open (saves startup VRAM & shader compile!)
@@ -120,11 +121,11 @@
     const { sculpt } = Toy;
     const START_X = -4.15, FINISH_X = 3.85;
     const LANE_Z = [-1.56, -0.52, 0.52, 1.56];
-    let turtleRigs = null;
+    let turtleRigs = null, racers;
 
     function ensureGL() {
       if (gl) return true;
-      gl = new T.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' });
+      gl = new T.WebGLRenderer({ canvas, alpha: true, antialias: true, stencil: false, powerPreference: 'high-performance' });
       gl.setClearColor(0x000000, 0);
 
       // 1. Custom GLSL 4-lane lush fairground race track with chalk dividers & checkered finish tape!
@@ -148,8 +149,10 @@
             float g1 = h21(floor(vWorld.xz * 18.0));
             float laneIdx = floor((gz + 2.08) / 1.04);
             float alt = mod(laneIdx, 2.0);
-            vec3 col = mix(vec3(0.47, 0.78, 0.27), vec3(0.55, 0.84, 0.32), alt);
-            col += (g1 - 0.5) * 0.045;
+            vec3 col = mix(vec3(.345,.718,.30),vec3(.496,.793,.32), alt);
+            col += (g1 - .5) * .042;
+            col += vec3(.078,.055,.014)*(.5+.5*sin(gx*1.5+gz)*cos(gz*.87));
+            col *= 1.-.19*smoothstep(1.93,2.31,abs(gz));
             float localZ = fract((gz + 2.08) / 1.04);
             float laneLine = 1.0 - smoothstep(0.015, 0.036, min(localZ, 1.0 - localZ));
             if (abs(gz) < 2.15 && gx > -4.55 && gx < 4.35) {
@@ -165,17 +168,21 @@
               col = mix(vec3(0.18, 0.16, 0.20), vec3(1.0, 0.98, 0.92), isWhite);
             }
             if (abs(gz) > 2.25) {
-              col = mix(vec3(0.84, 0.76, 0.62), vec3(0.77, 0.69, 0.55), h21(floor(vWorld.xz * 7.0)));
+              vec2 f=fract(vWorld.xz*vec2(.92,1.8));
+              vec2 e=min(f,1.-f);
+              col=mix(vec3(.62,.49,.36),vec3(.904,.798,.657),smoothstep(.01,.05,min(e.x,e.y)));
+              col+=(g1-.5)*.045 - .21*exp(-abs(gz-sign(gz)*2.4)*5.);
+              if(abs(gz)>3.2) col=vec3(.65,.38,.17);
             }
             gl_FragColor = vec4(col, 1.0);
           }
         `
       });
-      const trackMesh = new T.Mesh(new T.PlaneGeometry(16, 10), trackMat);
+      const trackMesh = new T.Mesh(new T.PlaneGeometry(10.42, 6.6), trackMat);
       trackMesh.rotation.x = -PI / 2;
       scene.add(trackMesh);
 
-      // 2. Wooden fence baked into ONE merged mesh (saves 49 draw calls!)
+      // 2. Leave a clear view of the fourth racer's face between the front posts.
       const arenaFence = sculpt('turtleArenaFenceMerged', (o, p) => {
         const postGeo = new T.CylinderGeometry(0.072, 0.082, 0.58, 10);
         const capGeo = new T.CylinderGeometry(0.092, 0.084, 0.065, 10);
@@ -183,8 +190,9 @@
         const up = new T.Vector3(0, 1, 0), q = new T.Quaternion(), eul = new T.Euler();
         for (const fz of [-2.32, 2.32]) {
           let prev = null;
-          for (let i = 0; i <= 8; i++) {
-            const fx = -4.8 + i * 1.22;
+          const spans = fz > 0 ? 6 : 8;
+          for (let i = 0; i <= spans; i++) {
+            const fx = -4.8 + i * 9.76 / spans;
             p(postGeo, '#a95620', fx, 0.29, fz, 1, 1, 1, 0, 0, 0, 0.24);
             p(capGeo, '#ffba49', fx, 0.58, fz, 1, 1, 1, 0, 0, 0, 0.36);
             const cur = new T.Vector3(fx, 0, fz);
@@ -229,15 +237,22 @@
         pot.position.set(px, 0, -2.95);
         pot.scale.setScalar(0.82);
         scene.add(pot);
+        const shade = Toy.shadow();
+        shade.rotation.x=-PI/2;
+        shade.position.set(px+.095,.01,-2.89);
+        shade.scale.set(.42,.26,1);
+        shade.material.uniforms.strength.value=.56;
+        scene.add(shade);
       }
 
+      racers = new Toy.Batches(scene);
       turtleRigs = TurtleGame.TURTLES.map((spec, i) => {
         const rig = makeTurtle(spec);
-        rig.root.scale.setScalar(1.08);
+        rig.root.scale.setScalar(.94);
         rig.root.position.set(START_X, 0, LANE_Z[i]);
         rig.ground.scale.set(0.62, 0.44, 1);
         rig.ground.material.uniforms.strength.value = 0.42;
-        scene.add(rig.root, rig.ground);
+        racers.rigs.add(rig.root, rig.ground);
         return rig;
       });
       return true;
@@ -249,16 +264,18 @@
       btn.type = 'button';
       btn.className = 'turtle-card';
       btn.id = 'pickTurtle' + t.id;
-      btn.style.setProperty('--tc', t.shell);
+      btn.style.setProperty('--ink', t.ink);
       btn.style.setProperty('--tb', t.band);
       btn.innerHTML =
         '<span class="t-num">' + t.num + '号</span>' +
         '<strong>' + t.name + '</strong>' +
-        '<small>' + t.trait + ' · <b>' + t.odds + '倍</b></small>';
+        '<b></b>';
       btn.onclick = () => {
         if (!race.selectTurtle(t.id)) return;
         app.sounds.unlock(); app.sounds.play('click');
         syncHud();
+        const r = race.racers[t.id];
+        keeper?.react('pick', { name: r.name, odds: r.odds });
       };
       pickerEl.appendChild(btn);
       return btn;
@@ -299,14 +316,17 @@
       betPanelEl.hidden = !betting;
       cheerBarEl.hidden = race.phase !== 'racing';
 
-      const chosen = TurtleGame.TURTLES[race.selectedId];
-      turtleCards.forEach((btn, i) => btn.setAttribute('aria-pressed', String(i === race.selectedId)));
+      const chosen = race.racers[race.selectedId];
+      turtleCards.forEach((btn, i) => {
+        btn.setAttribute('aria-pressed', String(i === race.selectedId));
+        btn.querySelector('b').textContent = race.racers[i].odds + '倍';
+      });
       betButtons.forEach((btn, i) => {
         const amt = TurtleGame.BETS[i];
         btn.setAttribute('aria-pressed', String(amt === race.betAmount));
         btn.disabled = app.wallet.balance < amt;
       });
-      const pot = TurtleGame.TurtleRace.payout(race.selectedId, race.betAmount);
+      const pot = race.payoutFor(race.selectedId, race.betAmount);
       startBtn.innerHTML = '<span>押 ' + chosen.num + '号 ' + chosen.name + ' · ' + race.betAmount + ' 元开赛</span>' +
         '<small>猜中冠军可赢 ' + pot + ' 元（' + chosen.odds + '倍）</small>';
       startBtn.disabled = app.wallet.balance < race.betAmount;
@@ -338,22 +358,22 @@
         showDialog('poor');
         return;
       }
-      app.sounds.play('win');
       race.startRace(bet);
       callouts = [{ racerId: bet.turtleId, text: '冲呀！', color: '#ff5c1c', age: 0, life: 1.2 }];
+      keeper?.react('start', { name: race.racers[bet.turtleId].name }, { force: true });
       syncHud();
     }
 
     function doCheer() {
       if (race.phase !== 'racing') return;
       app.sounds.unlock();
-      app.sounds.play('click');
       race.cheer();
       const r = race.racers[race.bet.turtleId];
       const rx = mix(START_X, FINISH_X, r.progress);
       const pt = project(rx, 0.85, LANE_Z[r.id]);
       spawnConfetti(pt.x, pt.y, 12);
       callouts.push({ racerId: r.id, text: '加油冲刺！', color: '#e83e14', age: 0, life: 0.9 });
+      if (!keeper?.react('cheer', { name: r.name })) app.sounds.play('gong');
     }
 
     function showDialog(kind, result = null) {
@@ -366,17 +386,18 @@
       } else if (help) {
         el('turtleDesc').innerHTML =
           '<div class="instructions">' +
-          '<p>赛场共有 4 只乌龟同台竞速，每只赔率不同：<em>1号 2倍</em>、<em>2号 3倍</em>、<em>3号 4倍</em>、<em>4号皇冠金龟 5倍</em>！</p>' +
+          '<p>看头绳认选手，红、黄、白、紫分别是 <em>小红、小黄、小白、小紫</em>。</p>' +
+          '<p>每局重新分配 <em>2、3、4、5 倍</em>，每只都和上一局不同。开赛后倍率锁定。</p>' +
           '<p>选择看好的冠军乌龟和押注金额（<em>5 / 10 / 20 / 50 元</em>），点击开赛！途中乌龟可能会突然 <em>冲刺加速</em> 或 <em>原地打盹</em>，悬念十足。</p>' +
           '<p>押中率先冲线的冠军龟，立即按赔率派发奖金到集市钱包！</p></div>';
       } else if (result) {
-        const picked = TurtleGame.TURTLES[race.bet.turtleId];
+        const picked = race.racers[race.bet.turtleId];
         el('turtleDesc').innerHTML =
           (result.won
             ? '<div class="result">赢得 <b>' + result.payout + '</b> 元</div>'
             : '<div class="result">冠军：<b>' + result.winner.num + '号</b></div>') +
           '<p>冠军是 <em>' + result.winner.num + '号 ' + result.winner.name + '</em>（' + result.winner.odds + '倍）</p>' +
-          '<p>你押了 ' + picked.num + '号 ' + picked.name + ' · 花费 ' + result.spent + ' 元 · 净收支 ' +
+          '<p>你押了 ' + picked.num + '号 ' + picked.name + '（' + race.bet.odds + '倍） · 花费 ' + result.spent + ' 元 · 净收支 ' +
           (result.net >= 0 ? '+' : '') + result.net + ' 元 · 余额 <em>' + app.wallet.balance + '</em> 元</p>';
       }
       el('turtlePrimary').textContent = over ? '再来一局' : '知道了';
@@ -389,7 +410,6 @@
       el('turtleSecondary').textContent = '返回集市';
       el('turtleSecondary').onclick = () => {
         panel.close();
-        race.reset();
         app.returnToMarket('turtle');
       };
       panel.showModal();
@@ -404,18 +424,21 @@
           age: 0,
           life: 1.05
         });
+        if (race.bet && info.racer.id === race.bet.turtleId) {
+          keeper?.react(info.state === 'sprint' ? 'sprint' : 'nap', { name: info.racer.name });
+        }
       } else if (type === 'finish') {
         if (info.won) {
           app.wallet.award('turtle', info.payout, null);
-          app.sounds.play('done');
           const pt = project(FINISH_X, 0.8, LANE_Z[info.winner.id]);
           spawnConfetti(pt.x, pt.y, 44);
+          keeper?.react('win', { name: info.winner.name, payout: info.payout }, { force: true });
         } else {
           app.wallet.save('turtle', null);
-          app.sounds.play('miss');
+          keeper?.react('lose', { winner: info.winner.name }, { force: true });
         }
         syncHud();
-        setTimeout(() => { if (active && race.phase === 'finished') showDialog('over', info); }, 650);
+        setTimeout(() => { if (active && race.phase === 'finished') showDialog('over', info); }, 850);
       }
     }
 
@@ -438,21 +461,25 @@
       }
     });
 
+    let resolution;
     function resize() {
       if (!gl) return;
       w = rootEl.clientWidth || window.innerWidth;
       h = rootEl.clientHeight || window.innerHeight;
       const aspect = w / Math.max(1, h);
-      const dpr = Math.min(1.5, window.devicePixelRatio || 1, Math.sqrt(1800000 / Math.max(1, w * h)));
-      gl.setPixelRatio(dpr);
-      gl.setSize(w, h, false);
+      resolution ??= new Toy.Resolution(gl);
+      if (!resolution.resize(w,h)) return;
 
-      const halfH = Math.max(3.65, 5.4 / aspect);
+      const halfH = Math.max(h<520?5.25:4.45,5.45/aspect);
       const halfW = halfH * aspect;
-      Object.assign(camera, { left: -halfW, right: halfW, top: halfH, bottom: -halfH });
+      const offset = halfH*(aspect<.92?.085:h<520?-.07:.062);
+      Object.assign(camera, { left: -halfW, right: halfW, top: halfH+offset, bottom: -halfH+offset });
       camera.updateProjectionMatrix();
 
-      const fxDpr = Math.min(1.5, window.devicePixelRatio || 1);
+      camera.updateMatrixWorld();
+      rootEl.style.setProperty('--track-top',Math.ceil(project(0,0,-3.3).y)+1+'px');
+      rootEl.style.setProperty('--track-bottom',Math.floor(project(0,0,3.3).y)-1+'px');
+      const fxDpr = Toy.fxRatio(w,h);
       fxCanvas.width = w * fxDpr; fxCanvas.height = h * fxDpr;
       fx.setTransform(fxDpr, 0, 0, fxDpr, 0, 0);
     }
@@ -470,6 +497,7 @@
         const hop = isWin ? Math.abs(Math.sin(t * 9)) * 0.28 : 0;
 
         rig.root.position.set(rx, hop, rz);
+        rig.root.rotation.y = -.23;
         rig.shellRig.position.y = isNap ? 0 : Math.abs(stride) * (isSprint ? 0.065 : 0.032);
         rig.shellRig.rotation.z = isSprint ? -0.10 : stride * 0.04;
         rig.shellRig.rotation.x = isNap ? 0 : stride * 0.045;
@@ -490,21 +518,22 @@
 
         rig.ground.position.set(rx + 0.08, 0.015, rz + 0.04);
       }
+      racers.sync();
     }
 
     function drawFx(dt) {
       fx.clearRect(0, 0, w, h);
 
-      // 1. Lane number badges at start gate & glowing "我押" marker pointing directly to selected turtle!
+      // 1. Match the gate badges to the ribbons and keep the name tag clear of adjacent lanes.
       const badgeR = clamp(w * 0.024, 10, 15);
       for (const r of race.racers) {
         const startPt = project(START_X - 0.78, 0.10, LANE_Z[r.id]);
         fx.save();
-        fx.fillStyle = r.shell;
+        fx.fillStyle = r.band;
         fx.strokeStyle = '#fff8dc';
         fx.lineWidth = 2.5;
         fx.beginPath(); fx.arc(startPt.x, startPt.y, badgeR, 0, TAU); fx.fill(); fx.stroke();
-        fx.fillStyle = '#fff';
+        fx.fillStyle = r.ink;
         fx.font = '900 ' + Math.round(badgeR * 1.05) + 'px Arial,sans-serif';
         fx.textAlign = 'center'; fx.textBaseline = 'middle';
         fx.fillText(String(r.num), startPt.x, startPt.y + 1);
@@ -514,21 +543,30 @@
         if (isPicked) {
           const rx = mix(START_X, FINISH_X + 0.25, r.progress);
           const bob = Math.sin(race.time * 6) * 3.5;
-          const pt = project(rx + 0.1, 0.56, LANE_Z[r.id]);
-          const compact = w < 520;
-          const bw = compact ? 42 : 54, bh = compact ? 19 : 23;
+          const beside = race.phase === 'betting' || (h < 380 && r.progress < 0.75);
+          const pt = beside ? project(rx + 1.02, 0.25, LANE_Z[r.id]) : project(rx + 0.1, 0.56, LANE_Z[r.id]);
+          const compact = w < 520 || h < 410;
+          const bw = compact ? 50 : 62, bh = compact ? 19 : 23;
           fx.save();
-          fx.translate(pt.x, pt.y - 10 + bob);
+          if (beside) fx.translate(pt.x + bw / 2, pt.y + bh / 2 + bob * .4);
+          else fx.translate(pt.x, pt.y - 10 + bob);
           fx.fillStyle = '#ff5c18';
           fx.strokeStyle = '#fff4a4';
           fx.lineWidth = 2.2;
           fx.beginPath(); fx.roundRect(-bw / 2, -bh, bw, bh, bh / 2); fx.fill(); fx.stroke();
-          // Tiny downward pointer triangle onto the turtle's shell
-          fx.beginPath(); fx.moveTo(-5, 0); fx.lineTo(5, 0); fx.lineTo(0, 6); fx.closePath(); fx.fill();
+          fx.beginPath();
+          if (beside) {
+            fx.moveTo(-bw / 2 + 3, -bh / 2 - 5);
+            fx.lineTo(-bw / 2 - 6, -bh / 2);
+            fx.lineTo(-bw / 2 + 3, -bh / 2 + 5);
+          } else {
+            fx.moveTo(-5, 0); fx.lineTo(5, 0); fx.lineTo(0, 6);
+          }
+          fx.closePath(); fx.fill();
           fx.fillStyle = '#fffce6';
           fx.font = '900 ' + (compact ? 10 : 12) + 'px "Microsoft YaHei",sans-serif';
           fx.textAlign = 'center'; fx.textBaseline = 'middle';
-          fx.fillText(compact ? '已押' : '我押这只', 0, -bh / 2 + 0.5);
+          fx.fillText(race.bet ? r.name + '加油' : '已选' + r.name, 0, -bh / 2 + 0.5);
           fx.restore();
         }
       }
@@ -567,7 +605,10 @@
       fxParticles = fxParticles.filter(p => p.age < p.life);
     }
 
+    let lastIdleDraw = 0;
+    let lastSelectedId = -1;
     function startLoop() {
+      lastIdleDraw = 0;
       if (!rafId) { last = performance.now(); rafId = requestAnimationFrame(frame); }
     }
     function stopLoop() {
@@ -581,9 +622,15 @@
       last = now;
       if (!panel.open && !document.hidden && gl) {
         race.step(dt, onRaceEvent);
-        sync3D();
-        gl.render(scene, camera);
-        drawFx(dt);
+        const idleBetting = race.phase === 'betting' && !callouts.length && !fxParticles.length && lastSelectedId === race.selectedId;
+        if (!idleBetting || (now - lastIdleDraw >= 42)) {
+          lastIdleDraw = now;
+          lastSelectedId = race.selectedId;
+          sync3D();
+          if (!idleBetting) resolution.sample();
+          gl.render(scene, camera);
+          drawFx(dt);
+        }
       }
       if (active) rafId = requestAnimationFrame(frame);
     }
@@ -606,19 +653,42 @@
         gl.render(scene, camera);
         drawFx(0);
         startLoop();
+        keeper?.react('enter', null, { force: true, skipVoice: !app.sounds.enabled });
         canvas.focus({ preventScroll: true });
       },
       close() {
+        keeper?.hush();
         if (panel.open) panel.close();
+        if (race.phase === 'finished') race.reset();
         active = false;
         stopLoop();
         rootEl.hidden = true;
       },
-      syncAudio: syncHud,
-      badge() {
-        const s = app.wallet.stalls.turtle;
-        return s && !s.settled ? '赛龟进行中' : null;
-      }
+      leaveWarning() {
+        const activeBet = race.bet || (app.wallet.stalls.turtle && !app.wallet.stalls.turtle.settled ? app.wallet.stalls.turtle : null);
+        if (race.phase !== 'racing' && !activeBet) return null;
+        const amt = activeBet?.amount || 0;
+        return {
+          bossName: '赛龟裁判小哥',
+          portraitClass: 'leave-boss-turtle',
+          message: amt > 0
+            ? '嘿等等！这局赛龟你押的 ' + amt + ' 元还在跑呢！现在离开本局押注直接作废不保留啦，确定要走吗？'
+            : '嘿等等！这局乌龟赛跑还没跑完呢！现在离开将直接重置本局不保留，确定要走吗？'
+        };
+      },
+      warnBoss() {
+        keeper?.react('leave', null, { force: true });
+      },
+      resetSession() {
+        app.wallet.save('turtle', null);
+        race.sessionWin=0;
+        race.reset();
+        fxParticles.length = 0;
+        callouts.length = 0;
+        syncHud();
+      },
+      syncAudio() { syncHud(); if (!app.sounds.enabled) keeper?.hush(); },
+      badge() { return null; }
     });
 
     // If an unfinished bet exists on load, it resumes automatically on open()

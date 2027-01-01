@@ -6,30 +6,25 @@
 
   const BETS = Object.freeze([5, 10, 20, 50]);
 
+  const LOOK = { shell: '#42b754', shellDark: '#228349', rim: '#ffe18b', skin: '#98db62' };
   const TURTLES = Object.freeze([
-    Object.freeze({
-      id: 0, num: 1, name: '闪电绿龟', trait: '稳健领跑',
-      odds: 2, weight: 42,
-      shell: '#44b84a', shellDark: '#26782e', rim: '#ffe078', band: '#f03b24', skin: '#86d96c', crown: false
-    }),
-    Object.freeze({
-      id: 1, num: 2, name: '旋风蓝龟', trait: '后程发力',
-      odds: 3, weight: 28,
-      shell: '#22a8c4', shellDark: '#166e85', rim: '#b8f2ff', band: '#ffc928', skin: '#8fdcb0', crown: false
-    }),
-    Object.freeze({
-      id: 2, num: 3, name: '烈焰红龟', trait: '爆发黑马',
-      odds: 4, weight: 18,
-      shell: '#e65232', shellDark: '#9e2a16', rim: '#ffd182', band: '#fff8e2', skin: '#9ad668', crown: false
-    }),
-    Object.freeze({
-      id: 3, num: 4, name: '皇冠金龟', trait: '传奇爆冷',
-      odds: 5, weight: 12,
-      shell: '#f0b61e', shellDark: '#a66a0c', rim: '#fff4a4', band: '#735ce8', skin: '#9ce072', crown: true
-    })
-  ]);
+    { name: '小红', band: '#ef3028', ink: '#fff' },
+    { name: '小黄', band: '#ffcb16', ink: '#62350e' },
+    { name: '小白', band: '#ffffff', ink: '#483226' },
+    { name: '小紫', band: '#8742df', ink: '#fff' }
+  ].map((color, id) => Object.freeze({ ...LOOK, ...color, id, num: id + 1 })));
 
-  const TOTAL_WEIGHT = TURTLES.reduce((sum, t) => sum + t.weight, 0);
+  const ODDS = Object.freeze([2, 3, 4, 5]);
+  const WEIGHTS = { 2: 42, 3: 28, 4: 18, 5: 12 };
+  const TOTAL_WEIGHT = ODDS.reduce((sum, odds) => sum + WEIGHTS[odds], 0);
+
+  // 24 possible lineups, 9 of which move all four multipliers after any given round.
+  function permutations(values) {
+    if (!values.length) return [[]];
+    return values.flatMap(first =>
+      permutations(values.filter(v => v !== first)).map(rest => [first, ...rest]));
+  }
+  const LINEUPS = permutations(ODDS).map(Object.freeze);
 
   class TurtleRace {
     constructor(random = Math.random) {
@@ -40,30 +35,40 @@
       this.reset();
     }
 
-    static payout(turtleId, amount) {
-      const t = TURTLES[turtleId];
+    payoutFor(turtleId, amount) {
+      const t = this.racers[turtleId];
       if (!t || !BETS.includes(amount)) return 0;
       return amount * t.odds;
     }
 
     pickWinnerId() {
       let r = this.random() * TOTAL_WEIGHT;
-      for (const t of TURTLES) {
-        r -= t.weight;
+      for (const t of this.racers) {
+        r -= WEIGHTS[t.odds];
         if (r <= 0) return t.id;
       }
       return TURTLES[0].id;
     }
 
     reset() {
+      const previous = this.oddsById;
+      const choices = previous
+        ? LINEUPS.filter(order => order.every((odds, i) => odds !== previous[i]))
+        : LINEUPS;
+      this.prepare(choices[Math.floor(this.random() * choices.length)]);
+    }
+
+    prepare(oddsById) {
+      this.oddsById = oddsById;
       this.time = 0;
       this.phase = 'betting'; // 'betting' | 'racing' | 'finished'
-      this.bet = null;        // { turtleId, amount, odds, targetWinnerId }
+      this.bet = null;
       this.winner = null;
       this.payout = 0;
       this.cheerPulse = 0;
       this.racers = TURTLES.map((spec, i) => ({
         ...spec,
+        odds: oddsById[i],
         progress: 0,
         speed: 0,
         step: i * 1.9,
@@ -89,22 +94,25 @@
     }
 
     createBet(turtleId = this.selectedId, amount = this.betAmount) {
-      const t = TURTLES[turtleId];
+      const t = this.racers[turtleId];
       if (!t || !BETS.includes(amount)) throw new RangeError('Invalid turtle bet');
       return {
         turtleId,
         amount,
         odds: t.odds,
+        oddsById: this.oddsById,
         targetWinnerId: this.pickWinnerId(),
         settled: false
       };
     }
 
     startRace(betData) {
-      this.reset();
+      // Restore all four posted prices. Older pending bets used fixed lane order.
+      const order = LINEUPS.find(row => row.every((odds, i) => odds === betData.oddsById?.[i])) || ODDS;
+      this.prepare(order);
       this.selectedId = betData.turtleId;
       this.betAmount = betData.amount;
-      this.bet = { ...betData };
+      this.bet = { ...betData, oddsById: order, odds: order[this.selectedId] };
       this.phase = 'racing';
 
       // Assign distinct natural paces so the pre-selected fair winner takes the crown cleanly
@@ -176,8 +184,8 @@
             }
           } else {
             // Mid-race drama: cheeky naps & turbo sprints!
-            const napProb = r.id >= 2 ? 0.26 : 0.14;
-            const sprintProb = r.id >= 1 ? 0.34 : 0.24;
+            const napProb = r.odds >= 4 ? 0.26 : 0.14;
+            const sprintProb = r.odds >= 3 ? 0.34 : 0.24;
             if (roll < napProb && !(isTarget && r.progress < leaderProgress - 0.14)) {
               r.state = 'nap';
               r.stateTimer = 0.55 + this.random() * 0.55;

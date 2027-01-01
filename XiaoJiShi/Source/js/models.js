@@ -2,7 +2,7 @@
 (function (T) {
   'use strict';
   const PI = Math.PI;
-  const snow = '#fffdf7', cream = '#fff0d9', orange = '#ff8a09', eye = '#321a20';
+  const snow = '#fffaf0', cream = '#ffe6c6', orange = '#ff9220', eye = '#351c26';
   const gold = '#ffb10d', red = '#ff3d22';
   // A warm key light, sky fill, ground bounce and a soft rim.
   const toy = new T.ShaderMaterial({
@@ -23,13 +23,13 @@
         vec3 sun = normalize(vec3(-.55,.79,.47));
         vec3 halfV = normalize(sun + vec3(0.,0.,1.));
         float d = dot(n,sun);
-        float l = smoothstep(-.94,.86,d);
-        float rim = pow(1. - max(0.,n.z), 3.);
+        float l = smoothstep(-.83,.79,d);
+        float rim = pow(1. - max(0.,n.z), 2.);
         float spec = pow(max(0.,dot(halfV,n)),42.);
-        vec3 shade = mix(vec3(.654,.617,.658),vec3(1.02,.996,.951),l);
+        vec3 shade = mix(vec3(.59,.585,.675),vec3(1.045,1.012,.975),l);
         vec3 color = paint.rgb * shade;
-        color += vec3(.119,.066,.006) * max(-n.y,0.);
-        color += vec3(.135,.106,.044) * rim * smoothstep(-.72,.5,n.y);
+        color += vec3(.125,.077,.029) * max(-n.y,0.);
+        color += vec3(.23,.175,.088) * rim * smoothstep(-.6,.76,n.y + n.x*.44);
         color += vec3(1.,.99,.86) * spec * paint.w;
         color += max(d,0.) * vec3(.014,.011,.006);
         gl_FragColor=vec4(color,1.);
@@ -38,6 +38,7 @@
   const shapes = new Map();
   const colors = new Map();
   function rgb(hex) {
+    if (Array.isArray(hex)) return hex;
     if (colors.has(hex)) return colors.get(hex);
     const n = parseInt(hex.slice(1), 16);
     const values = [(n >> 16) / 255, (n >> 8 & 255) / 255, (n & 255) / 255];
@@ -45,8 +46,10 @@
     return values;
   }
   const sphere = new T.SphereGeometry(1, 18, 12);
-  const detail = new T.SphereGeometry(1, 12, 8);
-  const small = new T.SphereGeometry(1, 8, 6);
+  const medium = new T.SphereGeometry(1, 14, 9);
+  const detail = new T.SphereGeometry(1, 10, 7);
+  const small = new T.SphereGeometry(1, 7, 5);
+  const dot = new T.SphereGeometry(1, 6, 4);
   // Bake local transformations and contact shading once per rigid piece.
   // Each articulated part is drawn in one call and shares its geometry across the flock.
   function sculpt(name, build) {
@@ -70,12 +73,15 @@
         }
         for (const j of g.index.array) idx.push(j + start);
       }
+      const prop = name.startsWith('market') && !/player|vendor/i.test(name);
       function oval(col, x, y, z, a, b, c, ...rest) {
-        piece(Math.max(a,b,c) > .18 ? sphere : Math.max(a,b,c) > .05 ? detail : small,
+        // Preserve smooth face and breast silhouettes. Small details cover just a few pixels.
+        const r = Math.max(a,b,c) * (prop ? .44 : name==='fencePost' ? .32 : 1);
+        piece(r > .193 ? sphere : r > .123 ? medium : r > .074 ? detail : r > .026 ? small : dot,
           col, x, y, z, a, b, c, ...rest);
       }
       function donut(col, x, y, z, r, thickness, rx, ry = 0, rz = 0) {
-        piece(new T.TorusGeometry(r, thickness, 12, 40), col,x,y,z, 1,1,1,rx,ry,rz,.37);
+        piece(new T.TorusGeometry(r, thickness, 8, 26), col,x,y,z, 1,1,1,rx,ry,rz,.37);
       }
       build(oval, piece, donut);
       const geo = new T.BufferGeometry();
@@ -109,25 +115,29 @@
     g.computeVertexNormals();
     return g;
   }
+  function plumage(t) {
+    t=Math.min(1,Math.max(0,t));
+    return [.60 + t*.35, .65 + t*.286, .725 + t*.198];
+  }
   function torso(gray) {
     return sculpt('body'+gray, (o,p) => {
-      o(gray?v=>v.y*.7-v.z*.5>-.2?'#b1afba':'#f2eee8':snow, 0,.323,-.04, .268,.227,.375, .012,0,0,.048,
+      o(gray?v=>plumage((v.z*.56-v.y*.7-.065)*2.32):snow, 0,.323,-.04, .268,.227,.375, .012,0,0,.048,
         v => .995 - .19 * Math.max(0, v.y) * Math.max(0,v.z) - .121 * Math.abs(v.x)**3);
       o(gray?'#787682':cream, 0,.409,-.33, .16,.083,.184,.53);
       o(gray?'#9c99a0':snow, 0,.421,-.368,.106,.068,.18,.58);
-      p(neckSurface(),gray ? v=>v.z < .215 ? '#aaa9b3' : '#dedce0' : snow,0,0,0,1,1,1,0,0,0,.048,v => 1-.19*Math.max(0,(v.y-.54)/.18));
+      p(neckSurface(),gray ? v=>plumage((v.z-.115)*6.3) : snow,0,0,0,1,1,1,0,0,0,.048,v => 1-.17*Math.max(0,(v.y-.54)/.18));
     });
   }
   function face(gray) {
     return sculpt('face' + gray, o => {
-      const cap = gray?'#9696a1':snow;
-      o(gray ? v=> v.y+.06<.46*v.z ? '#fff8ed' : cap : snow,0,.01,0,.201,.197,.195,0,0,0,.047, v => 1 - Math.max(0,-v.y) * .025);
+      const cap = gray?'#8894ac':snow;
+      o(gray ? v=>plumage((.46*v.z-v.y+.04)*2.15) : snow,0,.01,0,.201,.197,.195,0,0,0,.047, v => 1 - Math.max(0,-v.y) * .025);
       // Little swept feathers.
       o(cap,-.014,.177,-.035,.046,.076,.042,-.85,0,.46);
       o(gray?'#777684':cream,.03,.177,-.047,.043,.065,.035,-1.16,0,-.32);
       for (const s of [-1,1]) {
-        o('#ffc3af',s*.158,-.028,.103,.052,.03,.011,.18,s*.96,0,.03);
-        o('#ff9a85',s*.159,-.026,.11,.034,.021,.006,.14,s*.96,0,.03);
+        o('#ffb59b',s*.158,-.028,.103,.052,.03,.011,.18,s*.96,0,.03);
+        o('#ff937a',s*.159,-.026,.11,.034,.021,.006,.14,s*.96,0,.03);
       }
       // Rounded bill with a smiling seam, two small nostrils and a highlight.
       o('#ff7808',0,-.049,.223,.083,.036,.097,.105);
@@ -155,18 +165,18 @@
     return sculpt('eyes',o => {
       for (const s of [-1,1]) {
         o('#ffe3bc',s*.114,.043,.151,.036,.049,.016,-.145,s*.64);
-        o(eye,s*.118,.044,.158,.032,.044,.018,-.145,s*.64,0,.13);
-        o('#ffffff',s*.126-.008,.061,.174,.010,.012,.007,0,0,0,.24);
-        o('#ffddb8',s*.126+.009,.031,.173,.004,.004,.005);
+        o(eye,s*.118,.044,.158,.036,.048,.019,-.145,s*.64,0,.13);
+        o('#ffffff',s*.126-.009,.063,.174,.012,.014,.008,0,0,0,.24);
+        o('#ffddb8',s*.126+.008,.031,.173,.006,.006,.005);
       }
     });
   }
   function wing(s,gray) {
     return sculpt('wing'+s+gray, o=>{
-      o(gray?'#6e6c7a':'#f8e5cc',s*.011,-.037,-.113,.079,.139,.225,.16);
-      o(gray?'#a6a4ae':snow,s*.028,-.014,-.119,.085,.131,.208,.25);
+      o(gray?'#59647d':'#ecd0ac',s*.011,-.037,-.113,.079,.139,.225,.16);
+      o(gray?'#98a5bc':snow,s*.028,-.014,-.119,.085,.131,.208,.25);
       for (let i=0;i<3;i++) {
-        o(gray?['#b6b5c0','#93939f','#83828f'][i]:(i===2 ? '#fff3db' : snow),s*(.058-i*.002), .046-.066*i,-.236+.026*i,
+        o(gray?['#bcc8da','#97a5bb','#76849e'][i]:(i===2 ? '#fff3db' : snow),s*(.058-i*.002), .046-.066*i,-.236+.026*i,
           .045,.046,.137,.47-i*.14,0,0,.04);
       }
     });
@@ -194,23 +204,26 @@
     head.add(face(gray),tiara); torsoRig.add(torso(gray));
     return {root, torsoRig, head, lids, limbs, tiara};
   }
-  function hoop(color,light=false) {
-    return sculpt('hoop'+color+light, (o,p) => {
+  function hoop(color,light=false,batch=false) {
+    const mesh = sculpt('hoop'+(batch?'batch':color)+light, (o,p) => {
       // Use separate revolved sections to keep the painted bands sharp at every angle.
       let a = 0;
       for (let i = 0; i < 4; i++) {
         for (const [len,paint] of [[.716,color],[.029,'#ffcc41'],[.226,'#fff6d6'],[.029,'#ffcc41']]) {
           const arc = len * PI / 2;
-            p(new T.TorusGeometry(1,.082,light?8:14,Math.ceil(len*(light?15:28)),arc),paint,0,0,0,1,1,1,0,0,a,.47);
+            p(new T.TorusGeometry(1,.082,light?6:10,Math.ceil(len*(light?11:20)),arc),paint,0,0,0,1,1,1,0,0,a,batch && paint===color ? -.47 : .47);
           a += arc;
         }
       }
     });
+    // Negative gloss marks the coloured sections for per-instance paint.
+    if (batch) mesh.userData.dye=rgb(color);
+    return mesh;
   }
   // Reusable varnished timber sections, with the post base at ground level.
   function fencePost() {
     return sculpt('fencePost',(o,p)=>{
-      const band=(color,y,h,rt,rb=rt)=>p(new T.CylinderGeometry(rt,rb,h,16),
+      const band=(color,y,h,rt,rb=rt)=>p(new T.CylinderGeometry(rt,rb,h,10),
         color,0,y,0,1,1,1,0,0,0,.27);
       band('#a95620',.46,.92,.185,.207);
       band('#7d361a',.082,.162,.215);
@@ -225,33 +238,38 @@
   }
   function fenceRail() {
     return sculpt('fenceRail',(o,p)=>{
-      p(new T.CylinderGeometry(1,1,1,14,1,true),'#c5742b',0,0,0,1,1,1,0,0,0,.18);
+      p(new T.CylinderGeometry(1,1,1,9,1,true),'#c5742b',0,0,0,1,1,1,0,0,0,.18);
       for(const side of [-1,1]) {
-        p(new T.CylinderGeometry(1.055,1.055,.016,14,1,true),'#f5b660',
+        p(new T.CylinderGeometry(1.055,1.055,.016,9,1,true),'#f5b660',
           0,side*.438,0,1,1,1,0,0,0,.16);
       }
     });
   }
   const quad = new T.PlaneGeometry(2,2);
-  const shadowMat = new T.ShaderMaterial({
-      transparent:true, depthWrite:false, uniforms:{strength:{value:1},contact:{value:0}},
-    vertexShader:`
-      varying vec2 coords;
-      void main(){
-        coords=position.xy;
-        gl_Position=projectionMatrix * modelViewMatrix * vec4(position,1.);
-      }`,
-    fragmentShader:`
-        uniform float strength, contact;
+  const shadowFragment = `
+      varying float shadowGain, rimGain;
       varying vec2 coords;
       void main(){
         float d=dot(coords,coords);
         float edge=(1.-smoothstep(.28,.97,d))*.36 + .64*exp(-4.7*d);
-          // A hoop resting on the grass casts a thin shadow under the rim.
-          float rim=1.-smoothstep(.025,.16,abs(sqrt(d)-.74));
-          gl_FragColor=vec4(.24,.142,.032,edge*strength+contact*rim);
-      }`
+        // Contact with the ground leaves a thin shadow under the rim.
+        float rim=1.-smoothstep(.025,.16,abs(sqrt(d)-.74));
+        gl_FragColor=vec4(.19,.12,.085,edge*shadowGain+rimGain*rim);
+      }`;
+  const shadowMat = new T.ShaderMaterial({
+      transparent:true, depthWrite:false, uniforms:{strength:{value:1},contact:{value:0}},
+    vertexShader:`
+      uniform float strength, contact;
+      varying float shadowGain, rimGain;
+      varying vec2 coords;
+      void main(){
+        shadowGain=strength;
+        rimGain=contact;
+        coords=position.xy;
+        gl_Position=projectionMatrix * modelViewMatrix * vec4(position,1.);
+      }`,
+    fragmentShader:shadowFragment
   });
   function shadow() { return new T.Mesh(quad,shadowMat.clone()); }
-  window.Toy = {bird,hoop,shadow,fencePost,fenceRail,material:toy,sculpt,rgb};
+  window.Toy = {shadowFragment,bird,hoop,shadow,fencePost,fenceRail,material:toy,sculpt,rgb};
 })(THREE);

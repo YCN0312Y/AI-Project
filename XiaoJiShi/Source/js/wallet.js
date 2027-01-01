@@ -3,7 +3,7 @@
 (function (root) {
   'use strict';
   const KEY = 'streetFair.save.v1';
-  const START = 100;
+  const START = 1000;
   class Wallet {
     constructor(storage) {
       this.storage = storage;

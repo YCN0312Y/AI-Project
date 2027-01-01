@@ -8,7 +8,7 @@ async function inspect(browser,width,height,name) {
   const page=await browser.newPage({viewport:{width,height},isMobile:width<height,hasTouch:width<height});
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
-  page.on('request',r=>{if(!r.url().startsWith('file:') || (packed&&r.url()!==url)) errors.push(r.url().slice(0,80));});
+  page.on('request',r=>{if(!r.url().startsWith('file:') || (packed&&r.url()!==url.split('#')[0])) errors.push(r.url().slice(0,80));});
   const shot=s=>page.screenshot({path:'verification/'+name+'-'+s+'.png',scale:'css'});
   await page.goto(url);
   await page.evaluate(()=>{

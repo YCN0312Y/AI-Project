@@ -1,4 +1,4 @@
-// XiaoJiShi Market Hub controller & 4-stall scene router (乌龟赛跑 / 套大鹅 / 刮彩票 / 抓娃娃).
+// XiaoJiShi Market Hub controller & 5-stall scene router (乌龟赛跑 / 套大鹅 / 刮刮乐 / 抓娃娃 / 开盲盒).
 (() => {
   'use strict';
   const el = id => document.getElementById(id);
@@ -12,35 +12,38 @@
   const enterLabel = el('enterLabel');
   const enterHint = el('enterHint');
   const marketHint = el('marketHint');
-  const stallBar = el('stallBar');
   const joyEl = el('joystick');
   const joyKnob = joyEl.querySelector('.joy-knob');
   const marketPanel = el('marketPanel');
+  const leavePanel = el('leavePanel');
+  const leaveAvatar = el('leaveBossAvatar');
+  const leaveBossName = el('leaveBossName');
+  const leaveDesc = el('leaveDesc');
+  const leaveStay = el('leaveStay');
+  const leaveConfirm = el('leaveConfirm');
   const curtain = el('curtain');
+  let pendingLeaveStall = null;
 
   const app = window.XiaoJiShi;
   if (!app) return;
 
-  // Initialize the 3 additional interactive stalls and register them on app.stalls
+  // Initialize the 5 additional interactive stalls and register them on app.stalls
   window.initTurtleStall?.(app);
   window.initLotteryStall?.(app);
   window.initClawStall?.(app);
+  window.initBlindStall(app);
+  window.initPinballStall?.(app);
 
   function anyDialogOpen() {
-    return Boolean(marketPanel.open || el('mailPanel')?.open);
+    return Boolean(marketPanel.open || el('mailPanel')?.open || leavePanel?.open);
   }
 
   const world = new Market.MarketWorld();
-  let stage;
-  try {
-    stage = new MarketStage(canvas, fxCanvas, world);
-  } catch (error) {
-    console.error(error);
-    marketEl.hidden = true;
-    app.openGoose();
-    return;
+  // Start with one entire stall on narrow screens and both centre stalls on wide ones.
+  if (window.innerWidth < window.innerHeight*.78) {
+    world.cam.x=world.player.x=Market.STALLS.find(s=>s.id==='goose').x;
   }
-
+  let stage;
   let active = false;
   let rafId = 0;
   let currentStallId = null;
@@ -49,7 +52,7 @@
   let walkedOnce = false;
   let lastNearbyId = null;
   const keys = new Set();
-  const overlayCache = { pins: {}, price: { x: NaN, y: NaN, fs: 0, show: false }, speech: { x: NaN, y: NaN } };
+  const overlayCache = { price: { x: NaN, y: NaN, fs: 0, show: false }, speech: { x: NaN, y: NaN } };
 
   let pointer = null;
   const JOY_DEAD = 14, JOY_MAX = 46;
@@ -59,43 +62,6 @@
     ? '点击地面或拖动走动 · 走到任意摊位前进入'
     : 'WASD / 方向键 或 点击地面走动 · 走到摊位前按 E 进入';
 
-  // Map each stall id to its floating 3D-tracked signboard pin & badge
-  const pins = {};
-  const navButtons = {};
-  for (const s of Market.STALLS) {
-    const pin = el('pin_' + s.id);
-    const badge = el('badge_' + s.id);
-    pins[s.id] = { pin, badge, stall: s };
-    if (pin) {
-      pin.onclick = () => {
-        if (!active || transitioning || anyDialogOpen()) return;
-        app.sounds.unlock();
-        app.sounds.play('click');
-        walkedOnce = true;
-        marketHint.classList.add('quiet');
-        if (world.nearbyStall?.id === s.id) enterStall(s);
-        else world.walkToStall(s.id, true);
-      };
-    }
-    const navBtn = document.createElement('button');
-    navBtn.type = 'button';
-    navBtn.className = 'stall-chip';
-    navBtn.dataset.stall = s.id;
-    navBtn.textContent = s.name;
-    navBtn.onclick = () => {
-      if (!active || transitioning || anyDialogOpen()) return;
-      app.sounds.unlock();
-      app.sounds.play('click');
-      walkedOnce = true;
-      marketHint.classList.add('quiet');
-      if (world.nearbyStall?.id === s.id) enterStall(s);
-      else world.walkToStall(s.id, false);
-      canvas.focus({ preventScroll: true });
-    };
-    stallBar.appendChild(navBtn);
-    navButtons[s.id] = navBtn;
-  }
-
   function syncHud() {
     el('marketCoins').textContent = app.wallet.balance;
     const btn = el('marketAudio');
@@ -103,25 +69,11 @@
     btn.querySelector('use').setAttribute('href', on ? '#sound-on' : '#sound-off');
     btn.setAttribute('aria-label', on ? '关闭音效' : '打开音效');
     btn.title = btn.getAttribute('aria-label');
-
-    for (const s of Market.STALLS) {
-      const text = app.stalls[s.id]?.badge?.();
-      const { badge } = pins[s.id];
-      if (badge) {
-        if (text) { badge.textContent = text; badge.hidden = false; }
-        else badge.hidden = true;
-      }
-      if (navButtons[s.id]) {
-        navButtons[s.id].classList.toggle('has-save', Boolean(text));
-      }
-    }
   }
 
   function updateStallPrompt() {
     const stall = world.nearbyStall;
-    for (const s of Market.STALLS) {
-      navButtons[s.id]?.classList.toggle('here', stall?.id === s.id);
-    }
+    if ((stall?.id ?? null) === lastNearbyId) return;
     if (stall) {
       const badgeText = app.stalls[stall.id]?.badge?.();
       enterPrompt.hidden = false;
@@ -129,12 +81,10 @@
         ? '继续玩 ' + stall.name + '（' + badgeText.replace(/^继续游玩 · /, '') + '）'
         : '进入 ' + stall.name + ' 摊位';
       enterHint.textContent = isCoarse ? stall.priceText : stall.priceText + ' · 按 E / 空格进入';
-      if (lastNearbyId !== stall.id) {
-        speech.textContent = badgeText ? stall.resumeGreeting : stall.greeting;
-        overlayCache.speech.x = NaN;
-        speech.hidden = false;
-        lastNearbyId = stall.id;
-      }
+      speech.textContent = badgeText ? stall.resumeGreeting : stall.greeting;
+      overlayCache.speech.x = NaN;
+      speech.hidden = false;
+      lastNearbyId = stall.id;
     } else {
       enterPrompt.hidden = true;
       speech.hidden = true;
@@ -145,40 +95,21 @@
   function syncProjectedOverlays() {
     const pxPerUnit = stage.w / (stage.halfW * 2);
     const nearbyId = world.nearbyStall?.id || null;
+    const pos = stage.camera.position;
+    if (overlayCache.x===pos.x && overlayCache.z===pos.z && overlayCache.w===stage.w &&
+        overlayCache.h===stage.h && overlayCache.near===nearbyId && (speech.hidden || !Number.isNaN(overlayCache.speech.x))) return;
+    overlayCache.x=pos.x; overlayCache.z=pos.z;
+    overlayCache.w=stage.w; overlayCache.h=stage.h; overlayCache.near=nearbyId;
 
-    // 1. Project all 4 stall signboards cleanly using GPU-composited translate3d (0 layout thrashing!)
-    for (const s of Market.STALLS) {
-      const { pin } = pins[s.id];
-      if (!pin) continue;
-      const pt = stage.project(s.x, s.signY, s.signZ);
-      const stallPxWidth = pxPerUnit * (s.id === 'goose' ? 5.9 : 5.5);
-      const signW = Math.round(Math.max(108, Math.min(stallPxWidth * 0.64, stage.w * (stage.portrait ? 0.48 : 0.25))));
-      const show = pt.visible && pt.x > -signW * 0.65 && pt.x < stage.w + signW * 0.65;
-      const c = overlayCache.pins[s.id] || (overlayCache.pins[s.id] = { x: NaN, y: NaN, w: 0, show: false, near: false });
-
-      if (show !== c.show) { pin.hidden = !show; c.show = show; }
-      if (show) {
-        if (signW !== c.w) { pin.style.width = signW + 'px'; c.w = signW; }
-        const rx = Math.round(pt.x * 2) * 0.5;
-        const ry = Math.round(pt.y * 2) * 0.5;
-        if (rx !== c.x || ry !== c.y) {
-          pin.style.transform = `translate3d(${rx}px,${ry}px,0) translate(-50%,-62%)`;
-          c.x = rx; c.y = ry;
-        }
-        const isNear = nearbyId === s.id;
-        if (isNear !== c.near) { pin.classList.toggle('near', isNear); c.near = isNear; }
-      }
-    }
-
-    // 2. Project crisp price text onto Grandpa's easel at the Goose stall (-0.02)
-    const pricePt = stage.project(-0.02, 0.90, -3.44);
+    // Keep the price text aligned cleanly inside the vendor's wooden easel board.
+    const pricePt = stage.project(-0.04, 1.03, -3.59);
     const pShow = pricePt.visible && pricePt.x > -48 && pricePt.x < stage.w + 48 && pricePt.y > 40 && pricePt.y < stage.h - 20;
     const pc = overlayCache.price;
     if (pShow !== pc.show) { pricePin.hidden = !pShow; pc.show = pShow; }
     if (pShow) {
       const px = Math.round(pricePt.x * 2) * 0.5;
       const py = Math.round(pricePt.y * 2) * 0.5;
-      const fs = Math.round(Math.max(9, Math.min(pxPerUnit * 0.20, 17)) * 10) / 10;
+      const fs = Math.round(Math.max(7.5, Math.min(pxPerUnit * 0.125, 12)) * 10) / 10;
       if (fs !== pc.fs) { pricePin.style.fontSize = fs + 'px'; pc.fs = fs; }
       if (px !== pc.x || py !== pc.y) {
         pricePin.style.transform = `translate3d(${px}px,${py}px,0) translate(-50%,-50%)`;
@@ -186,7 +117,7 @@
       }
     }
 
-    // 3. Project greeting speech bubble cleanly above the active nearby stall
+    // Project the greeting above the nearby stall.
     if (!speech.hidden && world.nearbyStall) {
       const st = world.nearbyStall;
       const pt = stage.project(st.speechX, st.speechY, st.speechZ);
@@ -247,8 +178,7 @@
     const id = typeof stall === 'string' ? stall : stall?.id;
     const handler = app.stalls[id];
     if (!handler || transitioning) return;
-    app.sounds.unlock();
-    if (!opts.silent) app.sounds.play('click');
+    if (!opts.silent) { app.sounds.unlock(); app.sounds.play('click'); }
     clearInputs();
     world.clearDestination();
     transitionTo(() => {
@@ -267,8 +197,16 @@
       closeAllStalls();
       try { sessionStorage.removeItem('xiaojishi.scene'); } catch {}
       marketEl.hidden = false;
+      try {
+        stage ??= new MarketStage(canvas, fxCanvas, world);
+      } catch (error) {
+        console.error(error);
+        marketEl.hidden=true;
+        app.openGoose();
+        return;
+      }
       active = true;
-      lastNearbyId = null;
+      lastNearbyId = undefined;
       clearInputs();
       if (opts.fromStall) {
         world.placeNearStall(opts.fromStall);
@@ -285,10 +223,51 @@
     else transitionTo(reveal, false);
   }
 
-  app.returnToMarket = (fromStall = currentStallId || 'goose') => {
+  function finalizeLeave(fromStall) {
+    const handler = app.stalls[fromStall];
+    handler?.resetSession?.();
+    showMarket({ fromStall });
+  }
+
+  leaveStay?.addEventListener('click', () => {
     app.sounds.unlock();
     app.sounds.play('click');
-    showMarket({ fromStall });
+    pendingLeaveStall = null;
+    if (leavePanel.open) leavePanel.close();
+  });
+
+  leaveConfirm?.addEventListener('click', () => {
+    app.sounds.unlock();
+    app.sounds.play('click');
+    const id = pendingLeaveStall || currentStallId || 'goose';
+    pendingLeaveStall = null;
+    if (leavePanel.open) leavePanel.close();
+    finalizeLeave(id);
+  });
+
+  leavePanel?.addEventListener('cancel', () => {
+    pendingLeaveStall = null;
+  });
+
+  app.returnToMarket = (fromStall = currentStallId || 'goose', opts = {}) => {
+    app.sounds.unlock();
+    app.sounds.play('click');
+    const id = fromStall || currentStallId || 'goose';
+    const handler = app.stalls[id];
+    if (!opts.force && leavePanel) {
+      const warn = handler?.leaveWarning?.();
+      if (warn) {
+        pendingLeaveStall = id;
+        if (leaveAvatar) leaveAvatar.className = 'leave-boss-avatar ' + (warn.portraitClass || '');
+        if (leaveBossName) leaveBossName.textContent = (warn.bossName || '摊主') + '提醒';
+        if (leaveDesc) leaveDesc.textContent = warn.message;
+        handler?.warnBoss?.(warn.message);
+        if (!leavePanel.open) leavePanel.showModal();
+        leaveStay?.focus?.({ preventScroll: true });
+        return;
+      }
+    }
+    finalizeLeave(id);
   };
   app.syncMarketAudio = syncHud;
 
@@ -429,10 +408,11 @@
     const dt = Math.min(0.08, Math.max(0, (now - last) / 1000));
     last = now;
     if (!anyDialogOpen() && !document.hidden) {
+      const input = readInput();
       let rem = dt;
       while (rem > 0) {
         const stepDt = Math.min(1 / 60, rem);
-        world.step(stepDt, readInput(), stall => enterStall(stall));
+        world.step(stepDt, input, stall => enterStall(stall));
         rem -= stepDt;
         if (!active) break;
       }
@@ -445,7 +425,7 @@
     if (active) rafId = requestAnimationFrame(frame);
   }
 
-  window.MarketLive = { world, stage, enterStall, showMarket };
+  window.MarketLive = { world, get stage() { return stage; }, enterStall, showMarket };
   window.initPlayerMailbox?.(app, {
     clearInputs,
     focusMarket: () => { if (active) canvas.focus({ preventScroll: true }); }

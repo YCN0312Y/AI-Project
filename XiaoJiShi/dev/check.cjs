@@ -16,12 +16,12 @@ async function main() {
       const page=await browser.newPage({viewport:{width,height},hasTouch:mobile,isMobile:mobile, deviceScaleFactor:mobile?2:1});
       page.on('pageerror',e=>{console.error(e); errors.push(e.message);});
       page.on('console',m=>{if (['error','warning'].includes(m.type())) console.log(m.type(),m.text().slice(0,500));});
-      page.on('request',r=>{ if(!r.url().startsWith('file:') || (packed && r.url()!==url)) errors.push(r.url()); });
+      page.on('request',r=>{ if(!r.url().startsWith('file:') || (packed && r.url()!==url.split('#')[0])) errors.push(r.url()); });
       await page.goto(url);
       await page.waitForTimeout(850);
       const capture=label=>page.screenshot({path:'verification/'+label+'.png',scale:'css', animations:'disabled'});
       await capture(name);
-      assert.equal(await page.locator('dialog').isVisible(),false);
+      assert.equal(await page.locator('#panel').isVisible(),false);
       assert(await page.evaluate(()=>[...document.images].every(img=>img.complete && img.naturalWidth>0)));
       const fps=await page.evaluate(async()=>{
         const next=()=>new Promise(requestAnimationFrame);
@@ -152,7 +152,7 @@ async function main() {
             }
             await page.waitForTimeout(400);
           }
-          await page.locator('dialog').waitFor({state:'visible',timeout:5500});
+          await page.locator('#panel').waitFor({state:'visible',timeout:5500});
           assert(royal);
           const final = await page.locator('#score').textContent();
           assert(+final>0);

@@ -12,7 +12,7 @@
   };
   const game = new Toss.Round(board.clientWidth || window.innerWidth, board.clientHeight || window.innerHeight);
   const {Flick,canGrab}=ThrowInput;
-  const {RINGS,NORMAL,ROYAL,THROW_COUNTS,PACKS,cost}=Toss;
+  const {RINGS,NORMAL,GRAY,ROYAL,THROW_COUNTS,PACKS,cost}=Toss;
   const wallet=new StreetFair.Wallet({
     getItem:key=>localStorage.getItem(key),
     setItem:(key,value)=>localStorage.setItem(key,value)
@@ -46,6 +46,7 @@
   let last = performance.now(), dirty = true;
   const keys = new Set();
   el('normalPrice').textContent=NORMAL;
+  if (el('grayPrice')) el('grayPrice').textContent=GRAY;
   el('royalPrice').textContent=ROYAL;
   for(const n of PACKS) {
     for(const refill of [false,true]){
@@ -77,46 +78,18 @@
     el('batch').appendChild(button);
     return button;
   });
-  const custom=document.createElement('button');
-  custom.id='custom';
-  custom.setAttribute('aria-haspopup','dialog');
-  custom.onclick=()=>{
-    if (mode!=='play' || drag || charge || !game.remaining) return;
-    sounds.unlock(); sounds.play('click');
-    dialog('custom');
-  };
-  el('batch').appendChild(custom);
-  const amount=el('amount'), slider=el('slider');
-  function updateAmount(n) {
-    if (n!==undefined) amount.value=Toss.clamp(n,1,game.maxThrow);
-    const value=amount.valueAsNumber;
-    const ok=Number.isInteger(value) && value>=1 && value<=game.maxThrow;
-    amount.setAttribute('aria-invalid',String(!ok));
-    el('primary').disabled=!ok;
-    el('less').disabled=ok && value===1;
-    el('more').disabled=ok && value===game.maxThrow;
-    if (ok) slider.value=value;
-    el('amountHint').textContent=ok ? '这一把扔 '+value+' 圈，扔完还剩 '+(game.remaining-value)+' 圈' :
-      '请输入 1 到 '+game.maxThrow+' 之间的整数';
-  }
-  amount.oninput=()=>updateAmount();
-  amount.onfocus=()=>amount.select();
-  amount.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();el('primary').click();}};
-  slider.oninput=()=>updateAmount(slider.valueAsNumber);
-  el('less').onclick=()=>updateAmount(slider.valueAsNumber-1);
-  el('more').onclick=()=>updateAmount(slider.valueAsNumber+1);
-  el('allRings').onclick=()=>updateAmount(game.maxThrow);
   function soundIcon() {
     const btn = el('audio');
     btn.querySelector('use').setAttribute('href',sounds.enabled ? '#sound-on' : '#sound-off');
     btn.setAttribute('aria-label',sounds.enabled ? '关闭音效' : '打开音效');
     btn.title = btn.getAttribute('aria-label');
   }
+  const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
   function bump(id) {
-    const item = el(id);
-    item.classList.remove('bump');
-    void item.offsetWidth;
-    item.classList.add('bump');
+    if (reducedMotion.matches) return;
+    const node=el(id);
+    node.animate([{transform:'none'},{transform:'scale(1.3) rotate(-5deg)'},{transform:'none'}],
+      {duration:260,easing:'ease-out'});
   }
   function stats() {
     el('coins').textContent=wallet.balance;
@@ -130,10 +103,6 @@
       button.disabled=n>game.remaining;
       button.setAttribute('aria-pressed',String(n===game.perThrow));
     }
-    const chosen=!THROW_COUNTS.includes(game.perThrow);
-    custom.textContent=chosen ? game.perThrow+'圈' : '自定义';
-    custom.setAttribute('aria-pressed',String(chosen));
-    custom.setAttribute('aria-label','自定义扔圈数量，当前每次 '+game.perThrow+' 圈');
     el('break').hidden=!game.purchased;
     el('announce').textContent='余额 '+wallet.balance+' 元，本局获得 '+game.score+' 元，剩余 '+game.remaining+' 圈，每次扔 '+game.perThrow+' 个圈';
   }
@@ -153,7 +122,7 @@
   }
   function enter(state) {
     game.reset(state);
-    lastHit=lastMiss=lastMissSave=-1;
+    lastHit=lastMiss=-1;
     keeper.reset();
     effects.reset();
     stats();
@@ -188,31 +157,25 @@
   function dialog(next,total=game.total) {
     cancelSwing();
     mode=next; dirty=true;
-    const help=next==='help', over=next==='over', poor=next==='poor', editing=next==='custom', refilling=next==='refill';
+    const help=next==='help', over=next==='over', poor=next==='poor', refilling=next==='refill';
     if (!over) keeper.hush();
     panel.classList.toggle('award',over && game.caught>0);
-    el('quantity').hidden=!editing;
     el('refillOptions').hidden=!refilling;
     el('primary').disabled=false;
-    el('heading').textContent=refilling ? '中途补圈' : editing ? '一次扔几个圈？' :
+    el('heading').textContent=refilling ? '中途补圈' :
       poor ? '余额不足' : help ? '套圈玩法' : over ? '本局结算' : '休息一下';
     if (refilling) {
       el('desc').innerHTML='还剩 <em>'+game.remaining+' 圈</em>　余额 <em>'+wallet.balance+' 元</em>'+
         (wallet.balance<cost(RINGS)?'<p>余额不足，至少需要 '+cost(RINGS)+' 元。</p>':'<p>选一份直接加入本局</p>');
       for(const n of PACKS) el('add'+n).disabled=wallet.balance<cost(n);
-    } else if (editing) {
-      el('desc').textContent='本局还剩 '+game.remaining+' 个圈';
-      amount.max=slider.max=game.maxThrow;
-      el('allRings').textContent=(game.remaining>game.maxThrow?'最多 ':'全选 ')+game.maxThrow+' 圈';
-      updateAmount(game.perThrow);
     } else if (poor) {
       el('desc').textContent='你还有 '+wallet.balance+' 元，购买 '+total+' 个圈需要 '+cost(total)+' 元。';
     } else if (help) {
       el('desc').innerHTML=
         '<div class="instructions"><p>'+PACKS.map(n=>n+' 圈 '+cost(n)+' 元').join('，')+'。点剩余圈数旁的「＋补圈」可以在本局继续买圈。</p>'+
-        '<p>按住手里的圈，向前甩动时松手。用「一次扔」选 <em>'+THROW_COUNTS.join('、')+'</em> 圈，也可自定义，每次最多 '+Toss.MAX_RINGS+' 圈。余圈不足时自动换回单圈。</p>'+
+        '<p>按住手里的圈，向前甩动时松手。用「一次扔」选 <em>'+THROW_COUNTS.join('、')+'</em> 圈，余圈不足时自动换回单圈。</p>'+
         '<p>轻甩投近，用力甩投远。斜甩投向两侧。停住再松手可收回圈。</p>'+
-        '<p>白鹅和灰鹅每只 <em>'+NORMAL+' 元</em>，戴皇冠的鹅王每只 <em>'+ROYAL+' 元</em>。奖励立即到账。</p>'+
+        '<p>白鹅每只 <em>'+NORMAL+' 元</em>，<strong>灰鹅每只 '+GRAY+' 元</strong>，戴皇冠的鹅王每只 <em>'+ROYAL+' 元</em>！连续套中还享 <strong>连中加奖</strong>（2连中 +1元、3连中 +2元、4连中及以上每只 +3元），瞄准灰鹅连中稳稳赚钱，奖励立即到账。</p>'+
         (matchMedia('(pointer:fine)').matches ? '<p>键盘可按住空格蓄力，用左右键调整方向，松开空格投出。Esc 取消或暂停。</p>' : '')+'</div>';
     } else {
       const net=game.score-game.spent;
@@ -229,28 +192,35 @@
       comment.textContent='摊主大爷说「'+keeper.finalLine+'」';
       el('desc').appendChild(comment);
     }
-    el('primary').textContent=refilling ? '暂不购买' : editing ? '确定' : over ? cost(game.lastPack)+' 元再买 '+game.lastPack+' 圈' : (poor || help) ? '知道了' : '继续游戏';
+    el('primary').textContent=refilling ? '暂不购买' : over ? cost(game.lastPack)+' 元再买 '+game.lastPack+' 圈' : (poor || help) ? '知道了' : '继续游戏';
     el('primary').onclick=()=>{
       if (over) return buy(game.lastPack);
-      if (editing) {
-        if (!game.selectCount(amount.valueAsNumber)) return;
-        savePack(); stats();
-      }
       sounds.unlock(); sounds.play('click');
       if (poor) enter(null); else resume();
     };
-    el('secondary').hidden=!over && !editing && next!=='pause';
-    el('secondary').textContent=editing ? '取消' : next==='pause' ? '返回集市' : '返回摊位';
+    el('secondary').hidden=!over && next!=='pause';
+    el('secondary').textContent=next==='pause' ? '返回集市' : '返回摊位';
     el('secondary').onclick=()=>{
       sounds.play('click');
-      if (editing) resume();
-      else if (next==='pause') window.XiaoJiShi.returnToMarket?.('goose');
+      if (next==='pause') {
+        if (panel.open) panel.close();
+        mode='play';
+        window.XiaoJiShi.returnToMarket?.('goose');
+      }
       else enter(null);
     };
     panel.showModal();
     if (refilling) el('primary').focus({preventScroll:true});
   }
-  let lastHit=-1, lastMiss=-1, lastMissSave=-1;
+  let lastHit=-1, lastMiss=-1, payout=0, saveMiss=false;
+  // Several hits can resolve across physics substeps of the same frame.
+  function settleFrame() {
+    if (payout) {
+      wallet.award('goose',payout,game.snapshot());
+      stats(); bump('score'); bump('coins');
+    } else if (saveMiss) savePack();
+    payout=0; saveMiss=false;
+  }
   function event(type,shot) {
     // Avoid stacking a whole batch of simultaneous full-volume sounds.
     if (type==='hit') {
@@ -261,17 +231,14 @@
       lastMiss=game.time;
     } else sounds.play(type);
     if (type==='done') {
+      settleFrame();
       wallet.save('goose',null);
       return dialog('over');
     }
     if (type==='hit') {
-      wallet.award('goose',shot.reward,game.snapshot());
+      payout+=shot.reward;
       effects.hit(shot);
-      stats(); bump('score'); bump('coins');
-    } else if (game.time!==lastMissSave) {
-      lastMissSave=game.time;
-      savePack();
-    }
+    } else saveMiss=true;
   }
   function toss(impulse) {
     if (!impulse || mode!=='play') return;
@@ -352,12 +319,19 @@
   function registerStall(id, api) { stalls[id] = api; }
   function toggleSound() {
     sounds.enabled=!sounds.enabled;
-    if (!sounds.enabled) sounds.stopVoice();
+    if (!sounds.enabled) { sounds.stopVoice(); sounds.stopBgm(); }
     sounds.unlock(); sounds.play('click'); soundIcon();
     window.XiaoJiShi?.syncMarketAudio?.();
     for (const s of Object.values(stalls)) s.syncAudio?.();
     storage.save('sound', sounds.enabled?'on':'off');
   }
+  const firstGestureUnlock = () => {
+    if (sounds.enabled) sounds.unlock();
+    window.removeEventListener('pointerdown', firstGestureUnlock, true);
+    window.removeEventListener('keydown', firstGestureUnlock, true);
+  };
+  window.addEventListener('pointerdown', firstGestureUnlock, { capture: true, passive: true });
+  window.addEventListener('keydown', firstGestureUnlock, { capture: true, passive: true });
   el('audio').onclick=()=>{
     toggleSound();
     canvas.focus({preventScroll:true});
@@ -377,7 +351,7 @@
   window.addEventListener('pagehide',savePack);
   document.addEventListener('visibilitychange',()=>{
     last=performance.now();
-    if (document.hidden) sounds.stopVoice();
+    sounds.setSuspended(document.hidden);
     if (active && document.hidden && mode==='play' && game.purchased && !game.done) {
       savePack();
       dialog('pause');
@@ -418,12 +392,31 @@
   registerStall('goose', {
     open: openGoose,
     close: closeGoose,
+    leaveWarning() {
+      const left = game.remaining + game.shots.length;
+      if (!game.purchased || left <= 0) return null;
+      return {
+        bossName: '套大鹅摊主大爷',
+        portraitClass: 'leave-boss-goose',
+        message: '小伙子，你手里还有 ' + left + ' 个圈没套完呢！现在走了这些圈就不给你保留啦，直接作废清零，确定要离开吗？'
+      };
+    },
+    warnBoss(msg) {
+      const sp = el('speech');
+      if (sp) {
+        sp.dataset.tone = 'comfort';
+        sp.textContent = msg;
+        sp.hidden = false;
+      }
+    },
+    resetSession() {
+      cancelSwing();
+      wallet.save('goose', null);
+      enter(null);
+    },
     syncAudio: soundIcon,
     syncHud: stats,
-    badge() {
-      const s = wallet.stalls.goose;
-      return s && s.remaining > 0 ? '继续游玩 · 剩 ' + s.remaining + ' 圈' : null;
-    }
+    badge() { return null; }
   });
   function syncAllHud(bumpCoins = false) {
     stats();
@@ -433,13 +426,8 @@
     }
     window.XiaoJiShi?.syncMarketAudio?.();
     if (bumpCoins) {
-      for (const id of ['marketCoins', 'coins', 'turtleCoins', 'lotteryCoins', 'clawCoins']) {
-        const node = el(id);
-        if (node) {
-          node.classList.remove('bump');
-          void node.offsetWidth;
-          node.classList.add('bump');
-        }
+      for (const id of ['marketCoins', 'coins', 'turtleCoins', 'lotteryCoins', 'clawCoins', 'blindCoins']) {
+        if (el(id)) bump(id);
       }
     }
   }
@@ -461,6 +449,7 @@
         game.step(t,event);
         remaining-=t;
       }
+      if (payout || saveMiss) settleFrame();
       if (mode==='play') keeper.update(game);
       dirty=true;
     }
